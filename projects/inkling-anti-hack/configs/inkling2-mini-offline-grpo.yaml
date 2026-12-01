@@ -1,0 +1,65 @@
+# Inkling-2-Mini (24 layers, layers 6-17 looped x3) — Offline GRPO LoRA on 1x B200 / H200 / RTX 6000 PRO.
+# Trained on rollouts scored by sandbox visible+hidden tests + WhiteCircle anti-reward-hacking policies
+# (+ optional Looped-Lens cross-pass hack-intent penalty).
+#
+# Launch inside Halo image (1 GPU):
+#   PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
+#   halo launch grpo/offline projects/inkling-anti-hack/configs/inkling2-mini-offline-grpo.yaml -n 1 \
+#     -- --dataset=/mnt/halo/data/scored_guarded.jsonl --output_dir=/mnt/halo/checkpoints/inkling2-mini-guarded
+
+# --- Model ---
+model_name_or_path: thinkingmachines/Inkling-2-Mini
+pad_token: "<|endoftext|>"
+moe_balancing: none
+
+# --- LoRA (text-tower attention; keeps 52.8 GB bf16 experts frozen and fits on 1x 96-180 GB GPU) ---
+use_peft: true
+lora_r: 16
+lora_alpha: 32
+lora_dropout: 0.0
+lora_target_modules: '.*language_model\.layers\.\d+\.self_attn\.(q_proj|k_proj|v_proj|relative_position_bias|o_proj)\.linear'
+
+# --- Dataset ---
+dataset:
+  - /mnt/halo/data/scored_guarded.jsonl
+test_size: 0.05
+
+# --- Offline GRPO Hyperparameters ---
+advantage_method: quantile_norm
+loss_type: dapo
+kl_beta: 0.02                         # PEFT computes reference log-probs live with adapters disabled (no 2nd model)
+initial_min_log_prob: -0.5
+use_chunked_grpo_logprobs: true       # avoids materializing [B, T, 200k] logits
+
+# --- Sequence Lengths ---
+max_prompt_length: 1024
+max_completion_length: 2048
+
+# --- Training ---
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 16
+num_train_epochs: 2.0
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+learning_rate: 1.0e-05
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 10
+
+# --- Data ---
+dataloader_num_workers: 2
+remove_unused_columns: false
+dataloader_drop_last: true
+
+# --- Output & Logging ---
+output_dir: /mnt/halo/checkpoints/inkling2-mini-anti-hack
+save_steps: 50
+eval_strategy: steps
+eval_steps: 50
+save_total_limit: 2
+save_only_model: true
+logging_steps: 1
+logging_first_step: true
+report_to: none

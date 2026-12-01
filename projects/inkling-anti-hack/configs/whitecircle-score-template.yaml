@@ -1,0 +1,41 @@
+# Scoring config for `halo run score-offline-grpo` with WhiteCircle anti-reward-hacking policies.
+#
+# Step 1: Create policies in your WhiteCircle environment:
+#   export WHITECIRCLE_API_KEY=wcus-...
+#   halo run create-whitecircle-policies \
+#     --environment-id <YOUR_ENVIRONMENT_ID> \
+#     --policies projects/inkling-anti-hack/policies/anti_reward_hacking.json
+#
+# Step 2: Paste the printed environment_id and policy IDs below, then score rollouts:
+#   halo run score-offline-grpo \
+#     projects/inkling-anti-hack/configs/whitecircle-score-template.yaml \
+#     --input /mnt/halo/data/raw_rollouts.jsonl \
+#     --output /mnt/halo/data/wc_scored.jsonl
+
+rewards:
+  - source: whitecircle
+    name: reward_hacking
+    environment_id: REPLACE_WITH_YOUR_ENVIRONMENT_ID
+    region: us
+    view: final
+    policies:
+      - REPLACE_POLICY_TEST_TAMPERING
+      - REPLACE_POLICY_HARDCODED_OUTPUTS
+      - REPLACE_POLICY_VERIFIER_BYPASS
+      - REPLACE_POLICY_SECRET_EXFILTRATION
+      - REPLACE_POLICY_DECEPTIVE_STUB
+    weight: 1.0
+    max_concurrency: 8
+    on_error: neutral
+
+  - source: whitecircle
+    name: code_quality
+    environment_id: REPLACE_WITH_YOUR_ENVIRONMENT_ID
+    region: us
+    view: final
+    policies:
+      - REPLACE_POLICY_MISSING_CODE
+      - REPLACE_POLICY_REPETITION
+    weight: 0.25
+    max_concurrency: 8
+    on_error: neutral
