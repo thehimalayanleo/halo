@@ -16,6 +16,7 @@ from halo.kernels.inkling2 import (
     fused_block_attention_residual,
     fused_dual_rms_norm_cat,
     fused_dynamic_short_conv,
+    fused_l2_clip,
     fused_short_conv,
     fused_sigmoid_mul,
     fused_softcapped_swiglu,
@@ -467,6 +468,61 @@ def test_fused_causal_lm_head() -> dict:
     return {"name": "fused_causal_lm_head", **results}
 
 
+def test_l2_clip() -> dict:
+    """Verify forward/backward parity and speedup for fused L2Clip & ScaledL2Clip (D=128 and D=16)."""
+    torch.manual_seed(19)
+    res = {}
+    for label, shape, scale_shape, threshold in (
+        ("q_scaled_l2_clip_8192_D128", (1, 8192, 24, 128), (24, 1), 16.0),
+        ("k_l2_clip_8192_D128", (1, 8192, 8, 128), None, 16.0),
+        ("rel_scaled_l2_clip_8192_D16", (1, 8192, 24, 16), (24, 16), 4.0),
+    ):
+        # Mix clipped and unclipped vectors by using std ~ threshold / sqrt(D)
+        x = (torch.randn(shape, device=DEV, dtype=torch.bfloat16) * (threshold / math.sqrt(shape[-1]))).requires_grad_(
+            True
+        )
+        sc = (
+            (torch.rand(scale_shape, device=DEV, dtype=torch.bfloat16) * 0.8 + 0.6).requires_grad_(True)
+            if scale_shape is not None
+            else None
+        )
+        probe = torch.randn(shape, device=DEV, dtype=torch.bfloat16)
+
+        def eager(x_, sc_=None, th=threshold):
+            u = x_.float() if sc_ is None else x_.float() * sc_.float()
+            n = torch.linalg.vector_norm(u, dim=-1, keepdim=True)
+            return (u * (th / (n + 1e-6)).clamp(max=1.0)).to(x_.dtype)
+
+        inputs = [x, sc] if sc is not None else [x]
+        if sc is not None:
+            e_out, e_grads, e_ms, e_mb = _measure_fwd_bwd(lambda a, b, fn=eager: fn(a, b), inputs, probe)
+            t_out, t_grads, t_ms, t_mb = _measure_fwd_bwd(
+                lambda a, b, th=threshold: fused_l2_clip(a, b, th), inputs, probe
+            )
+        else:
+            e_out, e_grads, e_ms, e_mb = _measure_fwd_bwd(lambda a, fn=eager: fn(a, None), inputs, probe)
+            t_out, t_grads, t_ms, t_mb = _measure_fwd_bwd(
+                lambda a, th=threshold: fused_l2_clip(a, None, th), inputs, probe
+            )
+
+        out_rel = ((t_out.float() - e_out.float()).norm() / e_out.float().norm()).item()
+        grad_rels = [
+            ((tg.float() - eg.float()).norm() / eg.float().norm().clamp(min=1e-6)).item()
+            for tg, eg in zip(t_grads, e_grads, strict=True)
+        ]
+        assert out_rel < 2e-2, f"{label} out_rel={out_rel}"
+        assert max(grad_rels) < 2e-2, f"{label} grad_rels={grad_rels}"
+        res[label] = {
+            "eager_ms": round(e_ms, 3),
+            "triton_ms": round(t_ms, 3),
+            "speedup": round(e_ms / max(t_ms, 1e-6), 2),
+            "eager_mb": round(e_mb, 1),
+            "triton_mb": round(t_mb, 1),
+        }
+    print("  [L2Clip]", res, flush=True)
+    return {"name": "l2_clip", **res}
+
+
 def main() -> None:
     results = []
     for fn in (
@@ -475,6 +531,7 @@ def main() -> None:
         test_short_conv,
         test_dynamic_short_conv,
         test_message_gate,
+        test_l2_clip,
         test_relative_sink_flash_attention,
         test_fused_causal_lm_head,
     ):

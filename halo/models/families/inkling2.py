@@ -19,6 +19,7 @@ from halo.kernels.inkling2 import (
     fused_block_attention_residual,
     fused_dual_rms_norm_cat,
     fused_dynamic_short_conv,
+    fused_l2_clip,
     fused_short_conv,
     fused_sigmoid_mul,
     fused_softcapped_swiglu,
@@ -370,6 +371,40 @@ def _gated_output_projection_forward(upstream):
     return forward
 
 
+def _l2_clip_forward(upstream):
+    """Fused Triton L2-clip for Inkling 2's key projection norm on CUDA."""
+
+    def forward(self, hidden_states: torch.Tensor) -> torch.Tensor:
+        if inkling2_kernels_enabled() and hidden_states.is_cuda:
+            return fused_l2_clip(hidden_states, None, float(self.threshold))
+        return upstream(self, hidden_states)
+
+    return forward
+
+
+def _scaled_l2_clip_forward(upstream):
+    """Fused Triton scaled L2-clip for Inkling 2's sliding query & relative-bias norms on CUDA."""
+
+    def forward(self, hidden_states: torch.Tensor, position_ids: torch.Tensor | None = None) -> torch.Tensor:
+        if inkling2_kernels_enabled() and hidden_states.is_cuda:
+            return fused_l2_clip(hidden_states, self.scale, float(self.threshold))
+        return upstream(self, hidden_states, position_ids)
+
+    return forward
+
+
+def _log_scaled_l2_clip_forward(upstream):
+    """Fused Triton scaled L2-clip before position log-scaling on Inkling 2's full-attention queries."""
+
+    def forward(self, hidden_states: torch.Tensor, position_ids: torch.Tensor) -> torch.Tensor:
+        if inkling2_kernels_enabled() and hidden_states.is_cuda:
+            clipped = fused_l2_clip(hidden_states, self.scale, float(self.l2_clip.threshold))
+            return self.log_scale(clipped, position_ids)
+        return upstream(self, hidden_states, position_ids)
+
+    return forward
+
+
 def _fused_causal_lm_forward(upstream):
     """Fused Liger softcapped linear cross-entropy for Inkling 2 heads during training (no [N, V] logits)."""
 
@@ -570,6 +605,22 @@ def _patch_module(modeling, prefix: str, decoder_layers: tuple[str, ...]) -> Non
             gated_o_proj.forward, ("self", "attn_output", "hidden_states"), "_gated_output_projection_forward"
         )
         patch_layer_forward(gated_o_proj, _gated_output_projection_forward(gated_o_proj.forward))
+    l2_clip = getattr(modeling, f"{prefix}L2Clip", None)
+    if l2_clip is not None:
+        verify_upstream_parameters(l2_clip.forward, ("self", "hidden_states"), "_l2_clip_forward")
+        patch_layer_forward(l2_clip, _l2_clip_forward(l2_clip.forward))
+    scaled_l2_clip = getattr(modeling, f"{prefix}ScaledL2Clip", None)
+    if scaled_l2_clip is not None:
+        verify_upstream_parameters(
+            scaled_l2_clip.forward, ("self", "hidden_states", "position_ids"), "_scaled_l2_clip_forward"
+        )
+        patch_layer_forward(scaled_l2_clip, _scaled_l2_clip_forward(scaled_l2_clip.forward))
+    log_scaled_l2_clip = getattr(modeling, f"{prefix}LogScaledL2Clip", None)
+    if log_scaled_l2_clip is not None:
+        verify_upstream_parameters(
+            log_scaled_l2_clip.forward, ("self", "hidden_states", "position_ids"), "_log_scaled_l2_clip_forward"
+        )
+        patch_layer_forward(log_scaled_l2_clip, _log_scaled_l2_clip_forward(log_scaled_l2_clip.forward))
     for head_name in ("ForConditionalGeneration", "ForCausalLM"):
         head_cls = getattr(modeling, f"{prefix}{head_name}", None)
         if head_cls is not None:

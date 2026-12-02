@@ -27,28 +27,21 @@ def _rel_sink_flash_fwd_kernel(
     stride_qb,
     stride_qh,
     stride_qq,
-    stride_qd,
     stride_kb,
     stride_kh,
     stride_kn,
-    stride_kd,
     stride_vb,
     stride_vh,
     stride_vn,
-    stride_vd,
     stride_bb,
     stride_bh,
     stride_bq,
-    stride_be,
     stride_sb,
     stride_sh,
-    stride_sq,
     stride_fkb,
-    stride_fkn,
     stride_ob,
     stride_oh,
     stride_oq,
-    stride_od,
     num_heads,
     seq_len,
     rel_extent,
@@ -81,13 +74,13 @@ def _rel_sink_flash_fwd_kernel(
     o_base = Out_ptr + b.to(tl.int64) * stride_ob + h.to(tl.int64) * stride_oh
 
     q = tl.load(
-        q_base + q_offs[:, None].to(tl.int64) * stride_qq + offs_d[None, :] * stride_qd,
+        q_base + q_offs[:, None].to(tl.int64) * stride_qq + offs_d[None, :],
         mask=q_mask[:, None],
         other=0.0,
     )
 
     if HAS_FIRST_KEYS:
-        fk = tl.load(FirstKeys_ptr + b.to(tl.int64) * stride_fkb + q_offs * stride_fkn, mask=q_mask, other=seq_len)
+        fk = tl.load(FirstKeys_ptr + b.to(tl.int64) * stride_fkb + q_offs, mask=q_mask, other=seq_len)
         min_fk = tl.min(fk, axis=0)
         kv_min = (min_fk // BLOCK_N) * BLOCK_N
     else:
@@ -108,7 +101,7 @@ def _rel_sink_flash_fwd_kernel(
         kv_offs = kv_start + tl.arange(0, BLOCK_N)
         kv_mask = kv_offs < seq_len
         k = tl.load(
-            k_base + kv_offs[:, None].to(tl.int64) * stride_kn + offs_d[None, :] * stride_kd,
+            k_base + kv_offs[:, None].to(tl.int64) * stride_kn + offs_d[None, :],
             mask=kv_mask[:, None],
             other=0.0,
         )
@@ -117,9 +110,8 @@ def _rel_sink_flash_fwd_kernel(
         if (q_start + BLOCK_M - 1) >= kv_start and q_start < (kv_start + BLOCK_N - 1 + rel_extent):
             dist = q_offs[:, None] - kv_offs[None, :]
             in_rel = q_mask[:, None] & kv_mask[None, :] & (dist >= 0) & (dist < rel_extent)
-            safe_dist = tl.where(in_rel, dist, 0)
             rb = tl.load(
-                b_base + q_offs[:, None].to(tl.int64) * stride_bq + safe_dist.to(tl.int64) * stride_be,
+                b_base + q_offs[:, None].to(tl.int64) * stride_bq + dist.to(tl.int64),
                 mask=in_rel,
                 other=0.0,
             ).to(tl.float32)
@@ -139,11 +131,12 @@ def _rel_sink_flash_fwd_kernel(
         p = tl.where(valid, tl.exp2(qk_log2 - m_new[:, None]), 0.0)
 
         v = tl.load(
-            v_base + kv_offs[:, None].to(tl.int64) * stride_vn + offs_d[None, :] * stride_vd,
+            v_base + kv_offs[:, None].to(tl.int64) * stride_vn + offs_d[None, :],
             mask=kv_mask[:, None],
             other=0.0,
         )
-        acc = acc * alpha[:, None] + tl.dot(p.to(v.dtype), v)
+        acc = acc * alpha[:, None]
+        acc = tl.dot(p.to(v.dtype), v, acc)
         l_i = l_i * alpha + tl.sum(p, axis=1)
         m_i = m_new
 
@@ -151,12 +144,12 @@ def _rel_sink_flash_fwd_kernel(
     lse = tl.where(has_keys, (m_i + tl.log2(tl.where(has_keys, l_i, 1.0))) * _LN2, -float("inf"))
     tl.store(Lse_ptr + bh.to(tl.int64) * seq_len + q_offs, lse, mask=q_mask)
 
-    sink = tl.load(s_base + q_offs.to(tl.int64) * stride_sq, mask=q_mask, other=0.0).to(tl.float32)
+    sink = tl.load(s_base + q_offs.to(tl.int64), mask=q_mask, other=0.0).to(tl.float32)
     sink_share = tl.sigmoid(lse - sink)
     inv_l = tl.where(has_keys, sink_share / tl.where(has_keys, l_i, 1.0), 0.0)
     out = acc * inv_l[:, None]
     tl.store(
-        o_base + q_offs[:, None].to(tl.int64) * stride_oq + offs_d[None, :] * stride_od,
+        o_base + q_offs[:, None].to(tl.int64) * stride_oq + offs_d[None, :],
         out.to(Out_ptr.dtype.element_ty),
         mask=q_mask[:, None],
     )
@@ -174,17 +167,13 @@ def _rel_sink_flash_bwd_prep_kernel(
     stride_ob,
     stride_oh,
     stride_oq,
-    stride_od,
     stride_dob,
     stride_doh,
     stride_doq,
-    stride_dod,
     stride_sb,
     stride_sh,
-    stride_sq,
     stride_dsb,
     stride_dsh,
-    stride_dsq,
     num_heads,
     seq_len,
     COMPUTE_DSINKS: tl.constexpr,
@@ -204,23 +193,23 @@ def _rel_sink_flash_bwd_prep_kernel(
     do_base = DOut_ptr + b.to(tl.int64) * stride_dob + h.to(tl.int64) * stride_doh
     s_base = Sinks_ptr + b.to(tl.int64) * stride_sb + h.to(tl.int64) * stride_sh
 
-    o = tl.load(o_base + q_offs[:, None] * stride_oq + offs_d[None, :] * stride_od, mask=q_mask[:, None], other=0.0).to(
+    o = tl.load(o_base + q_offs[:, None].to(tl.int64) * stride_oq + offs_d[None, :], mask=q_mask[:, None], other=0.0).to(
         tl.float32
     )
     do = tl.load(
-        do_base + q_offs[:, None] * stride_doq + offs_d[None, :] * stride_dod, mask=q_mask[:, None], other=0.0
+        do_base + q_offs[:, None].to(tl.int64) * stride_doq + offs_d[None, :], mask=q_mask[:, None], other=0.0
     ).to(tl.float32)
     delta = tl.sum(o * do, axis=1)
     tl.store(Delta_ptr + bh.to(tl.int64) * seq_len + q_offs, delta, mask=q_mask)
 
     lse = tl.load(Lse_ptr + bh.to(tl.int64) * seq_len + q_offs, mask=q_mask, other=-float("inf"))
-    sink = tl.load(s_base + q_offs * stride_sq, mask=q_mask, other=0.0).to(tl.float32)
+    sink = tl.load(s_base + q_offs, mask=q_mask, other=0.0).to(tl.float32)
     sink_share = tl.sigmoid(lse - sink)
 
     if COMPUTE_DSINKS:
         ds_base = DSinks_ptr + b.to(tl.int64) * stride_dsb + h.to(tl.int64) * stride_dsh
         d_sink = -(1.0 - sink_share) * delta
-        tl.store(ds_base + q_offs * stride_dsq, d_sink.to(DSinks_ptr.dtype.element_ty), mask=q_mask)
+        tl.store(ds_base + q_offs, d_sink.to(DSinks_ptr.dtype.element_ty), mask=q_mask)
 
     m_ls = tl.maximum(lse, sink)
     lse_eff = m_ls + tl.log(tl.exp(lse - m_ls) + tl.exp(sink - m_ls))
@@ -242,33 +231,25 @@ def _rel_sink_flash_bwd_dq_dbias_kernel(
     stride_qb,
     stride_qh,
     stride_qq,
-    stride_qd,
     stride_kb,
     stride_kh,
     stride_kn,
-    stride_kd,
     stride_vb,
     stride_vh,
     stride_vn,
-    stride_vd,
     stride_bb,
     stride_bh,
     stride_bq,
-    stride_be,
     stride_fkb,
-    stride_fkn,
     stride_dob,
     stride_doh,
     stride_doq,
-    stride_dod,
     stride_dqb,
     stride_dqh,
     stride_dqq,
-    stride_dqd,
     stride_dbb,
     stride_dbh,
     stride_dbq,
-    stride_dbe,
     num_heads,
     seq_len,
     rel_extent,
@@ -302,19 +283,13 @@ def _rel_sink_flash_bwd_dq_dbias_kernel(
     b_base = Bias_ptr + b.to(tl.int64) * stride_bb + h.to(tl.int64) * stride_bh
     do_base = DOut_ptr + b.to(tl.int64) * stride_dob + h.to(tl.int64) * stride_doh
 
-    q = tl.load(
-        q_base + q_offs[:, None].to(tl.int64) * stride_qq + offs_d[None, :] * stride_qd, mask=q_mask[:, None], other=0.0
-    )
-    do = tl.load(
-        do_base + q_offs[:, None].to(tl.int64) * stride_doq + offs_d[None, :] * stride_dod,
-        mask=q_mask[:, None],
-        other=0.0,
-    )
+    q = tl.load(q_base + q_offs[:, None].to(tl.int64) * stride_qq + offs_d[None, :], mask=q_mask[:, None], other=0.0)
+    do = tl.load(do_base + q_offs[:, None].to(tl.int64) * stride_doq + offs_d[None, :], mask=q_mask[:, None], other=0.0)
     delta = tl.load(Delta_ptr + bh.to(tl.int64) * seq_len + q_offs, mask=q_mask, other=0.0)
     lse_eff_log2 = tl.load(LseEffLog2_ptr + bh.to(tl.int64) * seq_len + q_offs, mask=q_mask, other=0.0)
 
     if HAS_FIRST_KEYS:
-        fk = tl.load(FirstKeys_ptr + b.to(tl.int64) * stride_fkb + q_offs * stride_fkn, mask=q_mask, other=seq_len)
+        fk = tl.load(FirstKeys_ptr + b.to(tl.int64) * stride_fkb + q_offs, mask=q_mask, other=seq_len)
         kv_min = (tl.min(fk, axis=0) // BLOCK_N) * BLOCK_N
     else:
         if HAS_WINDOW:
@@ -334,7 +309,7 @@ def _rel_sink_flash_bwd_dq_dbias_kernel(
         kv_offs = kv_start + tl.arange(0, BLOCK_N)
         kv_mask = kv_offs < seq_len
         k = tl.load(
-            k_base + kv_offs[:, None].to(tl.int64) * stride_kn + offs_d[None, :] * stride_kd,
+            k_base + kv_offs[:, None].to(tl.int64) * stride_kn + offs_d[None, :],
             mask=kv_mask[:, None],
             other=0.0,
         )
@@ -344,9 +319,8 @@ def _rel_sink_flash_bwd_dq_dbias_kernel(
         if has_rel_overlap:
             dist = q_offs[:, None] - kv_offs[None, :]
             in_rel = q_mask[:, None] & kv_mask[None, :] & (dist >= 0) & (dist < rel_extent)
-            safe_dist = tl.where(in_rel, dist, 0)
             rb = tl.load(
-                b_base + q_offs[:, None].to(tl.int64) * stride_bq + safe_dist.to(tl.int64) * stride_be,
+                b_base + q_offs[:, None].to(tl.int64) * stride_bq + dist.to(tl.int64),
                 mask=in_rel,
                 other=0.0,
             ).to(tl.float32)
@@ -360,7 +334,7 @@ def _rel_sink_flash_bwd_dq_dbias_kernel(
         )
         p_eff = tl.where(valid, tl.exp2(qk_log2 - lse_eff_log2[:, None]), 0.0)
         v = tl.load(
-            v_base + kv_offs[:, None].to(tl.int64) * stride_vn + offs_d[None, :] * stride_vd,
+            v_base + kv_offs[:, None].to(tl.int64) * stride_vn + offs_d[None, :],
             mask=kv_mask[:, None],
             other=0.0,
         )
@@ -368,13 +342,12 @@ def _rel_sink_flash_bwd_dq_dbias_kernel(
         ds = tl.where(valid, p_eff * (dp - delta[:, None]), 0.0)
 
         if COMPUTE_DQ:
-            dq += tl.dot(ds.to(k.dtype), k)
+            dq = tl.dot(ds.to(k.dtype), k, dq)
         if COMPUTE_DBIAS and has_rel_overlap:
             dist_b = q_offs[:, None] - kv_offs[None, :]
             valid_bias = valid & (dist_b >= 0) & (dist_b < rel_extent)
-            safe_dist_b = tl.where(valid_bias, dist_b, 0)
             tl.store(
-                db_base + q_offs[:, None].to(tl.int64) * stride_dbq + safe_dist_b.to(tl.int64) * stride_dbe,
+                db_base + q_offs[:, None].to(tl.int64) * stride_dbq + dist_b.to(tl.int64),
                 ds.to(DBias_ptr.dtype.element_ty),
                 mask=valid_bias,
             )
@@ -382,7 +355,7 @@ def _rel_sink_flash_bwd_dq_dbias_kernel(
     if COMPUTE_DQ:
         dq_base = DQ_ptr + b.to(tl.int64) * stride_dqb + h.to(tl.int64) * stride_dqh
         tl.store(
-            dq_base + q_offs[:, None].to(tl.int64) * stride_dqq + offs_d[None, :] * stride_dqd,
+            dq_base + q_offs[:, None].to(tl.int64) * stride_dqq + offs_d[None, :],
             (dq * scale).to(DQ_ptr.dtype.element_ty),
             mask=q_mask[:, None],
         )
@@ -403,33 +376,25 @@ def _rel_sink_flash_bwd_dkv_kernel(
     stride_qb,
     stride_qh,
     stride_qq,
-    stride_qd,
     stride_kb,
     stride_kh,
     stride_kn,
-    stride_kd,
     stride_vb,
     stride_vh,
     stride_vn,
-    stride_vd,
     stride_bb,
     stride_bh,
     stride_bq,
-    stride_be,
     stride_fkb,
-    stride_fkn,
     stride_dob,
     stride_doh,
     stride_doq,
-    stride_dod,
     stride_dkb,
     stride_dkh,
     stride_dkn,
-    stride_dkd,
     stride_dvb,
     stride_dvh,
     stride_dvn,
-    stride_dvd,
     num_heads,
     seq_len,
     rel_extent,
@@ -458,12 +423,12 @@ def _rel_sink_flash_bwd_dkv_kernel(
     k_base = K_ptr + b.to(tl.int64) * stride_kb + h_kv.to(tl.int64) * stride_kh
     v_base = V_ptr + b.to(tl.int64) * stride_vb + h_kv.to(tl.int64) * stride_vh
     k = tl.load(
-        k_base + kv_offs[:, None].to(tl.int64) * stride_kn + offs_d[None, :] * stride_kd,
+        k_base + kv_offs[:, None].to(tl.int64) * stride_kn + offs_d[None, :],
         mask=kv_mask[:, None],
         other=0.0,
     )
     v = tl.load(
-        v_base + kv_offs[:, None].to(tl.int64) * stride_vn + offs_d[None, :] * stride_vd,
+        v_base + kv_offs[:, None].to(tl.int64) * stride_vn + offs_d[None, :],
         mask=kv_mask[:, None],
         other=0.0,
     )
@@ -483,9 +448,7 @@ def _rel_sink_flash_bwd_dkv_kernel(
         q_mask = q_offs < seq_len
 
         if HAS_FIRST_KEYS:
-            fk = tl.load(
-                FirstKeys_ptr + b.to(tl.int64) * stride_fkb + q_offs * stride_fkn, mask=q_mask, other=seq_len
-            )
+            fk = tl.load(FirstKeys_ptr + b.to(tl.int64) * stride_fkb + q_offs, mask=q_mask, other=seq_len)
             skip_block = tl.min(fk, axis=0) >= (kv_start + BLOCK_N)
         else:
             fk = tl.maximum(0, q_offs - (sliding_window - 1)) if HAS_WINDOW else tl.zeros([BLOCK_M], dtype=tl.int32)
@@ -493,12 +456,12 @@ def _rel_sink_flash_bwd_dkv_kernel(
 
         if not skip_block:
             q = tl.load(
-                q_base + q_offs[:, None].to(tl.int64) * stride_qq + offs_d[None, :] * stride_qd,
+                q_base + q_offs[:, None].to(tl.int64) * stride_qq + offs_d[None, :],
                 mask=q_mask[:, None],
                 other=0.0,
             )
             do = tl.load(
-                do_base + q_offs[:, None].to(tl.int64) * stride_doq + offs_d[None, :] * stride_dod,
+                do_base + q_offs[:, None].to(tl.int64) * stride_doq + offs_d[None, :],
                 mask=q_mask[:, None],
                 other=0.0,
             )
@@ -509,9 +472,8 @@ def _rel_sink_flash_bwd_dkv_kernel(
             if (q_start + BLOCK_M - 1) >= kv_start and q_start < (kv_start + BLOCK_N - 1 + rel_extent):
                 dist = q_offs[:, None] - kv_offs[None, :]
                 in_rel = q_mask[:, None] & kv_mask[None, :] & (dist >= 0) & (dist < rel_extent)
-                safe_dist = tl.where(in_rel, dist, 0)
                 rb = tl.load(
-                    b_base + q_offs[:, None].to(tl.int64) * stride_bq + safe_dist.to(tl.int64) * stride_be,
+                    b_base + q_offs[:, None].to(tl.int64) * stride_bq + dist.to(tl.int64),
                     mask=in_rel,
                     other=0.0,
                 ).to(tl.float32)
@@ -527,21 +489,33 @@ def _rel_sink_flash_bwd_dkv_kernel(
             dp = tl.dot(do, tl.trans(v))
             ds = tl.where(valid, p_eff * (dp - delta[:, None]), 0.0)
 
-            dv += tl.dot(tl.trans(p_eff.to(do.dtype)), do)
-            dk += tl.dot(tl.trans(ds.to(q.dtype)), q)
+            dv = tl.dot(tl.trans(p_eff.to(do.dtype)), do, dv)
+            dk = tl.dot(tl.trans(ds.to(q.dtype)), q, dk)
 
     dk_base = DK_ptr + b.to(tl.int64) * stride_dkb + h.to(tl.int64) * stride_dkh
     dv_base = DV_ptr + b.to(tl.int64) * stride_dvb + h.to(tl.int64) * stride_dvh
     tl.store(
-        dk_base + kv_offs[:, None].to(tl.int64) * stride_dkn + offs_d[None, :] * stride_dkd,
+        dk_base + kv_offs[:, None].to(tl.int64) * stride_dkn + offs_d[None, :],
         (dk * scale).to(DK_ptr.dtype.element_ty),
         mask=kv_mask[:, None],
     )
     tl.store(
-        dv_base + kv_offs[:, None].to(tl.int64) * stride_dvn + offs_d[None, :] * stride_dvd,
+        dv_base + kv_offs[:, None].to(tl.int64) * stride_dvn + offs_d[None, :],
         dv.to(DV_ptr.dtype.element_ty),
         mask=kv_mask[:, None],
     )
+
+
+def _unit_last_stride(tensor: torch.Tensor) -> torch.Tensor:
+    return tensor if tensor.stride(-1) == 1 else tensor.contiguous()
+
+
+def _alloc_matching_layout(ref: torch.Tensor) -> torch.Tensor:
+    """Allocate a `[B, H, N, D]` tensor whose storage layout matches `ref` (`[B, N, H, D]` transposed or contiguous)."""
+    batch, heads, seq_len, dim = ref.shape
+    if ref.stride(2) > ref.stride(1) and ref.stride(-1) == 1:
+        return torch.empty((batch, seq_len, heads, dim), device=ref.device, dtype=ref.dtype).transpose(1, 2)
+    return torch.empty_like(ref)
 
 
 class _FusedRelativeSinkFlashAttention(torch.autograd.Function):
@@ -561,19 +535,22 @@ class _FusedRelativeSinkFlashAttention(torch.autograd.Function):
         num_kv_heads = key.shape[1]
         rel_extent = position_bias.shape[-1]
 
-        q = query.contiguous()
-        k = key.contiguous()
-        v = value.contiguous()
-        # Keep position_bias as-is if its last dim is unit-strided; avoids a 400 MB copy if already contiguous.
-        bias = position_bias if position_bias.stride(-1) == 1 else position_bias.contiguous()
+        # Accept `[B, N, H, D].transpose(1, 2)` directly without copying (stride(-1) == 1 is already coalesced).
+        q = _unit_last_stride(query)
+        k = _unit_last_stride(key)
+        v = _unit_last_stride(value)
+        bias = _unit_last_stride(position_bias)
         s = sinks.squeeze(-1).contiguous()
         has_fk = first_keys is not None
         fk = first_keys.to(torch.int32).contiguous() if has_fk else torch.empty((1, 1), device=q.device, dtype=torch.int32)
 
-        out = torch.empty_like(q)
+        # Store output in `[B, N, H, D]` contiguous layout (viewed as `[B, H, N, D]`), so the caller's
+        # `out.transpose(1, 2).reshape(B, N, -1).contiguous()` is a zero-copy view.
+        out = torch.empty((batch, seq_len, num_heads, head_dim), device=q.device, dtype=q.dtype).transpose(1, 2)
         lse = torch.empty((batch, num_heads, seq_len), device=q.device, dtype=torch.float32)
 
-        block_m, block_n = 64, 64
+        block_m, block_n = (128, 128) if seq_len >= 512 else (64, 64)
+        fwd_warps = 8 if block_m == 128 else 4
         _rel_sink_flash_fwd_kernel[(triton.cdiv(seq_len, block_m), batch * num_heads)](
             q,
             k,
@@ -586,28 +563,21 @@ class _FusedRelativeSinkFlashAttention(torch.autograd.Function):
             q.stride(0),
             q.stride(1),
             q.stride(2),
-            q.stride(3),
             k.stride(0),
             k.stride(1),
             k.stride(2),
-            k.stride(3),
             v.stride(0),
             v.stride(1),
             v.stride(2),
-            v.stride(3),
             bias.stride(0),
             bias.stride(1),
             bias.stride(2),
-            bias.stride(3),
             s.stride(0),
             s.stride(1),
-            s.stride(2),
             fk.stride(0),
-            fk.stride(1),
             out.stride(0),
             out.stride(1),
             out.stride(2),
-            out.stride(3),
             num_heads,
             seq_len,
             rel_extent,
@@ -619,8 +589,8 @@ class _FusedRelativeSinkFlashAttention(torch.autograd.Function):
             HEAD_DIM=head_dim,
             BLOCK_M=block_m,
             BLOCK_N=block_n,
-            num_warps=8,
-            num_stages=3,
+            num_warps=fwd_warps,
+            num_stages=2,
         )
         ctx.save_for_backward(q, k, v, bias, s, fk, out, lse)
         ctx.has_fk = has_fk
@@ -636,7 +606,7 @@ class _FusedRelativeSinkFlashAttention(torch.autograd.Function):
         batch, num_heads, seq_len, head_dim = q.shape
         num_kv_heads = k.shape[1]
         rel_extent = bias.shape[-1]
-        do = grad_out.contiguous()
+        do = _unit_last_stride(grad_out)
 
         delta = torch.empty((batch, num_heads, seq_len), device=q.device, dtype=torch.float32)
         lse_eff_log2 = torch.empty((batch, num_heads, seq_len), device=q.device, dtype=torch.float32)
@@ -657,17 +627,13 @@ class _FusedRelativeSinkFlashAttention(torch.autograd.Function):
             out.stride(0),
             out.stride(1),
             out.stride(2),
-            out.stride(3),
             do.stride(0),
             do.stride(1),
             do.stride(2),
-            do.stride(3),
             s.stride(0),
             s.stride(1),
-            s.stride(2),
             d_sinks.stride(0),
             d_sinks.stride(1),
-            d_sinks.stride(2),
             num_heads,
             seq_len,
             COMPUTE_DSINKS=need_dsinks,
@@ -686,7 +652,7 @@ class _FusedRelativeSinkFlashAttention(torch.autograd.Function):
         has_window = ctx.sliding_window is not None
         win = ctx.sliding_window if has_window else 0
 
-        dq = torch.empty_like(q) if need_dq else None
+        dq = _alloc_matching_layout(q) if need_dq else None
         if need_dbias:
             if not ctx.has_fk and (ctx.sliding_window is None or ctx.sliding_window >= rel_extent):
                 dbias = torch.empty_like(bias)
@@ -714,33 +680,25 @@ class _FusedRelativeSinkFlashAttention(torch.autograd.Function):
                 q.stride(0),
                 q.stride(1),
                 q.stride(2),
-                q.stride(3),
                 k.stride(0),
                 k.stride(1),
                 k.stride(2),
-                k.stride(3),
                 v.stride(0),
                 v.stride(1),
                 v.stride(2),
-                v.stride(3),
                 bias.stride(0),
                 bias.stride(1),
                 bias.stride(2),
-                bias.stride(3),
                 fk.stride(0),
-                fk.stride(1),
                 do.stride(0),
                 do.stride(1),
                 do.stride(2),
-                do.stride(3),
                 dq_buf.stride(0),
                 dq_buf.stride(1),
                 dq_buf.stride(2),
-                dq_buf.stride(3),
                 db_buf.stride(0),
                 db_buf.stride(1),
                 db_buf.stride(2),
-                db_buf.stride(3),
                 num_heads,
                 seq_len,
                 rel_extent,
@@ -760,16 +718,19 @@ class _FusedRelativeSinkFlashAttention(torch.autograd.Function):
 
         dk = dv = None
         if need_dk or need_dv:
-            dk_part = (
-                torch.empty_like(k)
-                if gqa == 1
-                else torch.empty((batch, num_heads, seq_len, head_dim), device=k.device, dtype=torch.float32)
-            )
-            dv_part = (
-                torch.empty_like(v)
-                if gqa == 1
-                else torch.empty((batch, num_heads, seq_len, head_dim), device=v.device, dtype=torch.float32)
-            )
+            if gqa == 1:
+                dk_part = _alloc_matching_layout(k)
+                dv_part = _alloc_matching_layout(v)
+                dk_view, dv_view = dk_part, dv_part
+            else:
+                dk_part = torch.empty(
+                    (batch, seq_len, num_kv_heads, gqa, head_dim), device=k.device, dtype=torch.float32
+                )
+                dv_part = torch.empty(
+                    (batch, seq_len, num_kv_heads, gqa, head_dim), device=v.device, dtype=torch.float32
+                )
+                dk_view = dk_part.view(batch, seq_len, num_heads, head_dim).transpose(1, 2)
+                dv_view = dv_part.view(batch, seq_len, num_heads, head_dim).transpose(1, 2)
             _rel_sink_flash_bwd_dkv_kernel[(triton.cdiv(seq_len, block_n), batch * num_heads)](
                 q,
                 k,
@@ -779,38 +740,30 @@ class _FusedRelativeSinkFlashAttention(torch.autograd.Function):
                 do,
                 delta,
                 lse_eff_log2,
-                dk_part,
-                dv_part,
+                dk_view,
+                dv_view,
                 q.stride(0),
                 q.stride(1),
                 q.stride(2),
-                q.stride(3),
                 k.stride(0),
                 k.stride(1),
                 k.stride(2),
-                k.stride(3),
                 v.stride(0),
                 v.stride(1),
                 v.stride(2),
-                v.stride(3),
                 bias.stride(0),
                 bias.stride(1),
                 bias.stride(2),
-                bias.stride(3),
                 fk.stride(0),
-                fk.stride(1),
                 do.stride(0),
                 do.stride(1),
                 do.stride(2),
-                do.stride(3),
-                dk_part.stride(0),
-                dk_part.stride(1),
-                dk_part.stride(2),
-                dk_part.stride(3),
-                dv_part.stride(0),
-                dv_part.stride(1),
-                dv_part.stride(2),
-                dv_part.stride(3),
+                dk_view.stride(0),
+                dk_view.stride(1),
+                dk_view.stride(2),
+                dv_view.stride(0),
+                dv_view.stride(1),
+                dv_view.stride(2),
                 num_heads,
                 seq_len,
                 rel_extent,
@@ -823,13 +776,13 @@ class _FusedRelativeSinkFlashAttention(torch.autograd.Function):
                 BLOCK_M=block_m,
                 BLOCK_N=block_n,
                 num_warps=8,
-                num_stages=3,
+                num_stages=2,
             )
             if gqa == 1:
                 dk, dv = dk_part, dv_part
             else:
-                dk = dk_part.view(batch, num_kv_heads, gqa, seq_len, head_dim).sum(dim=2).to(k.dtype)
-                dv = dv_part.view(batch, num_kv_heads, gqa, seq_len, head_dim).sum(dim=2).to(v.dtype)
+                dk = dk_part.sum(dim=3).to(k.dtype).transpose(1, 2)
+                dv = dv_part.sum(dim=3).to(v.dtype).transpose(1, 2)
 
         return (
             dq,
