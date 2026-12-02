@@ -1,0 +1,109 @@
+{
+  "model": "meta-llama/Llama-3.2-1B-Instruct",
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "data_source": "evalplus/humanevalplus (96 fit / 32 held-out)",
+  "num_layers": 16,
+  "probe_layers": [
+    4,
+    8,
+    10,
+    13
+  ],
+  "fit_seconds": 6.55,
+  "transport_fro_norm": 50.818,
+  "total_seconds": 19.62,
+  "layers": [
+    {
+      "layer": 4,
+      "pass": 1,
+      "kl_logit_lens": 12.1184,
+      "kl_sp_lens": 2.4327,
+      "kl_reduction_x": 4.98,
+      "top1_logit_lens": 0.0006,
+      "top1_sp_lens": 0.4312,
+      "early_exit": {
+        "0.75": {
+          "exit_rate": 0.3139,
+          "exact_match": 0.7268
+        },
+        "0.85": {
+          "exit_rate": 0.2477,
+          "exact_match": 0.787
+        },
+        "0.92": {
+          "exit_rate": 0.1978,
+          "exact_match": 0.8342
+        }
+      }
+    },
+    {
+      "layer": 8,
+      "pass": 1,
+      "kl_logit_lens": 11.1608,
+      "kl_sp_lens": 2.1948,
+      "kl_reduction_x": 5.09,
+      "top1_logit_lens": 0.003,
+      "top1_sp_lens": 0.4453,
+      "early_exit": {
+        "0.75": {
+          "exit_rate": 0.3121,
+          "exact_match": 0.7689
+        },
+        "0.85": {
+          "exit_rate": 0.2504,
+          "exact_match": 0.8161
+        },
+        "0.92": {
+          "exit_rate": 0.2021,
+          "exact_match": 0.8438
+        }
+      }
+    },
+    {
+      "layer": 10,
+      "pass": 1,
+      "kl_logit_lens": 8.6144,
+      "kl_sp_lens": 1.6163,
+      "kl_reduction_x": 5.33,
+      "top1_logit_lens": 0.0423,
+      "top1_sp_lens": 0.5349,
+      "early_exit": {
+        "0.75": {
+          "exit_rate": 0.3642,
+          "exact_match": 0.8233
+        },
+        "0.85": {
+          "exit_rate": 0.2805,
+          "exact_match": 0.8736
+        },
+        "0.92": {
+          "exit_rate": 0.2255,
+          "exact_match": 0.9115
+        }
+      }
+    },
+    {
+      "layer": 13,
+      "pass": 1,
+      "kl_logit_lens": 3.0145,
+      "kl_sp_lens": 0.6103,
+      "kl_reduction_x": 4.94,
+      "top1_logit_lens": 0.4833,
+      "top1_sp_lens": 0.7486,
+      "early_exit": {
+        "0.75": {
+          "exit_rate": 0.506,
+          "exact_match": 0.9412
+        },
+        "0.85": {
+          "exit_rate": 0.4198,
+          "exact_match": 0.966
+        },
+        "0.92": {
+          "exit_rate": 0.3408,
+          "exact_match": 0.9839
+        }
+      }
+    }
+  ]
+}

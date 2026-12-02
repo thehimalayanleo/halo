@@ -42,13 +42,18 @@ class LoopedLensConfig:
 def resolve_text_layers(model: torch.nn.Module) -> torch.nn.ModuleList:
     """Locate the text decoder layers across Inkling-2-Mini / PEFT / composite wrappers."""
     cur: Any = model
-    for attr in ("base_model", "model", "language_model", "model"):
-        if hasattr(cur, attr):
-            nxt = getattr(cur, attr)
-            if nxt is not None:
+    for _ in range(8):
+        if hasattr(cur, "layers"):
+            return cur.layers
+        advanced = False
+        for attr in ("base_model", "model", "language_model"):
+            nxt = getattr(cur, attr, None)
+            if nxt is not None and nxt is not cur:
                 cur = nxt
-    if hasattr(cur, "layers"):
-        return cur.layers
+                advanced = True
+                break
+        if not advanced:
+            break
     raise AttributeError(f"Could not locate decoder `.layers` on {type(model).__name__}")
 
 
