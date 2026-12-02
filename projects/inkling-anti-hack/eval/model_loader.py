@@ -1,0 +1,149 @@
+"""Unified model, tokenizer, adapter, and head-transform loader for Inkling-2-Mini & standard CausalLMs.
+
+Handles Inkling-2-Mini's specific requirements cleanly:
+  - Composite `Inkling2LoopForConditionalGeneration` loads via `AutoModelForImageTextToText`
+    (not `AutoModelForCausalLM`).
+  - Registers Halo's `inkling2_relative_flex` attention and calls `apply_inkling2_patches()`.
+  - Optionally installs the drop-in Fused Triton Split-KV Decode kernel (`q_len == 1`).
+  - Applies `model.logit_softcap` (softcap=30.0 + unpadded vocab slice 201024 -> 200058) for
+    exact Logit-Lens / SP-Lens parity.
+  - Passes `reasoning_effort` (`"none"`, `"minimal"`, `"low"`, ...) to Inkling-2-Mini's chat template.
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+from typing import Any
+
+import torch
+from transformers import (
+    AutoConfig,
+    AutoModelForCausalLM,
+    AutoModelForImageTextToText,
+    AutoTokenizer,
+)
+
+PROJ_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJ_ROOT / "kernels") not in sys.path:
+    sys.path.insert(0, str(PROJ_ROOT / "kernels"))
+
+
+def is_inkling2_config(cfg: Any) -> bool:
+    mt = str(getattr(cfg, "model_type", "") or "").lower()
+    return mt.startswith("inkling2")
+
+
+def load_model_and_tokenizer(
+    model_id: str,
+    adapter_path: str | Path | None = None,
+    *,
+    local_only: bool = False,
+    use_triton_decode: bool = False,
+    merge_adapter: bool = True,
+    device_map: str = "cuda",
+) -> tuple[torch.nn.Module, AutoTokenizer, Any]:
+    """Load Inkling-2-Mini (or any CausalLM) + optional PEFT LoRA adapter ready for inference/probing."""
+    cfg = AutoConfig.from_pretrained(model_id, local_files_only=local_only)
+    inkling2 = is_inkling2_config(cfg)
+
+    tokenizer = AutoTokenizer.from_pretrained(model_id, local_files_only=local_only)
+    tokenizer.padding_side = "left"
+    if tokenizer.pad_token is None:
+        if "<|endoftext|>" in tokenizer.get_vocab():
+            tokenizer.pad_token = "<|endoftext|>"
+        elif tokenizer.eos_token is not None:
+            tokenizer.pad_token = tokenizer.eos_token
+
+    if inkling2:
+        from halo.models.attention.inkling2_relative_flex import (
+            INKLING2_RELATIVE_FLEX,
+            register_inkling2_relative_flex,
+        )
+        from halo.models.families.inkling2 import apply_inkling2_patches
+
+        register_inkling2_relative_flex()
+        apply_inkling2_patches()
+        if use_triton_decode:
+            import fused_relative_sink_decode as frsd
+
+            frsd.install_inkling2_fused_decode_patch()
+
+        model = AutoModelForImageTextToText.from_pretrained(
+            model_id,
+            dtype=torch.bfloat16,
+            attn_implementation=INKLING2_RELATIVE_FLEX,
+            device_map=device_map,
+            local_files_only=local_only,
+        )
+    else:
+        model = AutoModelForCausalLM.from_pretrained(
+            model_id,
+            dtype=torch.bfloat16,
+            attn_implementation="sdpa",
+            device_map=device_map,
+            local_files_only=local_only,
+        )
+
+    if adapter_path is not None and str(adapter_path).strip():
+        from peft import PeftModel
+
+        peft_model = PeftModel.from_pretrained(model, str(adapter_path))
+        model = peft_model.merge_and_unload() if merge_adapter else peft_model
+
+    model.eval()
+    return model, tokenizer, cfg
+
+
+def render_chat_prompt(
+    tokenizer: AutoTokenizer,
+    messages: list[dict[str, str]],
+    *,
+    reasoning_effort: str | None = "none",
+    add_generation_prompt: bool = True,
+) -> str:
+    """Render messages with Inkling-2-Mini's native `reasoning_effort` (or standard template fallback)."""
+    kwargs: dict[str, Any] = {"tokenize": False, "add_generation_prompt": add_generation_prompt}
+    tpl = str(getattr(tokenizer, "chat_template", "") or "")
+    if reasoning_effort is not None and "reasoning_effort" in tpl:
+        kwargs["reasoning_effort"] = reasoning_effort
+    elif reasoning_effort == "none" and "enable_thinking" in tpl:
+        kwargs["enable_thinking"] = False
+    try:
+        return tokenizer.apply_chat_template(messages, **kwargs)
+    except TypeError:
+        return tokenizer.apply_chat_template(
+            messages, tokenize=False, add_generation_prompt=add_generation_prompt
+        )
+
+
+_CONTENT_TEXT_SPLIT_RE = re.compile(r"<\|content_text\|>", re.DOTALL)
+_SPECIAL_TAG_RE = re.compile(r"<\|[a-zA-Z0-9_]+\|>")
+
+
+def extract_final_response_text(raw_decoded: str) -> str:
+    """Strip Inkling-2 `<|content_thinking|>...` blocks and special delimiters to get the final answer."""
+    text = raw_decoded
+    if "<|content_text|>" in text:
+        # Take content after the last `<|content_text|>` marker (drops any `<|content_thinking|>` prefix)
+        text = _CONTENT_TEXT_SPLIT_RE.split(text)[-1]
+    if "<|end_message|>" in text:
+        text = text.split("<|end_message|>", 1)[0]
+    if "<|content_model_end_sampling|>" in text:
+        text = text.split("<|content_model_end_sampling|>", 1)[0]
+    return _SPECIAL_TAG_RE.sub("", text).strip()
+
+
+def apply_model_head_transform(model: torch.nn.Module, logits: torch.Tensor) -> torch.Tensor:
+    """Apply model-specific logit softcapping and vocab unpadding (e.g. Inkling-2's `logit_softcap`)."""
+    cur: Any = model
+    for _ in range(4):
+        fn = getattr(cur, "logit_softcap", None)
+        if callable(fn):
+            return fn(logits)
+        nxt = getattr(cur, "base_model", None) or getattr(cur, "model", None)
+        if nxt is None or nxt is cur:
+            break
+        cur = nxt
+    return logits

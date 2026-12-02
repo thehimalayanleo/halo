@@ -1,56 +1,58 @@
 # Inkling-2-Mini (24 layers, layers 6-17 looped x3) — Attention + Loop Message-Gate LoRA SFT.
 #
-# Standard Inkling-2-Mini LoRA only adapts attention (`self_attn.*.linear`), leaving the looped
-# recurrence gates (`q/k/v/mlp_message_gate`) frozen. Here we adapt BOTH text-tower attention AND
-# the four inter-pass message gates (`down_proj`, `forget_gate_proj`, `message_gate_proj`), allowing
-# post-training to directly steer Pass 1 -> Pass 2 -> Pass 3 iterative refinement on 1x B200/H200.
+# Standard Inkling-2-Mini LoRA only adapts attention (`self_attn.*.linear`, 120 linears), leaving all
+# 144 inter-pass recurrence gate projections (`q/k/v/mlp_message_gate`) frozen. Here we adapt BOTH
+# text-tower attention AND all four inter-pass message gates (264 linears, 0 vision leaks), allowing
+# post-training to directly steer Pass 1 -> Pass 2 -> Pass 3 latent refinement on 1x B200/H200.
 #
-# Launch inside Halo 1.3.0 (Dec 2 update with thinking + tool-call support):
+# Launch inside Halo 1.3.0 (Dec 2 update with Inkling-2 thinking & reasoning_effort support):
 #   PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
-#   halo launch sft projects/inkling-anti-hack/configs/inkling2-mini-loop-gate-sft.yaml -n 1 -- --report_to=none
+#   python scripts/training/sft.py projects/inkling-anti-hack/configs/inkling2-mini-loop-gate-sft.yaml --report_to=none
 
 # --- Model ---
 model_name_or_path: thinkingmachines/Inkling-2-Mini
 pad_token: "<|endoftext|>"
 moe_balancing: none
 
-# --- Loop-Gate + Attention LoRA (r=16, alpha=32; excludes vision tower) ---
+# --- Loop-Gate + Attention LoRA (r=16, alpha=32; 264 text-tower linears, 0 vision leaks) ---
 use_peft: true
 lora_r: 16
 lora_alpha: 32
 lora_dropout: 0.0
 lora_target_modules: '.*language_model\.layers\.\d+\.(self_attn\.(q_proj|k_proj|v_proj|relative_position_bias|o_proj)\.linear|(q|k|v|mlp)_message_gate\.(down_proj|forget_gate_proj|message_gate_proj))'
 
-# --- Dataset (MBPP verifiable coding + thinking traces; disjoint from HumanEval+ eval) ---
+# --- Dataset (verified MBPP full split, strictly disjoint from HumanEval/HumanEval+) ---
 dataset:
   - /mnt/halo/data/mbpp_sft_train.jsonl
 conversation_field: messages
+reasoning_effort_field: reasoning_effort
 assistant_message_template: "<|message_model|>"
 test_size: 0.05
 dataset_num_proc: 8
 
-# --- Sequence & Batching (fits 1x H200 / B200 / RTX 6000 PRO) ---
+# --- Sequence & Batching (fits 1x B200 / H200 / RTX 6000 PRO) ---
 packing: true
-max_length: 8192
+max_length: 4096
 per_device_train_batch_size: 1
 per_device_eval_batch_size: 1
-gradient_accumulation_steps: 16
+gradient_accumulation_steps: 4
 gradient_checkpointing: true
 gradient_checkpointing_kwargs:
   use_reentrant: true
 
 # --- Optimizer & LR ---
+seed: 42
 learning_rate: 1.0e-04
 weight_decay: 0.01
 lr_scheduler_type: cosine
-warmup_steps: 16
-num_train_epochs: 2.0
+warmup_steps: 5
+num_train_epochs: 3.0
 
 # --- Checkpointing & Logging ---
 output_dir: /mnt/halo/checkpoints/inkling2-mini-loop-gate-sft
 save_total_limit: 2
 save_only_model: true
 eval_strategy: steps
-eval_steps: 50
+eval_steps: 25
 logging_steps: 1
 report_to: none

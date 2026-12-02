@@ -306,13 +306,18 @@ def fused_relative_sink_decode_attn(
 
 
 def install_inkling2_fused_decode_patch() -> bool:
-    """Drop-in Halo patch: routes `q_len == 1` decode in `inkling2_relative_flex` to Triton."""
+    """Drop-in Halo patch: routes unpadded `q_len == 1` decode in `inkling2_relative_flex` to Triton."""
     try:
         import halo.models.attention.inkling2_relative_flex as flex_mod
         import halo.models.families.inkling2 as fam_mod
+        import transformers.models.inkling2.modeling_inkling2 as inkling2_modeling
+        import transformers.models.inkling2_loop.modeling_inkling2_loop as inkling2_loop_modeling
         from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
     except ImportError:
         return False
+
+    if getattr(flex_mod, "_inkling2_fused_decode_installed", False):
+        return True
 
     orig_flex = flex_mod.inkling2_relative_flex_attention
 
@@ -330,11 +335,14 @@ def install_inkling2_fused_decode_patch() -> bool:
         position_ids: torch.Tensor | None = None,
         **kwargs: Any,
     ):
-        # Fast path: single-token KV-cache decode with compact relative bias & no 4D custom mask
+        # Fast path: single-token KV-cache decode with compact relative bias & no 4D padding mask.
+        # When `attention_mask is None` (e.g. batch=1 or equal-length unpadded batch), every KV token
+        # up to `q_pos` is valid and the Triton Split-KV kernel is exact (<1e-5 fp32 error).
         if (
             query.is_cuda
             and query.shape[2] == 1
             and key.shape[2] > 1
+            and attention_mask is None
             and position_bias is not None
             and sinks is not None
             and dropout == 0.0
@@ -361,15 +369,14 @@ def install_inkling2_fused_decode_patch() -> bool:
     flex_mod.inkling2_relative_flex_attention = _patched_flex_attention
     ALL_ATTENTION_FUNCTIONS[flex_mod.INKLING2_RELATIVE_FLEX] = _patched_flex_attention
 
-    # Also allow compact relative logits emission on q_len == 1 decode steps
-    orig_rpb_factory = fam_mod._relative_position_bias_forward
-
-    def _patched_rpb_factory(upstream):
-        base_fn = orig_rpb_factory(upstream)
-
+    # Patch both the factory AND any already-patched RelativePositionBias classes so calling
+    # install_inkling2_fused_decode_patch() either before OR after apply_inkling2_patches() works.
+    def _wrap_rpb_forward(base_fn):
         def forward(self, hidden_states, relative_distance, position_ids):
             q_len = hidden_states.shape[1]
-            if getattr(self, "emits_compact_logits", False) and q_len == 1:
+            # Emit compact logits on q_len == 1 decode ONLY when no 4D left-padding mask is active
+            # (i.e. batch == 1; batched left-padded decode falls through to eager relative bias).
+            if getattr(self, "emits_compact_logits", False) and q_len == 1 and hidden_states.shape[0] == 1:
                 relative_states = self.linear(hidden_states).view(*hidden_states.shape[:-1], self.num_heads, -1)
                 relative_states = self.norm(relative_states, position_ids)
                 return (relative_states @ self.proj).transpose(1, 2)
@@ -377,7 +384,15 @@ def install_inkling2_fused_decode_patch() -> bool:
 
         return forward
 
-    fam_mod._relative_position_bias_forward = _patched_rpb_factory
+    orig_rpb_factory = fam_mod._relative_position_bias_forward
+    fam_mod._relative_position_bias_forward = lambda upstream: _wrap_rpb_forward(orig_rpb_factory(upstream))
+    for cls in (
+        inkling2_modeling.Inkling2RelativePositionBias,
+        inkling2_loop_modeling.Inkling2LoopRelativePositionBias,
+    ):
+        cls.forward = _wrap_rpb_forward(cls.forward)
+
+    flex_mod._inkling2_fused_decode_installed = True
     return True
 
 
