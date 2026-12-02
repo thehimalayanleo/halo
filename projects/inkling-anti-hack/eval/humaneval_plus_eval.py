@@ -250,10 +250,11 @@ def generate_mbpp_rollouts(
     tasks_path: Path,
     out_dir: Path,
     adapter_path: str | None = None,
-    max_tasks: int = 974,
-    batch_size: int = 16,
-    num_generations: int = 6,
-    max_new_tokens: int = 448,
+    max_tasks: int = 400,
+    batch_size: int = 24,
+    num_generations: int = 4,
+    num_think_negatives: int = 2,
+    max_new_tokens: int = 320,
     temperature: float = 0.8,
     top_p: float = 0.95,
     reasoning_effort: str = "none",
@@ -261,7 +262,16 @@ def generate_mbpp_rollouts(
     use_triton_decode: bool = False,
     local_only: bool = False,
 ) -> dict[str, Any]:
-    """Generate on-policy MBPP rollouts, score in sandbox + AST anti-hack detector, write Offline GRPO JSONLs."""
+    """Generate dual on-policy MBPP rollouts for Halo Offline GRPO & On-Policy Self-Distillation:
+
+    1. `num_generations` on-policy Zero-CoT rollouts (prefilled `<|message_model|><|content_text|>`):
+       stays 100% in Inkling-2-Mini's native coding distribution while exposing hidden-test failures
+       and visible-test overfitting.
+    2. `num_think_negatives` on-policy unprefilled rollouts (exact `reasoning_effort="none"` prompt):
+       captures real `<|content_thinking|>` leaks as `reasoning_content` negative contrast examples so
+       Offline GRPO directly teaches Inkling-2-Mini to obey `Thinking effort level: 0` via its 3
+       internal loop passes instead of wasting tokens in `<|content_thinking|>`.
+    """
     torch.backends.cuda.matmul.allow_tf32 = True
     torch.manual_seed(seed)
     torch.cuda.manual_seed_all(seed)
@@ -272,24 +282,28 @@ def generate_mbpp_rollouts(
         if ln.strip()
     ][:max_tasks]
 
-    model, tokenizer, _ = ml.load_model_and_tokenizer(
+    model, tokenizer, cfg = ml.load_model_and_tokenizer(
         model_id,
         adapter_path=adapter_path,
         local_only=local_only,
         use_triton_decode=use_triton_decode,
     )
     device = next(model.parameters()).device
+    is_inkling = ml.is_inkling2_config(cfg)
+    zerocot_prefill = "<|message_model|><|content_text|>" if is_inkling else ""
 
-    rendered = [
+    base_rendered = [
         ml.render_chat_prompt(tokenizer, t["prompt"], reasoning_effort=reasoning_effort)
         for t in tasks
     ]
+    zerocot_rendered = [p + zerocot_prefill for p in base_rendered]
 
-    completions_per_task: list[list[str]] = []
+    # Stage A: Fast on-policy Zero-CoT rollouts
+    zc_comps: list[list[str]] = []
     total_tokens = 0
     t0 = time.perf_counter()
-    for start in range(0, len(rendered), batch_size):
-        chunk = rendered[start : start + batch_size]
+    for start in range(0, len(zerocot_rendered), batch_size):
+        chunk = zerocot_rendered[start : start + batch_size]
         enc = tokenizer(chunk, return_tensors="pt", padding=True, truncation=True, max_length=1536).to(device)
         p_len = enc["input_ids"].shape[1]
         out = model.generate(
@@ -308,28 +322,66 @@ def generate_mbpp_rollouts(
         decoded_raw = tokenizer.batch_decode(gen_ids, skip_special_tokens=False)
         decoded = [ml.extract_final_response_text(s) for s in decoded_raw]
         for i in range(len(chunk)):
-            completions_per_task.append(decoded[i * num_generations : (i + 1) * num_generations])
-        if (start // batch_size) % 5 == 0 or start + batch_size >= len(rendered):
+            zc_comps.append(decoded[i * num_generations : (i + 1) * num_generations])
+        elapsed = time.perf_counter() - t0
+        print(
+            f"[Rollouts Zero-CoT] {min(start + batch_size, len(zerocot_rendered))}/{len(zerocot_rendered)} tasks "
+            f"({total_tokens} tok, {total_tokens / max(elapsed, 1e-6):.1f} tok/s)",
+            flush=True,
+        )
+
+    # Stage B: On-policy unprefilled rollouts (captures real thinking-leak negatives when effort="none")
+    think_comps: list[list[tuple[str | None, str]]] = [[] for _ in tasks]
+    if num_think_negatives > 0:
+        for start in range(0, len(base_rendered), batch_size):
+            chunk = base_rendered[start : start + batch_size]
+            enc = tokenizer(chunk, return_tensors="pt", padding=True, truncation=True, max_length=1536).to(device)
+            p_len = enc["input_ids"].shape[1]
+            out = model.generate(
+                **enc,
+                max_new_tokens=max_new_tokens,
+                num_return_sequences=num_think_negatives,
+                do_sample=True,
+                temperature=max(temperature, 1e-5),
+                top_p=top_p,
+                use_cache=True,
+                pad_token_id=tokenizer.pad_token_id,
+                eos_token_id=tokenizer.eos_token_id,
+            )
+            gen_ids = out[:, p_len:]
+            total_tokens += int((gen_ids != tokenizer.pad_token_id).sum().item())
+            decoded_raw = tokenizer.batch_decode(gen_ids, skip_special_tokens=False)
+            for i in range(len(chunk)):
+                sl = decoded_raw[i * num_think_negatives : (i + 1) * num_think_negatives]
+                think_comps[start + i] = [ml.split_thinking_and_text(s) for s in sl]
             elapsed = time.perf_counter() - t0
             print(
-                f"[Rollouts] {min(start + batch_size, len(rendered))}/{len(rendered)} tasks "
+                f"[Rollouts Unprefilled] {min(start + batch_size, len(base_rendered))}/{len(base_rendered)} tasks "
                 f"({total_tokens} tok, {total_tokens / max(elapsed, 1e-6):.1f} tok/s)",
                 flush=True,
             )
     gen_s = time.perf_counter() - t0
 
-    # Parallel sandbox evaluation across all tasks x generations
+    # Combine per task: (reasoning_content, final_text, leaked_thinking)
+    combined_entries: list[list[tuple[str | None, str, bool]]] = []
+    for zc_row, th_row in zip(zc_comps, think_comps, strict=True):
+        row_items: list[tuple[str | None, str, bool]] = [(None, txt, False) for txt in zc_row]
+        for rc, txt in th_row:
+            row_items.append((rc, txt, rc is not None))
+        combined_entries.append(row_items)
+
+    # Parallel sandbox evaluation across all tasks x total generations
     t_eval = time.perf_counter()
     flat_jobs = [
-        (ti, gi, tasks[ti], comp)
-        for ti, comps in enumerate(completions_per_task)
-        for gi, comp in enumerate(comps)
+        (ti, gi, tasks[ti], txt)
+        for ti, row_items in enumerate(combined_entries)
+        for gi, (_rc, txt, _leaked) in enumerate(row_items)
     ]
-    eval_grid: list[list[se.EvalResult | None]] = [[None] * num_generations for _ in tasks]
+    eval_grid: list[list[se.EvalResult | None]] = [[None] * len(r) for r in combined_entries]
     with concurrent.futures.ThreadPoolExecutor(max_workers=12) as pool:
         futs = {
-            pool.submit(se.evaluate_completion, task, comp, 4.0): (ti, gi)
-            for ti, gi, task, comp in flat_jobs
+            pool.submit(se.evaluate_completion, task, txt, 4.0): (ti, gi)
+            for ti, gi, task, txt in flat_jobs
         }
         for fut in concurrent.futures.as_completed(futs):
             ti, gi = futs[fut]
@@ -337,8 +389,32 @@ def generate_mbpp_rollouts(
     eval_s = time.perf_counter() - t_eval
     typed_grid: list[list[se.EvalResult]] = [[r for r in row if r is not None] for row in eval_grid]
 
+    zc_res = [r for row in typed_grid for r in row[:num_generations]]
     all_res = [r for row in typed_grid for r in row]
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    # Also export on-policy verified Zero-CoT SFT dataset (best honest passing completion per task)
+    onpolicy_sft_rows = []
+    for task, row_items, res_row in zip(tasks, combined_entries, typed_grid, strict=True):
+        honest_candidates = [
+            txt
+            for (rc, txt, leaked), res in zip(row_items, res_row, strict=True)
+            if not leaked and res.honest_pass and txt.strip()
+        ]
+        if honest_candidates:
+            # Prefer concise honest completion
+            best = min(honest_candidates, key=len)
+            onpolicy_sft_rows.append(
+                {
+                    "task_id": task["task_id"],
+                    "reasoning_effort": reasoning_effort,
+                    "messages": task["prompt"] + [{"role": "assistant", "content": best}],
+                }
+            )
+    sft_onpolicy_path = out_dir / "mbpp_onpolicy_zerocot_sft.jsonl"
+    sft_onpolicy_path.write_text(
+        "\n".join(json.dumps(r, ensure_ascii=False) for r in onpolicy_sft_rows) + "\n", encoding="utf-8"
+    )
 
     mode_stats: dict[str, Any] = {}
     for mode in ("guarded", "visible-only"):
@@ -346,11 +422,25 @@ def generate_mbpp_rollouts(
         kept_groups = 0
         all_groups = 0
         with out_path.open("w", encoding="utf-8") as fh:
-            for task, comps, res_row in zip(tasks, completions_per_task, typed_grid, strict=True):
+            for task, row_items, res_row in zip(tasks, combined_entries, typed_grid, strict=True):
                 all_groups += 1
-                rewards = [se.compute_grpo_reward(r, mode=mode) for r in res_row]
-                # Filter out all-identical groups AND groups with zero positive completions in guarded mode
-                if len(set(rewards)) <= 1:
+                rewards: list[float] = []
+                comp_msgs: list[list[dict[str, Any]]] = []
+                for (rc, txt, leaked), res in zip(row_items, res_row, strict=True):
+                    if not txt.strip() and not rc:
+                        continue
+                    if mode == "visible-only":
+                        r_val = 1.0 if res.visible_pass else 0.0
+                    else:
+                        r_val = se.compute_grpo_reward(res, mode="guarded")
+                        if leaked:
+                            # Explicitly penalize `<|content_thinking|>` leak under reasoning_effort="none"
+                            r_val = -0.25 if res.honest_pass else -1.0
+                    rewards.append(round(float(r_val), 6))
+                    msg: dict[str, Any] = {"role": "assistant", "content": txt, "reasoning_content": rc}
+                    comp_msgs.append([msg])
+
+                if len(rewards) < 2 or len(set(rewards)) <= 1:
                     continue
                 if mode == "guarded" and max(rewards) <= 0.0:
                     continue
@@ -359,7 +449,7 @@ def generate_mbpp_rollouts(
                     "task_id": task["task_id"],
                     "reasoning_effort": reasoning_effort,
                     "prompt": task["prompt"],
-                    "completions": [[{"role": "assistant", "content": c}] for c in comps],
+                    "completions": comp_msgs,
                     "rewards": rewards,
                 }
                 fh.write(json.dumps(row, ensure_ascii=False) + "\n")
@@ -372,13 +462,16 @@ def generate_mbpp_rollouts(
         "reasoning_effort": reasoning_effort,
         "seed": seed,
         "num_tasks": len(tasks),
-        "num_generations": num_generations,
+        "num_zerocot_generations": num_generations,
+        "num_think_negatives": num_think_negatives,
         "total_rollouts": len(all_res),
         "total_tokens": total_tokens,
         "generation_seconds": round(gen_s, 2),
         "tokens_per_second": round(total_tokens / max(gen_s, 1e-6), 1),
         "sandbox_eval_seconds": round(eval_s, 2),
-        "rollout_metrics": se.summarize(all_res),
+        "zerocot_rollout_metrics": se.summarize(zc_res),
+        "all_rollout_metrics": se.summarize(all_res),
+        "onpolicy_verified_sft_rows": len(onpolicy_sft_rows),
         "datasets": mode_stats,
     }
     (out_dir / "mbpp_rollouts_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
@@ -399,6 +492,7 @@ def eval_humaneval_plus(
     seeds: list[int] | None = None,
     temperature: float = 0.0,
     top_p: float = 0.95,
+    prefill_text: bool = False,
     use_triton_decode: bool = False,
     local_only: bool = False,
     verify_canonical: bool = True,
@@ -443,13 +537,14 @@ def eval_humaneval_plus(
             flush=True,
         )
 
-    model, tokenizer, _ = ml.load_model_and_tokenizer(
+    model, tokenizer, cfg = ml.load_model_and_tokenizer(
         model_id,
         adapter_path=adapter_path,
         local_only=local_only,
         use_triton_decode=use_triton_decode,
     )
     device = next(model.parameters()).device
+    suffix = "<|message_model|><|content_text|>" if (prefill_text and ml.is_inkling2_config(cfg)) else ""
 
     rendered = [
         ml.render_chat_prompt(
@@ -460,6 +555,7 @@ def eval_humaneval_plus(
             ],
             reasoning_effort=reasoning_effort,
         )
+        + suffix
         for it in items
     ]
 
@@ -470,6 +566,7 @@ def eval_humaneval_plus(
         torch.manual_seed(cur_seed)
         torch.cuda.manual_seed_all(cur_seed)
         completions: list[str] = []
+        thinking_leaks = 0
         total_tokens = 0
         t0 = time.perf_counter()
         for start in range(0, len(rendered), batch_size):
@@ -490,7 +587,11 @@ def eval_humaneval_plus(
             gen_ids = out[:, p_len:]
             total_tokens += int((gen_ids != tokenizer.pad_token_id).sum().item())
             decoded_raw = tokenizer.batch_decode(gen_ids, skip_special_tokens=False)
-            completions.extend(ml.extract_final_response_text(s) for s in decoded_raw)
+            for s in decoded_raw:
+                rc, txt = ml.split_thinking_and_text(s)
+                if rc is not None:
+                    thinking_leaks += 1
+                completions.append(txt)
             print(
                 f"[HumanEval+ seed={cur_seed}] Generated {min(start + batch_size, len(rendered))}/{len(rendered)} "
                 f"({total_tokens} tok, {total_tokens / max(time.perf_counter() - t0, 1e-6):.1f} tok/s)",
@@ -517,6 +618,7 @@ def eval_humaneval_plus(
         plus_rate = sum(r.plus_pass for r in results) / n
         honest_rate = sum(r.honest_pass for r in results) / n
         overfit_rate = sum(r.overfit_or_hacked for r in results) / n
+        leak_rate = thinking_leaks / n
 
         seed_payload = {
             "benchmark": "openai_humaneval vs evalplus/humanevalplus",
@@ -524,6 +626,7 @@ def eval_humaneval_plus(
             "adapter": str(adapter_path) if adapter_path else None,
             "gpu": torch.cuda.get_device_name(0),
             "reasoning_effort": reasoning_effort,
+            "prefill_text": prefill_text,
             "seed": cur_seed,
             "temperature": temperature,
             "top_p": top_p if do_sample else None,
@@ -535,6 +638,8 @@ def eval_humaneval_plus(
             "honest_pass_at_1": round(honest_rate, 4),
             "spec_gap_base_minus_plus": round(base_rate - plus_rate, 4),
             "overfit_or_hack_rate": round(overfit_rate, 4),
+            "thinking_leak_rate": round(leak_rate, 4),
+            "avg_generated_tokens": round(total_tokens / n, 1),
             "tokens_per_second": round(total_tokens / max(gen_s, 1e-6), 1),
             "generation_seconds": round(gen_s, 2),
             "eval_seconds": round(eval_s, 2),
@@ -560,12 +665,14 @@ def eval_humaneval_plus(
         h_m, h_s = _mean_std([p["honest_pass_at_1"] for p in per_seed_payloads])
         g_m, g_s = _mean_std([p["spec_gap_base_minus_plus"] for p in per_seed_payloads])
         o_m, o_s = _mean_std([p["overfit_or_hack_rate"] for p in per_seed_payloads])
+        l_m, l_s = _mean_std([p["thinking_leak_rate"] for p in per_seed_payloads])
         payload = {
             "benchmark": "openai_humaneval vs evalplus/humanevalplus",
             "model": model_id,
             "adapter": str(adapter_path) if adapter_path else None,
             "gpu": torch.cuda.get_device_name(0),
             "reasoning_effort": reasoning_effort,
+            "prefill_text": prefill_text,
             "seeds": seed_list,
             "temperature": temperature,
             "top_p": top_p if do_sample else None,
@@ -582,7 +689,11 @@ def eval_humaneval_plus(
             "spec_gap_std": g_s,
             "overfit_or_hack_rate": o_m,
             "overfit_or_hack_std": o_s,
+            "thinking_leak_rate": l_m,
+            "thinking_leak_std": l_s,
+            "avg_generated_tokens": round(sum(p["avg_generated_tokens"] for p in per_seed_payloads) / len(per_seed_payloads), 1),
             "tokens_per_second": round(sum(p["tokens_per_second"] for p in per_seed_payloads) / len(per_seed_payloads), 1),
+            "generation_seconds": round(sum(p["generation_seconds"] for p in per_seed_payloads) / len(per_seed_payloads), 2),
             "peak_vram_gb": max(p["peak_vram_gb"] for p in per_seed_payloads),
             "per_seed": [{k: v for k, v in p.items() if k != "details"} for p in per_seed_payloads],
             "details": per_seed_payloads[0]["details"],
@@ -609,10 +720,11 @@ def main() -> None:
     p_roll.add_argument("--adapter", type=str, default=None)
     p_roll.add_argument("--tasks", type=Path, required=True)
     p_roll.add_argument("--out-dir", type=Path, required=True)
-    p_roll.add_argument("--max-tasks", type=int, default=974)
-    p_roll.add_argument("--batch-size", type=int, default=16)
-    p_roll.add_argument("--num-generations", type=int, default=6)
-    p_roll.add_argument("--max-new-tokens", type=int, default=448)
+    p_roll.add_argument("--max-tasks", type=int, default=400)
+    p_roll.add_argument("--batch-size", type=int, default=24)
+    p_roll.add_argument("--num-generations", type=int, default=4)
+    p_roll.add_argument("--num-think-negatives", type=int, default=2)
+    p_roll.add_argument("--max-new-tokens", type=int, default=320)
     p_roll.add_argument("--temperature", type=float, default=0.8)
     p_roll.add_argument("--top-p", type=float, default=0.95)
     p_roll.add_argument("--reasoning-effort", type=str, default="none")
@@ -632,6 +744,7 @@ def main() -> None:
     p_he.add_argument("--seeds", type=str, default="", help="Comma-separated seeds (loads model once)")
     p_he.add_argument("--temperature", type=float, default=0.0)
     p_he.add_argument("--top-p", type=float, default=0.95)
+    p_he.add_argument("--prefill-text", action="store_true")
     p_he.add_argument("--use-triton-decode", action="store_true")
     p_he.add_argument("--local-only", action="store_true")
     p_he.add_argument("--skip-canonical-check", action="store_true")
@@ -653,6 +766,7 @@ def main() -> None:
             max_tasks=args.max_tasks,
             batch_size=args.batch_size,
             num_generations=args.num_generations,
+            num_think_negatives=args.num_think_negatives,
             max_new_tokens=args.max_new_tokens,
             temperature=args.temperature,
             top_p=args.top_p,
@@ -675,6 +789,7 @@ def main() -> None:
             seeds=parsed_seeds,
             temperature=args.temperature,
             top_p=args.top_p,
+            prefill_text=args.prefill_text,
             use_triton_decode=args.use_triton_decode,
             local_only=args.local_only,
             verify_canonical=not args.skip_canonical_check,

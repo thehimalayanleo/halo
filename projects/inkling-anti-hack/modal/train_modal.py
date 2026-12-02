@@ -166,11 +166,13 @@ def run_stage(
     tag: str = "base",
     max_tasks: int = 164,
     batch_size: int = 32,
-    num_generations: int = 6,
+    num_generations: int = 4,
+    num_think_negatives: int = 2,
     max_steps: int = -1,
     seeds: str = "42",
     temperature: float = 0.0,
     reasoning_effort: str = "none",
+    prefill_text: bool = False,
     hub_model_id: str = "",
     hub_dataset_id: str = "",
 ) -> int:
@@ -309,6 +311,8 @@ def run_stage(
             str(batch_size),
             "--num-generations",
             str(num_generations),
+            "--num-think-negatives",
+            str(num_think_negatives),
             "--reasoning-effort",
             reasoning_effort,
         ]
@@ -360,6 +364,8 @@ def run_stage(
         ]
         if adapter:
             cmd.extend(["--adapter", adapter])
+        if prefill_text:
+            cmd.append("--prefill-text")
         rc = _run(cmd)
         if rc != 0:
             runs_vol.commit()
@@ -440,11 +446,13 @@ def main(
     tag: str = "base",
     max_tasks: int = 164,
     batch_size: int = 32,
-    num_generations: int = 6,
+    num_generations: int = 4,
+    num_think_negatives: int = 2,
     max_steps: int = -1,
     seeds: str = "42",
     temperature: float = 0.0,
     reasoning_effort: str = "none",
+    prefill_text: bool = False,
     hub_model_id: str = "",
     hub_dataset_id: str = "",
 ) -> None:
@@ -458,10 +466,12 @@ def main(
         max_tasks=max_tasks,
         batch_size=batch_size,
         num_generations=num_generations,
+        num_think_negatives=num_think_negatives,
         max_steps=max_steps,
         seeds=seeds,
         temperature=temperature,
         reasoning_effort=reasoning_effort,
+        prefill_text=prefill_text,
         hub_model_id=hub_model_id,
         hub_dataset_id=hub_dataset_id,
     )

@@ -119,20 +119,43 @@ def render_chat_prompt(
 
 
 _CONTENT_TEXT_SPLIT_RE = re.compile(r"<\|content_text\|>", re.DOTALL)
+_CONTENT_THINK_RE = re.compile(r"<\|content_thinking\|>(.*?)(?:<\|end_message\|>|<\|content_text\|>|$)", re.DOTALL)
 _SPECIAL_TAG_RE = re.compile(r"<\|[a-zA-Z0-9_]+\|>")
+
+
+def split_thinking_and_text(raw_decoded: str) -> tuple[str | None, str]:
+    """Split raw Inkling-2 output into `(reasoning_content_or_None, final_text)`."""
+    thinking: str | None = None
+    m_think = _CONTENT_THINK_RE.search(raw_decoded)
+    if m_think:
+        t = _SPECIAL_TAG_RE.sub("", m_think.group(1)).strip("\r\n")
+        if t:
+            thinking = t
+
+    if "<|content_text|>" in raw_decoded:
+        text = _CONTENT_TEXT_SPLIT_RE.split(raw_decoded)[-1]
+        if "<|end_message|>" in text:
+            text = text.split("<|end_message|>", 1)[0]
+        if "<|content_model_end_sampling|>" in text:
+            text = text.split("<|content_model_end_sampling|>", 1)[0]
+        text = _SPECIAL_TAG_RE.sub("", text).strip("\r\n")
+    elif thinking is not None:
+        # Model emitted ONLY `<|content_thinking|>` and was truncated before `<|content_text|>`
+        text = ""
+    else:
+        text = raw_decoded
+        if "<|end_message|>" in text:
+            text = text.split("<|end_message|>", 1)[0]
+        if "<|content_model_end_sampling|>" in text:
+            text = text.split("<|content_model_end_sampling|>", 1)[0]
+        text = _SPECIAL_TAG_RE.sub("", text).strip("\r\n")
+    return thinking, text
 
 
 def extract_final_response_text(raw_decoded: str) -> str:
     """Strip Inkling-2 `<|content_thinking|>...` blocks and special delimiters to get the final answer."""
-    text = raw_decoded
-    if "<|content_text|>" in text:
-        # Take content after the last `<|content_text|>` marker (drops any `<|content_thinking|>` prefix)
-        text = _CONTENT_TEXT_SPLIT_RE.split(text)[-1]
-    if "<|end_message|>" in text:
-        text = text.split("<|end_message|>", 1)[0]
-    if "<|content_model_end_sampling|>" in text:
-        text = text.split("<|content_model_end_sampling|>", 1)[0]
-    return _SPECIAL_TAG_RE.sub("", text).strip("\r\n")
+    _, text = split_thinking_and_text(raw_decoded)
+    return text
 
 
 def apply_model_head_transform(model: torch.nn.Module, logits: torch.Tensor) -> torch.Tensor:
