@@ -132,7 +132,7 @@ def extract_final_response_text(raw_decoded: str) -> str:
         text = text.split("<|end_message|>", 1)[0]
     if "<|content_model_end_sampling|>" in text:
         text = text.split("<|content_model_end_sampling|>", 1)[0]
-    return _SPECIAL_TAG_RE.sub("", text).strip()
+    return _SPECIAL_TAG_RE.sub("", text).strip("\r\n")
 
 
 def apply_model_head_transform(model: torch.nn.Module, logits: torch.Tensor) -> torch.Tensor:
