@@ -299,10 +299,26 @@ def _dynamic_short_convolution_forward(upstream):
     return forward
 
 
+def _extract_cap(obj: object) -> float | None:
+    if obj is None:
+        return None
+    if isinstance(obj, (int, float)):
+        return float(obj)
+    for attr in ("cap", "softcap", "limit", "value", "scale"):
+        val = getattr(obj, attr, None)
+        if isinstance(val, (int, float)):
+            return float(val)
+    if callable(obj):
+        with torch.no_grad():
+            asymp = float(obj(torch.tensor([1e6], dtype=torch.float32)).item())
+        return asymp if 0.0 < asymp < 1e5 else None
+    return None
+
+
 def _resolve_softcaps(module: nn.Module) -> tuple[float | None, float | None]:
-    gate_cap = getattr(module, "gate_softcap", getattr(module, "mlp_gate_softcap", None))
-    up_cap = getattr(module, "up_softcap", getattr(module, "mlp_up_softcap", None))
-    return (float(gate_cap) if gate_cap is not None else None, float(up_cap) if up_cap is not None else None)
+    gate_obj = getattr(module, "gate_softcap", getattr(module, "mlp_gate_softcap", None))
+    up_obj = getattr(module, "up_softcap", getattr(module, "mlp_up_softcap", None))
+    return _extract_cap(gate_obj), _extract_cap(up_obj)
 
 
 def _softcapped_swiglu_forward(upstream):
