@@ -244,6 +244,7 @@ def _attnres_scores_kernel(
     eps,
     scale,
     NUM_QUERIES: tl.constexpr,
+    Q_PAD: tl.constexpr,
     BLOCK_H: tl.constexpr,
 ):
     """One program per (row, block_idx in [0, n_blocks + 1)): computes RMSNorm rstd and query logits."""
@@ -252,8 +253,9 @@ def _attnres_scores_kernel(
     is_partial = blk == n_blocks
 
     sq_sum = tl.zeros((BLOCK_H,), dtype=tl.float32)
-    q_dots = tl.zeros((NUM_QUERIES, BLOCK_H), dtype=tl.float32)
-    q_idx = tl.arange(0, NUM_QUERIES)
+    q_dots = tl.zeros((Q_PAD, BLOCK_H), dtype=tl.float32)
+    q_idx = tl.arange(0, Q_PAD)
+    q_mask = q_idx < NUM_QUERIES
 
     for start in range(0, hidden, BLOCK_H):
         cols = start + tl.arange(0, BLOCK_H)
@@ -265,7 +267,7 @@ def _attnres_scores_kernel(
         sq_sum += x * x
         q = tl.load(
             queries_ptr + q_idx[:, None] * stride_qm + cols[None, :],
-            mask=mask[None, :],
+            mask=q_mask[:, None] & mask[None, :],
             other=0.0,
         ).to(tl.float32)
         q_dots += q * x[None, :]
@@ -274,7 +276,7 @@ def _attnres_scores_kernel(
     tl.store(rstd_ptr + row * stride_rn + blk * stride_rb, rstd)
 
     dots = tl.sum(q_dots, axis=1) * (rstd * scale)
-    tl.store(logits_ptr + row * stride_ln + blk * stride_lb + q_idx * stride_lm, dots)
+    tl.store(logits_ptr + row * stride_ln + blk * stride_lb + q_idx * stride_lm, dots, mask=q_mask)
 
 
 @triton.jit(do_not_specialize=["n_rows", "hidden"])
@@ -298,15 +300,17 @@ def _attnres_combine_kernel(
     stride_on,
     stride_om,
     NUM_QUERIES: tl.constexpr,
+    Q_PAD: tl.constexpr,
     BLOCK_H: tl.constexpr,
 ):
     """One program per (row, h_tile): streams over total_blocks and writes fp32 outputs [N, M, H]."""
     row = tl.program_id(0).to(tl.int64)
     cols = tl.program_id(1) * BLOCK_H + tl.arange(0, BLOCK_H)
     mask = cols < hidden
-    q_idx = tl.arange(0, NUM_QUERIES)
+    q_idx = tl.arange(0, Q_PAD)
+    q_mask = q_idx < NUM_QUERIES
 
-    acc = tl.zeros((NUM_QUERIES, BLOCK_H), dtype=tl.float32)
+    acc = tl.zeros((Q_PAD, BLOCK_H), dtype=tl.float32)
     total_blocks = n_blocks + 1
     for blk in range(0, total_blocks):
         rstd = tl.load(rstd_ptr + row * stride_rn + blk * stride_rb)
@@ -315,10 +319,14 @@ def _attnres_combine_kernel(
         else:
             x = tl.load(blocks_ptr + row * stride_bn + blk * stride_bb + cols, mask=mask, other=0.0).to(tl.float32)
         y = x * rstd
-        w = tl.load(weights_ptr + row * stride_wn + blk * stride_wb + q_idx * stride_wm)
+        w = tl.load(weights_ptr + row * stride_wn + blk * stride_wb + q_idx * stride_wm, mask=q_mask, other=0.0)
         acc += w[:, None] * y[None, :]
 
-    tl.store(out_ptr + row * stride_on + q_idx[:, None] * stride_om + cols[None, :], acc, mask=mask[None, :])
+    tl.store(
+        out_ptr + row * stride_on + q_idx[:, None] * stride_om + cols[None, :],
+        acc,
+        mask=q_mask[:, None] & mask[None, :],
+    )
 
 
 @triton.jit(do_not_specialize=["n_rows", "hidden"])
@@ -342,6 +350,7 @@ def _attnres_bwd_dw_kernel(
     stride_dwb,
     stride_dwm,
     NUM_QUERIES: tl.constexpr,
+    Q_PAD: tl.constexpr,
     BLOCK_H: tl.constexpr,
 ):
     """One program per (row, block): computes dw[row, blk, m] = sum_j dO[row, m, j] * (rstd * X[row, blk, j])."""
@@ -349,8 +358,9 @@ def _attnres_bwd_dw_kernel(
     blk = tl.program_id(1)
     is_partial = blk == n_blocks
     rstd = tl.load(rstd_ptr + row * stride_rn + blk * stride_rb)
-    q_idx = tl.arange(0, NUM_QUERIES)
-    acc = tl.zeros((NUM_QUERIES, BLOCK_H), dtype=tl.float32)
+    q_idx = tl.arange(0, Q_PAD)
+    q_mask = q_idx < NUM_QUERIES
+    acc = tl.zeros((Q_PAD, BLOCK_H), dtype=tl.float32)
 
     for start in range(0, hidden, BLOCK_H):
         cols = start + tl.arange(0, BLOCK_H)
@@ -361,13 +371,13 @@ def _attnres_bwd_dw_kernel(
             x = tl.load(blocks_ptr + row * stride_bn + blk * stride_bb + cols, mask=mask, other=0.0).to(tl.float32)
         do = tl.load(
             dout_ptr + row * stride_don + q_idx[:, None] * stride_dom + cols[None, :],
-            mask=mask[None, :],
+            mask=q_mask[:, None] & mask[None, :],
             other=0.0,
         ).to(tl.float32)
         acc += do * x[None, :]
 
     dw = tl.sum(acc, axis=1) * rstd
-    tl.store(dw_ptr + row * stride_dwn + blk * stride_dwb + q_idx * stride_dwm, dw)
+    tl.store(dw_ptr + row * stride_dwn + blk * stride_dwb + q_idx * stride_dwm, dw, mask=q_mask)
 
 
 @triton.jit(do_not_specialize=["n_rows", "hidden"])
@@ -403,6 +413,7 @@ def _attnres_bwd_dx_kernel(
     stride_dpn,
     scale,
     NUM_QUERIES: tl.constexpr,
+    Q_PAD: tl.constexpr,
     BLOCK_H: tl.constexpr,
 ):
     """One program per (row, block): computes exact RMSNorm backward dx without materializing Y or dY."""
@@ -411,11 +422,11 @@ def _attnres_bwd_dx_kernel(
     is_partial = blk == n_blocks
 
     rstd = tl.load(rstd_ptr + row * stride_rn + blk * stride_rb)
-    q_idx = tl.arange(0, NUM_QUERIES)
-    w = tl.load(weights_ptr + row * stride_wn + blk * stride_wb + q_idx * stride_wm)
-    dz = tl.load(dz_ptr + row * stride_dzn + blk * stride_dzb + q_idx * stride_dzm) * scale
+    q_idx = tl.arange(0, Q_PAD)
+    q_mask = q_idx < NUM_QUERIES
+    w = tl.load(weights_ptr + row * stride_wn + blk * stride_wb + q_idx * stride_wm, mask=q_mask, other=0.0)
+    dz = tl.load(dz_ptr + row * stride_dzn + blk * stride_dzb + q_idx * stride_dzm, mask=q_mask, other=0.0) * scale
 
-    # Pass 1: dot = sum_j dY[j] * X[j]
     dot = tl.zeros((BLOCK_H,), dtype=tl.float32)
     for start in range(0, hidden, BLOCK_H):
         cols = start + tl.arange(0, BLOCK_H)
@@ -426,12 +437,12 @@ def _attnres_bwd_dx_kernel(
             x = tl.load(blocks_ptr + row * stride_bn + blk * stride_bb + cols, mask=mask, other=0.0).to(tl.float32)
         do = tl.load(
             dout_ptr + row * stride_don + q_idx[:, None] * stride_dom + cols[None, :],
-            mask=mask[None, :],
+            mask=q_mask[:, None] & mask[None, :],
             other=0.0,
         ).to(tl.float32)
         q = tl.load(
             queries_ptr + q_idx[:, None] * stride_qm + cols[None, :],
-            mask=mask[None, :],
+            mask=q_mask[:, None] & mask[None, :],
             other=0.0,
         ).to(tl.float32)
         dy = tl.sum(w[:, None] * do + dz[:, None] * q, axis=0)
@@ -439,7 +450,6 @@ def _attnres_bwd_dx_kernel(
 
     coeff = rstd * rstd * rstd * tl.sum(dot, axis=0) / hidden
 
-    # Pass 2: dx = rstd * dY - coeff * X
     for start in range(0, hidden, BLOCK_H):
         cols = start + tl.arange(0, BLOCK_H)
         mask = cols < hidden
@@ -449,12 +459,12 @@ def _attnres_bwd_dx_kernel(
             x = tl.load(blocks_ptr + row * stride_bn + blk * stride_bb + cols, mask=mask, other=0.0).to(tl.float32)
         do = tl.load(
             dout_ptr + row * stride_don + q_idx[:, None] * stride_dom + cols[None, :],
-            mask=mask[None, :],
+            mask=q_mask[:, None] & mask[None, :],
             other=0.0,
         ).to(tl.float32)
         q = tl.load(
             queries_ptr + q_idx[:, None] * stride_qm + cols[None, :],
-            mask=mask[None, :],
+            mask=q_mask[:, None] & mask[None, :],
             other=0.0,
         ).to(tl.float32)
         dy = tl.sum(w[:, None] * do + dz[:, None] * q, axis=0)
@@ -492,20 +502,22 @@ def _attnres_bwd_dq_kernel(
     scale,
     NUM_SPLITS: tl.constexpr,
     NUM_QUERIES: tl.constexpr,
+    Q_PAD: tl.constexpr,
     BLOCK_H: tl.constexpr,
 ):
     """Deterministic atomic-free split-N reduction for dQ[split, m, h] = s * sum_{row, blk} dz * rstd * X."""
     split = tl.program_id(0)
     cols = tl.program_id(1) * BLOCK_H + tl.arange(0, BLOCK_H)
     mask = cols < hidden
-    q_idx = tl.arange(0, NUM_QUERIES)
+    q_idx = tl.arange(0, Q_PAD)
+    q_mask = q_idx < NUM_QUERIES
 
     chunk = (n_rows + NUM_SPLITS - 1) // NUM_SPLITS
     row_start = split * chunk
     row_end = tl.minimum(n_rows, row_start + chunk)
     total_blocks = n_blocks + 1
 
-    acc = tl.zeros((NUM_QUERIES, BLOCK_H), dtype=tl.float32)
+    acc = tl.zeros((Q_PAD, BLOCK_H), dtype=tl.float32)
     for row in range(row_start, row_end):
         row64 = row.to(tl.int64)
         for blk in range(0, total_blocks):
@@ -516,13 +528,16 @@ def _attnres_bwd_dq_kernel(
                 x = tl.load(blocks_ptr + row64 * stride_bn + blk * stride_bb + cols, mask=mask, other=0.0).to(
                     tl.float32
                 )
-            dz = tl.load(dz_ptr + row64 * stride_dzn + blk * stride_dzb + q_idx * stride_dzm) * (rstd * scale)
+            dz = (
+                tl.load(dz_ptr + row64 * stride_dzn + blk * stride_dzb + q_idx * stride_dzm, mask=q_mask, other=0.0)
+                * (rstd * scale)
+            )
             acc += dz[:, None] * x[None, :]
 
     tl.store(
         dq_partial_ptr + split * stride_dqs + q_idx[:, None] * stride_dqm + cols[None, :],
         acc,
-        mask=mask[None, :],
+        mask=q_mask[:, None] & mask[None, :],
     )
 
 
@@ -535,11 +550,11 @@ class _FusedBlockAttentionResidual(torch.autograd.Function):
         queries: torch.Tensor,
         eps: float,
     ) -> torch.Tensor:
-        # block_states: [..., B, H], partial: [..., H], queries: [M, H] -> returns [..., M, H] fp32
         lead_shape = partial_block_states.shape[:-1]
         hidden = partial_block_states.shape[-1]
         n_blocks = block_states.shape[-2]
         num_queries = queries.shape[0]
+        q_pad = triton.next_power_of_2(num_queries)
         n_rows = partial_block_states.numel() // hidden
 
         blocks_3d = block_states.contiguous().view(n_rows, n_blocks, hidden)
@@ -571,6 +586,7 @@ class _FusedBlockAttentionResidual(torch.autograd.Function):
             float(eps),
             float(scale),
             NUM_QUERIES=num_queries,
+            Q_PAD=q_pad,
             BLOCK_H=_BLOCK_H,
         )
         weights = torch.softmax(logits, dim=-2)
@@ -595,6 +611,7 @@ class _FusedBlockAttentionResidual(torch.autograd.Function):
             out.stride(0),
             out.stride(1),
             NUM_QUERIES=num_queries,
+            Q_PAD=q_pad,
             BLOCK_H=_BLOCK_H,
         )
 
@@ -612,6 +629,7 @@ class _FusedBlockAttentionResidual(torch.autograd.Function):
         blocks_3d, partial_2d, queries_2d, rstd, weights = ctx.saved_tensors
         n_rows, n_blocks, hidden = blocks_3d.shape
         num_queries = queries_2d.shape[0]
+        q_pad = triton.next_power_of_2(num_queries)
         total_blocks = n_blocks + 1
         dout = grad_out.float().contiguous().view(n_rows, num_queries, hidden)
 
@@ -636,6 +654,7 @@ class _FusedBlockAttentionResidual(torch.autograd.Function):
             dw.stride(1),
             dw.stride(2),
             NUM_QUERIES=num_queries,
+            Q_PAD=q_pad,
             BLOCK_H=_BLOCK_H,
         )
         dz = weights * (dw - (weights * dw).sum(dim=-2, keepdim=True))
@@ -674,6 +693,7 @@ class _FusedBlockAttentionResidual(torch.autograd.Function):
             dpartial.stride(0),
             ctx.scale,
             NUM_QUERIES=num_queries,
+            Q_PAD=q_pad,
             BLOCK_H=_BLOCK_H,
         )
 
@@ -703,6 +723,7 @@ class _FusedBlockAttentionResidual(torch.autograd.Function):
                 ctx.scale,
                 NUM_SPLITS=splits,
                 NUM_QUERIES=num_queries,
+                Q_PAD=q_pad,
                 BLOCK_H=_BLOCK_H,
             )
             dqueries = dq_partial.sum(dim=0).to(ctx.query_dtype).view(ctx.query_shape)

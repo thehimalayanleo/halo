@@ -320,7 +320,7 @@ def _softcapped_swiglu_forward(upstream):
                 want = upstream(self, probe_g, probe_u)
                 got = softcapped_swiglu_eager(probe_g, probe_u, gate_cap, up_cap)
             caps = (gate_cap, up_cap) if torch.allclose(got, want, rtol=1e-5, atol=1e-6) else False
-            setattr(self, "_halo_verified_softcaps", caps)
+            self._halo_verified_softcaps = caps
         if caps is False:
             return upstream(self, gate, up)
         return fused_softcapped_swiglu(gate, up, caps[0], caps[1])

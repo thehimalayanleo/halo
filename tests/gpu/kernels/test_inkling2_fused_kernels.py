@@ -15,7 +15,6 @@ import torch.nn.functional as F
 from halo.kernels.inkling2 import (
     fused_block_attention_residual,
     fused_dynamic_short_conv,
-    fused_relative_sink_decode,
     fused_softcapped_swiglu,
     softcapped_swiglu_eager,
 )
