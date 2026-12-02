@@ -12,8 +12,9 @@ import torch.nn as nn
 import torch.nn.functional as F
 import transformers.models.inkling2.modeling_inkling2 as inkling2_modeling
 import transformers.models.inkling2_loop.modeling_inkling2_loop as inkling2_loop_modeling
-from liger_kernel.transformers.functional import liger_fused_linear_cross_entropy
+from liger_kernel.transformers import LigerCrossEntropyLoss
 from liger_kernel.transformers.model.output_classes import LigerMoeCausalLMOutputWithPast
+from torch.autograd.function import once_differentiable
 
 from halo.kernels.inkling2 import (
     fused_block_attention_residual,
@@ -405,8 +406,72 @@ def _log_scaled_l2_clip_forward(upstream):
     return forward
 
 
+@functools.lru_cache(maxsize=8)
+def _softcap_ce_loss(softcap: float | None) -> LigerCrossEntropyLoss:
+    return LigerCrossEntropyLoss(
+        ignore_index=-100,
+        reduction="sum",
+        softcap=softcap,
+        return_predicted_tokens=True,
+    )
+
+
+class _ChunkedSoftcapLinearCE(torch.autograd.Function):
+    """Fixed-chunk softcapped LM-head + Liger CE avoiding `[N, V]` logits while saturating Tensor Core GEMMs."""
+
+    @staticmethod
+    def forward(
+        ctx,
+        hidden: torch.Tensor,
+        weight: torch.Tensor,
+        targets: torch.Tensor,
+        softcap: float | None,
+        chunk_size: int,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        n_rows = hidden.shape[0]
+        need_dh = hidden.requires_grad
+        need_dw = weight.requires_grad
+        d_hidden = torch.empty_like(hidden) if need_dh else None
+        d_weight = torch.zeros_like(weight, dtype=torch.float32) if need_dw else None
+        total_loss = torch.zeros((), device=hidden.device, dtype=torch.float32)
+        total_correct = torch.zeros((), device=hidden.device, dtype=torch.int64)
+
+        ce_fn = _softcap_ce_loss(softcap)
+        w_det = weight.detach()
+        with torch.enable_grad():
+            for start in range(0, n_rows, chunk_size):
+                end = min(start + chunk_size, n_rows)
+                hc = hidden[start:end].detach()
+                tc = targets[start:end]
+                lc = F.linear(hc, w_det).float().detach().requires_grad_(need_dh or need_dw)
+                res = ce_fn(lc, tc)
+                loss_c = res.loss if hasattr(res, "loss") else res[0]
+                pred_c = res.predicted_tokens if hasattr(res, "predicted_tokens") else res[1]
+                total_loss.add_(loss_c.detach().float())
+                total_correct.add_(((pred_c == tc) & (tc != -100)).sum())
+                if need_dh or need_dw:
+                    (d_logits_c,) = torch.autograd.grad(loss_c, lc)
+                    dl_w = d_logits_c.to(w_det.dtype)
+                    if need_dh:
+                        torch.mm(dl_w, w_det, out=d_hidden[start:end])
+                    if need_dw:
+                        d_weight.add_(torch.mm(dl_w.T, hc).float())
+
+        ctx.save_for_backward(d_hidden, d_weight)
+        ctx.weight_dtype = weight.dtype
+        return total_loss, total_correct
+
+    @staticmethod
+    @once_differentiable
+    def backward(ctx, grad_loss: torch.Tensor, _grad_correct):
+        d_hidden, d_weight = ctx.saved_tensors
+        dh = d_hidden * grad_loss.to(d_hidden.dtype) if d_hidden is not None else None
+        dw = (d_weight * grad_loss.float()).to(ctx.weight_dtype) if d_weight is not None else None
+        return dh, dw, None, None, None
+
+
 def _fused_causal_lm_forward(upstream):
-    """Fused Liger softcapped linear cross-entropy for Inkling 2 heads during training (no [N, V] logits)."""
+    """Chunked softcapped linear cross-entropy for Inkling 2 heads during training (no [N, V] logits)."""
 
     @functools.wraps(upstream)
     def forward(self, *args, **kwargs):
@@ -453,36 +518,20 @@ def _fused_causal_lm_forward(upstream):
         shift_labels = F.pad(labels, (0, 1), value=-100)[..., 1:].contiguous()
         flat_hidden = hidden.reshape(-1, hidden.shape[-1])
         flat_targets = shift_labels.reshape(-1)
-        valid_indices = torch.nonzero(flat_targets != -100, as_tuple=False).squeeze(-1)
-        if valid_indices.numel() == 0:
-            loss = flat_hidden[:1].float().sum() * 0.0
-            if weight.requires_grad:
-                loss = loss + weight[:1, :1].float().sum() * 0.0
-            token_accuracy = torch.zeros((), device=hidden.device, dtype=torch.float32)
-        else:
-            valid_hidden = flat_hidden.index_select(0, valid_indices)
-            valid_targets = flat_targets.index_select(0, valid_indices)
-            ce_result = liger_fused_linear_cross_entropy(
-                valid_hidden,
-                weight,
-                valid_targets,
-                None,
-                ignore_index=-100,
-                reduction="sum",
-                softcap=transform.softcap,
-                accum_dtype=torch.float32,
-                return_predicted_tokens=True,
+        loss_sum, correct_sum = _ChunkedSoftcapLinearCE.apply(
+            flat_hidden, weight, flat_targets, transform.softcap, 2048
+        )
+        valid = (flat_targets != -100).sum().to(loss_sum.dtype).clamp(min=1.0)
+        if num_items_in_batch is not None:
+            denom = (
+                num_items_in_batch.to(loss_sum.device, dtype=loss_sum.dtype)
+                if torch.is_tensor(num_items_in_batch)
+                else float(num_items_in_batch)
             )
-            if num_items_in_batch is not None:
-                denom = (
-                    num_items_in_batch.to(ce_result.loss.device, dtype=ce_result.loss.dtype)
-                    if torch.is_tensor(num_items_in_batch)
-                    else float(num_items_in_batch)
-                )
-                loss = ce_result.loss / denom
-            else:
-                loss = ce_result.loss / float(valid_targets.numel())
-            token_accuracy = (ce_result.predicted_tokens == valid_targets).float().mean()
+            loss = loss_sum / denom
+        else:
+            loss = loss_sum / valid
+        token_accuracy = correct_sum.to(torch.float32) / valid
 
         return LigerMoeCausalLMOutputWithPast(
             loss=loss,
