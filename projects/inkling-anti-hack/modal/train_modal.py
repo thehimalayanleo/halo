@@ -19,7 +19,8 @@ from pathlib import Path
 
 import modal
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+_HERE = Path(__file__).resolve()
+REPO_ROOT = _HERE.parents[3] if len(_HERE.parents) > 3 else Path("/workspace")
 
 app = modal.App("halo-inkling2-mini-ft-inkling")
 
@@ -38,12 +39,13 @@ image = (
             "HALO_DATA_ROOT": "/mnt/halo",
         }
     )
-    .add_local_dir(
+)
+if modal.is_local():
+    image = image.add_local_dir(
         str(REPO_ROOT),
         remote_path="/workspace",
         ignore=[".git", "__pycache__", "*.pyc", ".venv", "checkpoints", ".pytest_cache"],
     )
-)
 
 hf_cache_vol = modal.Volume.from_name("halo-opt-inkling", version=2)
 runs_vol = modal.Volume.from_name("halo-inkling-runs", create_if_missing=True, version=2)
