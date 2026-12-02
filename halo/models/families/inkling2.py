@@ -496,7 +496,10 @@ def _fused_causal_lm_forward(upstream):
         ):
             return upstream(self, *args, **kwargs)
 
-        transform = resolve_head_transform(self)
+        transform = getattr(self, "_halo_verified_head_transform", None)
+        if transform is None:
+            transform = resolve_head_transform(self)
+            self._halo_verified_head_transform = transform
         model_kwargs = dict(kwargs)
         labels = model_kwargs.pop("labels")
         model_kwargs.pop("logits_to_keep", None)
@@ -538,7 +541,7 @@ def _fused_causal_lm_forward(upstream):
             aux_loss=None,
             token_accuracy=token_accuracy,
             logits=None,
-            cache=getattr(outputs, "cache", getattr(outputs, "past_key_values", None)),
+            cache=outputs.cache if hasattr(outputs, "cache") else getattr(outputs, "past_key_values", None),
             hidden_states=outputs.hidden_states,
             attentions=outputs.attentions,
             router_logits=getattr(outputs, "router_logits", None),
