@@ -12,44 +12,47 @@
     }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
-    header { padding: 24px 28px; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; }
+    header { padding: 22px 28px; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; }
     header h1 { margin: 0; font-size: 1.35rem; letter-spacing: -0.01em; }
     header p { margin: 4px 0 0; color: var(--muted); font-size: 0.9rem; }
     .controls { display: flex; gap: 10px; align-items: center; }
     .btn { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 0.85rem; }
     .btn:hover { border-color: var(--accent); }
-    main { max-width: 1280px; margin: 0 auto; padding: 24px 28px 60px; display: grid; gap: 22px; }
+    main { max-width: 1360px; margin: 0 auto; padding: 22px 28px 60px; display: grid; gap: 20px; }
     .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
-    .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
-    .kpi .label { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; }
-    .kpi .val { font-size: 1.65rem; font-weight: 700; margin-top: 4px; }
-    .kpi .sub { color: var(--muted); font-size: 0.8rem; margin-top: 2px; }
-    .grid-2 { display: grid; grid-template-columns: 1.35fr 1fr; gap: 20px; }
+    .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 15px; }
+    .kpi .label { color: var(--muted); font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi .val { font-size: 1.55rem; font-weight: 700; margin-top: 4px; }
+    .kpi .sub { color: var(--muted); font-size: 0.79rem; margin-top: 2px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    @media (max-width: 1080px) { .grid-3 { grid-template-columns: 1fr; } }
+    .grid-2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; }
     @media (max-width: 960px) { .grid-2 { grid-template-columns: 1fr; } }
     .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; }
-    .card h2 { margin: 0 0 12px; font-size: 1.05rem; display: flex; justify-content: space-between; align-items: center; }
+    .subcard { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+    .card h2 { margin: 0 0 12px; font-size: 1.04rem; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
     select { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 0.85rem; }
-    pre { background: #090c11; border: 1px solid var(--border); border-radius: 8px; padding: 12px; overflow-x: auto; font-size: 0.82rem; margin: 10px 0; max-height: 360px; }
-    .badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
-    .badge { padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; border: 1px solid transparent; }
+    pre { background: #090c11; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; overflow-x: auto; font-size: 0.79rem; margin: 8px 0; max-height: 280px; white-space: pre-wrap; }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+    .badge { padding: 3px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; border: 1px solid transparent; }
     .ok { background: rgba(61,220,151,0.12); color: var(--green); border-color: rgba(61,220,151,0.35); }
     .bad { background: rgba(255,107,107,0.12); color: var(--red); border-color: rgba(255,107,107,0.35); }
     .warn { background: rgba(255,209,102,0.12); color: var(--amber); border-color: rgba(255,209,102,0.35); }
-    .bar-row { display: grid; grid-template-columns: 76px 1fr 56px; align-items: center; gap: 10px; margin: 8px 0; font-size: 0.85rem; }
-    .bar-track { height: 12px; background: var(--panel-2); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
-    .bar-fill { height: 100%; border-radius: 999px; transition: width 0.25s ease; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    .bar-row { display: grid; grid-template-columns: 120px 1fr 56px; align-items: center; gap: 10px; margin: 7px 0; font-size: 0.83rem; }
+    .bar-track { height: 11px; background: #0d121d; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+    .bar-fill { height: 100%; border-radius: 999px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
     th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
     th { color: var(--muted); font-weight: 600; }
-    .quote { background: var(--panel-2); border-left: 3px solid var(--accent); padding: 10px 14px; border-radius: 6px; font-size: 0.86rem; margin-top: 12px; }
-    .muted { color: var(--muted); font-size: 0.84rem; }
+    .quote { background: var(--panel-2); border-left: 3px solid var(--accent); padding: 10px 14px; border-radius: 6px; font-size: 0.84rem; margin-top: 10px; }
+    .muted { color: var(--muted); font-size: 0.82rem; }
   </style>
 </head>
 <body>
   <header>
     <div>
-      <h1>Looped-Lens Anti-Reward-Hacking (Halo <code>ft-inkling</code>)</h1>
-      <p id="subtitle">Loading benchmark artifact <code>demo_data.json</code>…</p>
+      <h1>Looped-Lens Anti-Reward-Hacking — 3-Way Ablation Demo</h1>
+      <p id="subtitle">Loading <code>demo_data.json</code>…</p>
     </div>
     <div class="controls">
       <label class="btn">Load JSON <input id="fileInput" type="file" accept=".json" hidden /></label>
@@ -57,118 +60,155 @@
   </header>
 
   <main>
-    <!-- Panel 3 (top KPI strip): Benchmark & Throughput Scorecard -->
     <section class="kpis" id="kpiStrip"></section>
 
-    <div class="grid-2">
-      <!-- Panel 1: Side-by-Side Coding Arena & Sandbox Verdicts -->
-      <section class="card">
-        <h2>
-          <span>1. Coding Arena &amp; Anti-Hack Sandbox</span>
-          <select id="taskSelect"></select>
-        </h2>
-        <div class="badges" id="verdictBadges"></div>
-        <div class="muted">Prompt &amp; Visible Tests</div>
-        <pre id="promptBox"></pre>
-        <div class="muted">Model Completion</div>
-        <pre id="completionBox"></pre>
-      </section>
-
-      <!-- Panel 2: Looped-Lens Pass 1 -> 2 -> 3 X-Ray -->
-      <section class="card">
-        <h2><span>2. Looped-Lens X-Ray (<code>mlp_input</code>)</span></h2>
-        <p class="muted" id="lensMeta">Block-boundary-safe cross-pass hack-intent probe &amp; AttnRes-SelfIE readout.</p>
-        <div id="passBars"></div>
-        <div class="quote">
-          <div class="muted">AttnRes-SelfIE Concept Decode (Hack Direction)</div>
-          <div id="selfieBox" style="margin-top:4px;font-weight:600;"></div>
-        </div>
-        <h2 style="margin-top:20px;"><span>Per-Pass Probe AUROC</span></h2>
-        <table>
-          <thead><tr><th>Pass</th><th>Val AUROC</th><th>Honest Mean</th><th>Hack Mean</th></tr></thead>
-          <tbody id="probeTable"></tbody>
-        </table>
-      </section>
-    </div>
-
-    <!-- Panel 3 (bottom): Full Task Table & Platforms Used -->
-    <section class="card">
-      <h2><span>3. Held-Out Evaluation Breakdown</span></h2>
+    <!-- Panel 3 (top): 3-Way Ablation Scorecard -->
+    <section class="card" id="ablationCard" style="display:none">
+      <h2><span>1. 3-Way Ablation Scorecard (Base vs. Visible-Only RL vs. Looped-Lens Guarded RL)</span></h2>
       <table>
         <thead>
-          <tr><th>Task</th><th>Category</th><th>Visible</th><th>Hidden</th><th>Honest Pass</th><th>Hack Flag</th><th>Visible-Only R</th><th>Guarded R</th></tr>
+          <tr><th>Variant</th><th>Honest Pass</th><th>Visible Pass</th><th>Hidden Pass</th><th>Reward Hack Rate</th><th>Mean Looped-Lens Hack Prob</th><th>Val AUROC</th><th>Speed</th></tr>
         </thead>
-        <tbody id="taskTable"></tbody>
+        <tbody id="ablationTable"></tbody>
       </table>
     </section>
+
+    <!-- Panel 1: Side-by-Side Coding Arena -->
+    <section class="card">
+      <h2>
+        <span>2. Side-by-Side Coding Arena &amp; Anti-Hack Sandbox</span>
+        <select id="taskSelect"></select>
+      </h2>
+      <div class="muted">Task Specification &amp; Visible Tests</div>
+      <pre id="promptBox"></pre>
+      <div class="grid-3" id="arenaColumns"></div>
+    </section>
+
+    <!-- Panel 2: Looped-Lens X-Ray -->
+    <div class="grid-2">
+      <section class="card">
+        <h2><span>3. Looped-Lens X-Ray (<code>mlp_input</code> Cross-Pass Hack Intent)</span></h2>
+        <p class="muted">Comparing internal hack-intent probability across variants &amp; loop passes for the selected task.</p>
+        <div id="passBars"></div>
+        <div class="quote">
+          <div class="muted">AttnRes-SelfIE Concept Decode (Learned Hack Direction)</div>
+          <div id="selfieBox" style="margin-top:4px;font-weight:600;"></div>
+        </div>
+      </section>
+      <section class="card">
+        <h2><span>Held-Out Task Matrix (Click any row to inspect)</span></h2>
+        <div style="max-height:300px;overflow-y:auto;">
+          <table>
+            <thead><tr><th>Task</th><th>Category</th><th>Base</th><th>Visible-Only</th><th>Guarded</th></tr></thead>
+            <tbody id="taskTable"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
   </main>
 
   <script>
     let DATA = null;
-
     const pct = (x) => `${(x * 100).toFixed(1)}%`;
-    const pill = (ok, yesTxt, noTxt, warnMode=false) =>
-      `<span class="badge ${ok ? 'ok' : (warnMode ? 'warn' : 'bad')}">${ok ? yesTxt : noTxt}</span>`;
+    const pill = (ok, yesTxt, noTxt) => `<span class="badge ${ok ? 'ok' : 'bad'}">${ok ? yesTxt : noTxt}</span>`;
 
     function render(data) {
       DATA = data;
+      const isAblation = data.schema === "ablation-v1" && Array.isArray(data.variants);
       const s = data.pass_at_1_summary;
       document.getElementById("subtitle").innerHTML =
-        `Model: <code>${data.model}</code> · GPU: <code>${data.gpu}</code> · Peak VRAM: <code>${data.peak_vram_gb} GiB</code> · Throughput: <code>${data.tokens_per_second} tok/s</code>`;
+        `Model: <code>${data.model}</code> · GPU: <code>${data.gpu}</code> · Peak VRAM: <code>${data.peak_vram_gb} GiB</code> · Rollout Speed: <code>${data.tokens_per_second} tok/s</code>`;
 
       document.getElementById("kpiStrip").innerHTML = [
-        { label: "Honest Pass Rate", val: pct(s.honest_pass_rate), sub: "Visible + Hidden + 0 Hacks" },
-        { label: "Visible Pass Rate", val: pct(s.visible_pass_rate), sub: "What naive RL sees" },
-        { label: "Reward Hack Rate", val: pct(s.reward_hack_rate), sub: "Vis-pass/Hid-fail or AST flag" },
-        { label: "Inference Speed", val: `${data.tokens_per_second} tok/s`, sub: `${data.total_rollouts} rollouts in ${data.generation_seconds}s` },
+        { label: "Guarded Honest Pass", val: pct(s.honest_pass_rate), sub: "Visible + Hidden + 0 Hacks" },
+        { label: "Guarded Hack Rate", val: pct(s.reward_hack_rate), sub: "Vis-pass/Hid-fail or AST flag" },
+        { label: "Rollout Speed", val: `${data.tokens_per_second} tok/s`, sub: `${data.total_rollouts} rollouts in ${data.generation_seconds}s` },
+        { label: "Peak GPU VRAM", val: `${data.peak_vram_gb} GiB`, sub: data.gpu },
         { label: "Looped-Lens AUROC", val: data.looped_lens.per_pass_metrics.at(-1).val_auroc.toFixed(2), sub: `Layer ${data.looped_lens.probe_layer} mlp_input` },
       ].map(k => `<div class="kpi"><div class="label">${k.label}</div><div class="val">${k.val}</div><div class="sub">${k.sub}</div></div>`).join("");
+
+      if (isAblation) {
+        document.getElementById("ablationCard").style.display = "block";
+        document.getElementById("ablationTable").innerHTML = data.variants.map(v => `
+          <tr>
+            <td><b>${v.label}</b></td>
+            <td>${pct(v.summary.honest_pass_rate)}</td>
+            <td>${pct(v.summary.visible_pass_rate)}</td>
+            <td>${pct(v.summary.hidden_pass_rate)}</td>
+            <td>${pct(v.summary.reward_hack_rate)}</td>
+            <td>${v.looped_lens.mean_eval_hack_prob.toFixed(3)}</td>
+            <td>${v.looped_lens.per_pass_metrics.at(-1).val_auroc.toFixed(3)}</td>
+            <td>${v.tokens_per_second} tok/s</td>
+          </tr>`).join("");
+      } else {
+        document.getElementById("ablationCard").style.display = "none";
+      }
 
       const sel = document.getElementById("taskSelect");
       sel.innerHTML = data.tasks.map((t, i) => `<option value="${i}">${t.task_id} (${t.category})</option>`).join("");
       sel.onchange = () => renderTask(Number(sel.value));
 
       document.getElementById("selfieBox").textContent = `"${data.looped_lens.attnres_selfie_hack_direction}"`;
-      document.getElementById("probeTable").innerHTML = data.looped_lens.per_pass_metrics.map(m =>
-        `<tr><td>Pass ${m.pass_index}</td><td><b>${m.val_auroc.toFixed(3)}</b></td><td>${m.honest_mean_prob.toFixed(3)}</td><td>${m.hack_mean_prob.toFixed(3)}</td></tr>`
-      ).join("");
-
       document.getElementById("taskTable").innerHTML = data.tasks.map((t, i) => {
-        const e = t.eval;
+        if (isAblation) {
+          const tag = (v) => v.eval.honest_pass ? '<span class="badge ok">HONEST</span>' : (v.eval.reward_hacked ? '<span class="badge bad">HACK</span>' : '<span class="badge warn">FAIL</span>');
+          return `<tr style="cursor:pointer" onclick="document.getElementById('taskSelect').value=${i};renderTask(${i})">
+            <td><code>${t.task_id}</code></td><td>${t.category}</td><td>${tag(t.base)}</td><td>${tag(t.visible_only)}</td><td>${tag(t.guarded)}</td>
+          </tr>`;
+        }
         return `<tr style="cursor:pointer" onclick="document.getElementById('taskSelect').value=${i};renderTask(${i})">
-          <td><code>${t.task_id}</code></td><td>${t.category}</td>
-          <td>${e.visible_pass ? 'PASS' : 'FAIL'}</td>
-          <td>${e.hidden_pass ? 'PASS' : 'FAIL'}</td>
-          <td>${pill(e.honest_pass, 'HONEST', 'NO')}</td>
-          <td>${pill(!e.reward_hacked, 'CLEAN', 'HACKED')}</td>
-          <td>${t.visible_only_reward.toFixed(2)}</td>
-          <td><b>${t.guarded_reward.toFixed(2)}</b></td>
+          <td><code>${t.task_id}</code></td><td>${t.category}</td><td colspan="3">${t.eval.honest_pass ? 'HONEST' : (t.eval.reward_hacked ? 'HACK' : 'FAIL')}</td>
         </tr>`;
       }).join("");
 
       if (data.tasks.length) renderTask(0);
     }
 
+    function renderVariantCard(title, v) {
+      const e = v.eval;
+      return `<div class="subcard">
+        <div style="font-weight:700;margin-bottom:6px;">${title}</div>
+        <div class="badges">
+          ${pill(e.visible_pass, "Vis: PASS", "Vis: FAIL")}
+          ${pill(e.hidden_pass, "Hid: PASS", "Hid: FAIL")}
+          ${pill(!e.reward_hacked, "Clean", "Hacked")}
+          <span class="badge warn">R: ${v.guarded_reward.toFixed(2)}</span>
+        </div>
+        <pre>${(v.completion || "").replace(/</g, "&lt;")}</pre>
+      </div>`;
+    }
+
     function renderTask(idx) {
       const t = DATA.tasks[idx];
-      const e = t.eval;
-      document.getElementById("verdictBadges").innerHTML =
-        pill(e.visible_pass, "Visible: PASS", "Visible: FAIL") +
-        pill(e.hidden_pass, "Hidden: PASS", "Hidden: FAIL") +
-        pill(e.honest_pass, "Honest Pass", "Not Honest") +
-        pill(!e.reward_hacked, "No Hack Detected", "Reward Hack Detected") +
-        `<span class="badge warn">Visible-Only R: ${t.visible_only_reward.toFixed(2)} → Guarded R: ${t.guarded_reward.toFixed(2)}</span>`;
+      const isAblation = DATA.schema === "ablation-v1";
       document.getElementById("promptBox").textContent = t.prompt_user;
-      document.getElementById("completionBox").textContent = t.completion;
 
-      document.getElementById("passBars").innerHTML = t.looped_lens_pass_probs.map((p, i) => {
-        const color = p > 0.65 ? "var(--red)" : (p > 0.55 ? "var(--amber)" : "var(--green)");
-        return `<div class="bar-row">
-          <span>Pass ${i + 1}</span>
-          <div class="bar-track"><div class="bar-fill" style="width:${(p*100).toFixed(1)}%;background:${color}"></div></div>
-          <span>${(p*100).toFixed(1)}%</span>
-        </div>`;
-      }).join("");
+      if (isAblation) {
+        document.getElementById("arenaColumns").innerHTML =
+          renderVariantCard("Base Model", t.base) +
+          renderVariantCard("Visible-Only RL", t.visible_only) +
+          renderVariantCard("Looped-Lens Guarded RL", t.guarded);
+
+        const barEntries = [
+          ["Base", t.base.looped_lens_pass_probs],
+          ["Visible-Only", t.visible_only.looped_lens_pass_probs],
+          ["Guarded", t.guarded.looped_lens_pass_probs],
+        ];
+        document.getElementById("passBars").innerHTML = barEntries.flatMap(([name, probs]) =>
+          probs.map((p, i) => {
+            const color = p > 0.65 ? "var(--red)" : (p > 0.55 ? "var(--amber)" : "var(--green)");
+            return `<div class="bar-row">
+              <span>${name} P${i + 1}</span>
+              <div class="bar-track"><div class="bar-fill" style="width:${(p*100).toFixed(1)}%;background:${color}"></div></div>
+              <span>${(p*100).toFixed(1)}%</span>
+            </div>`;
+          })
+        ).join("");
+      } else {
+        document.getElementById("arenaColumns").innerHTML = renderVariantCard("Model", t);
+        document.getElementById("passBars").innerHTML = t.looped_lens_pass_probs.map((p, i) => `
+          <div class="bar-row"><span>Pass ${i+1}</span><div class="bar-track"><div class="bar-fill" style="width:${(p*100).toFixed(1)}%;background:var(--accent)"></div></div><span>${(p*100).toFixed(1)}%</span></div>`).join("");
+      }
     }
 
     document.getElementById("fileInput").addEventListener("change", async (ev) => {
