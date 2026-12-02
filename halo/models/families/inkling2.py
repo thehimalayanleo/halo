@@ -411,17 +411,16 @@ def _fused_causal_lm_forward(upstream):
     @functools.wraps(upstream)
     def forward(self, *args, **kwargs):
         skip_logits = kwargs.get("skip_logits")
-        want_fused = skip_logits is True or (
-            self.training and skip_logits is not False and kwargs.get("num_items_in_batch") is not None
-        )
+        want_fused = skip_logits is True or (self.training and skip_logits is not False)
         text_cfg = getattr(self.config, "text_config", self.config)
         router_aux_on = bool(kwargs.get("output_router_logits") or getattr(text_cfg, "output_router_logits", False))
+        logits_to_keep = kwargs.get("logits_to_keep", 0)
         if (
             args
             or not want_fused
             or not inkling2_kernels_enabled()
             or kwargs.get("labels") is None
-            or kwargs.get("logits_to_keep", 0) != 0
+            or logits_to_keep not in (0, None)
             or kwargs.get("use_token_scaling")
             or kwargs.get("shift_labels") is not None
             or router_aux_on
@@ -437,9 +436,8 @@ def _fused_causal_lm_forward(upstream):
         labels = model_kwargs.pop("labels")
         model_kwargs.pop("logits_to_keep", None)
         model_kwargs.pop("skip_logits", None)
-        return_token_accuracy = bool(model_kwargs.pop("return_token_accuracy", False))
+        model_kwargs.pop("return_token_accuracy", None)
         num_items_in_batch = model_kwargs.pop("num_items_in_batch", None)
-        want_accuracy = return_token_accuracy or num_items_in_batch is not None
         model_kwargs.pop("use_token_scaling", None)
 
         outputs = self.model(**model_kwargs)
@@ -460,7 +458,7 @@ def _fused_causal_lm_forward(upstream):
             loss = flat_hidden[:1].float().sum() * 0.0
             if weight.requires_grad:
                 loss = loss + weight[:1, :1].float().sum() * 0.0
-            token_accuracy = torch.zeros((), device=hidden.device, dtype=torch.float32) if want_accuracy else None
+            token_accuracy = torch.zeros((), device=hidden.device, dtype=torch.float32)
         else:
             valid_hidden = flat_hidden.index_select(0, valid_indices)
             valid_targets = flat_targets.index_select(0, valid_indices)
@@ -484,7 +482,7 @@ def _fused_causal_lm_forward(upstream):
                 loss = ce_result.loss / denom
             else:
                 loss = ce_result.loss / float(valid_targets.numel())
-            token_accuracy = (ce_result.predicted_tokens == valid_targets).float().mean() if want_accuracy else None
+            token_accuracy = (ce_result.predicted_tokens == valid_targets).float().mean()
 
         return LigerMoeCausalLMOutputWithPast(
             loss=loss,

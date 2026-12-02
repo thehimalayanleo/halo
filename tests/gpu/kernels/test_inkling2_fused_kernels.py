@@ -445,7 +445,7 @@ def test_fused_causal_lm_head() -> dict:
         ref_acc = ((shift_logits.argmax(dim=-1) == shift_labels) & mask).sum().float() / mask.sum()
 
         model.zero_grad(set_to_none=True)
-        fused_out = model(input_ids=input_ids, labels=labels, num_items_in_batch=valid_count)
+        fused_out = model(input_ids=input_ids, labels=labels)
         assert fused_out.logits is None, f"{label}: fused head did not skip logits"
         fused_out.loss.backward()
         fused_grads = {n: p.grad.detach().float().clone() for n, p in model.named_parameters() if p.grad is not None}
