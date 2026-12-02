@@ -335,20 +335,21 @@ def install_inkling2_fused_decode_patch() -> bool:
         position_ids: torch.Tensor | None = None,
         **kwargs: Any,
     ):
-        # Fast path: single-token KV-cache decode with compact relative bias & no 4D padding mask.
-        # When `attention_mask is None` (e.g. batch=1 or equal-length unpadded batch), every KV token
-        # up to `q_pos` is valid and the Triton Split-KV kernel is exact (<1e-5 fp32 error).
+        # Fast path: single-sequence (B==1) single-token KV-cache decode with compact relative bias.
+        # Matches `_wrap_rpb_forward` (which emits compact `[1, H, 1, rel_extent]` bias iff B==1 & q_len==1).
+        rel_ext = getattr(getattr(module, "relative_position_bias", None), "rel_extent", 1024)
         if (
             query.is_cuda
+            and query.shape[0] == 1
             and query.shape[2] == 1
             and key.shape[2] > 1
-            and attention_mask is None
             and position_bias is not None
             and sinks is not None
             and dropout == 0.0
-            and position_bias.shape[-1] == getattr(module, "rel_extent", position_bias.shape[-1])
+            and position_bias.shape[-1] == rel_ext
         ):
-            q_pos = int(position_ids[0, -1].item()) if position_ids is not None else (key.shape[2] - 1)
+            win = sliding_window if sliding_window is not None else getattr(module, "sliding_window", None)
+            q_pos = key.shape[2] - 1
             out = fused_relative_sink_decode_attn(
                 query,
                 key,
@@ -356,7 +357,7 @@ def install_inkling2_fused_decode_patch() -> bool:
                 position_bias=position_bias,
                 sinks=sinks,
                 scaling=scaling,
-                sliding_window=sliding_window,
+                sliding_window=win,
                 q_pos=q_pos,
             )
             return out.transpose(1, 2).contiguous(), None
