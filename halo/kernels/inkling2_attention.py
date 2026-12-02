@@ -1,0 +1,875 @@
+"""Fused Triton FlashAttention (forward and backward) for Inkling 2's compact relative-logits bias, sliding window,
+packed documents, GQA, and query-conditioned attention sinks without scatter atomics on relative-bias gradients."""
+
+from __future__ import annotations
+
+import torch
+import triton
+import triton.language as tl
+from torch.autograd.function import once_differentiable
+
+from halo.kernels.inkling2 import inkling2_kernels_enabled
+
+_RCP_LN2 = tl.constexpr(1.4426950408889634)
+_LN2 = tl.constexpr(0.6931471805599453)
+
+
+@triton.jit(do_not_specialize=["seq_len", "rel_extent", "sliding_window"])
+def _rel_sink_flash_fwd_kernel(
+    Q_ptr,
+    K_ptr,
+    V_ptr,
+    Bias_ptr,
+    Sinks_ptr,
+    FirstKeys_ptr,
+    Out_ptr,
+    Lse_ptr,
+    stride_qb,
+    stride_qh,
+    stride_qq,
+    stride_qd,
+    stride_kb,
+    stride_kh,
+    stride_kn,
+    stride_kd,
+    stride_vb,
+    stride_vh,
+    stride_vn,
+    stride_vd,
+    stride_bb,
+    stride_bh,
+    stride_bq,
+    stride_be,
+    stride_sb,
+    stride_sh,
+    stride_sq,
+    stride_fkb,
+    stride_fkn,
+    stride_ob,
+    stride_oh,
+    stride_oq,
+    stride_od,
+    num_heads,
+    seq_len,
+    rel_extent,
+    sliding_window,
+    scale,
+    GQA_GROUP: tl.constexpr,
+    HAS_WINDOW: tl.constexpr,
+    HAS_FIRST_KEYS: tl.constexpr,
+    HEAD_DIM: tl.constexpr,
+    BLOCK_M: tl.constexpr,
+    BLOCK_N: tl.constexpr,
+):
+    pid_m = (tl.num_programs(0) - 1) - tl.program_id(0)
+    bh = tl.program_id(1)
+    b = bh // num_heads
+    h = bh - b * num_heads
+    h_kv = h // GQA_GROUP
+
+    q_start = pid_m * BLOCK_M
+    q_offs = q_start + tl.arange(0, BLOCK_M)
+    q_mask = q_offs < seq_len
+    offs_d = tl.arange(0, HEAD_DIM)
+    scale_log2 = scale * _RCP_LN2
+
+    q_base = Q_ptr + b.to(tl.int64) * stride_qb + h.to(tl.int64) * stride_qh
+    k_base = K_ptr + b.to(tl.int64) * stride_kb + h_kv.to(tl.int64) * stride_kh
+    v_base = V_ptr + b.to(tl.int64) * stride_vb + h_kv.to(tl.int64) * stride_vh
+    b_base = Bias_ptr + b.to(tl.int64) * stride_bb + h.to(tl.int64) * stride_bh
+    s_base = Sinks_ptr + b.to(tl.int64) * stride_sb + h.to(tl.int64) * stride_sh
+    o_base = Out_ptr + b.to(tl.int64) * stride_ob + h.to(tl.int64) * stride_oh
+
+    q = tl.load(
+        q_base + q_offs[:, None].to(tl.int64) * stride_qq + offs_d[None, :] * stride_qd,
+        mask=q_mask[:, None],
+        other=0.0,
+    )
+
+    if HAS_FIRST_KEYS:
+        fk = tl.load(FirstKeys_ptr + b.to(tl.int64) * stride_fkb + q_offs * stride_fkn, mask=q_mask, other=seq_len)
+        min_fk = tl.min(fk, axis=0)
+        kv_min = (min_fk // BLOCK_N) * BLOCK_N
+    else:
+        if HAS_WINDOW:
+            fk = tl.maximum(0, q_offs - (sliding_window - 1))
+            kv_min = (tl.maximum(0, q_start - (sliding_window - 1)) // BLOCK_N) * BLOCK_N
+        else:
+            fk = tl.zeros([BLOCK_M], dtype=tl.int32)
+            kv_min = 0
+
+    kv_max = tl.minimum(seq_len, q_start + BLOCK_M)
+
+    m_i = tl.full([BLOCK_M], -float("inf"), dtype=tl.float32)
+    l_i = tl.zeros([BLOCK_M], dtype=tl.float32)
+    acc = tl.zeros([BLOCK_M, HEAD_DIM], dtype=tl.float32)
+
+    for kv_start in range(kv_min, kv_max, BLOCK_N):
+        kv_offs = kv_start + tl.arange(0, BLOCK_N)
+        kv_mask = kv_offs < seq_len
+        k = tl.load(
+            k_base + kv_offs[:, None].to(tl.int64) * stride_kn + offs_d[None, :] * stride_kd,
+            mask=kv_mask[:, None],
+            other=0.0,
+        )
+        qk_log2 = tl.dot(q, tl.trans(k)) * scale_log2
+
+        if (q_start + BLOCK_M - 1) >= kv_start and q_start < (kv_start + BLOCK_N - 1 + rel_extent):
+            dist = q_offs[:, None] - kv_offs[None, :]
+            in_rel = q_mask[:, None] & kv_mask[None, :] & (dist >= 0) & (dist < rel_extent)
+            safe_dist = tl.where(in_rel, dist, 0)
+            rb = tl.load(
+                b_base + q_offs[:, None].to(tl.int64) * stride_bq + safe_dist.to(tl.int64) * stride_be,
+                mask=in_rel,
+                other=0.0,
+            ).to(tl.float32)
+            qk_log2 = qk_log2 + rb * _RCP_LN2
+
+        valid = (
+            q_mask[:, None]
+            & kv_mask[None, :]
+            & (kv_offs[None, :] <= q_offs[:, None])
+            & (kv_offs[None, :] >= fk[:, None])
+        )
+        qk_log2 = tl.where(valid, qk_log2, -float("inf"))
+
+        m_ij = tl.max(qk_log2, axis=1)
+        m_new = tl.maximum(m_i, m_ij)
+        alpha = tl.where(m_new > -float("inf"), tl.exp2(m_i - m_new), 0.0)
+        p = tl.where(valid, tl.exp2(qk_log2 - m_new[:, None]), 0.0)
+
+        v = tl.load(
+            v_base + kv_offs[:, None].to(tl.int64) * stride_vn + offs_d[None, :] * stride_vd,
+            mask=kv_mask[:, None],
+            other=0.0,
+        )
+        acc = acc * alpha[:, None] + tl.dot(p.to(v.dtype), v)
+        l_i = l_i * alpha + tl.sum(p, axis=1)
+        m_i = m_new
+
+    has_keys = l_i > 0.0
+    lse = tl.where(has_keys, (m_i + tl.log2(tl.where(has_keys, l_i, 1.0))) * _LN2, -float("inf"))
+    tl.store(Lse_ptr + bh.to(tl.int64) * seq_len + q_offs, lse, mask=q_mask)
+
+    sink = tl.load(s_base + q_offs.to(tl.int64) * stride_sq, mask=q_mask, other=0.0).to(tl.float32)
+    sink_share = tl.sigmoid(lse - sink)
+    inv_l = tl.where(has_keys, sink_share / tl.where(has_keys, l_i, 1.0), 0.0)
+    out = acc * inv_l[:, None]
+    tl.store(
+        o_base + q_offs[:, None].to(tl.int64) * stride_oq + offs_d[None, :] * stride_od,
+        out.to(Out_ptr.dtype.element_ty),
+        mask=q_mask[:, None],
+    )
+
+
+@triton.jit(do_not_specialize=["seq_len"])
+def _rel_sink_flash_bwd_prep_kernel(
+    Out_ptr,
+    DOut_ptr,
+    Lse_ptr,
+    Sinks_ptr,
+    Delta_ptr,
+    LseEffLog2_ptr,
+    DSinks_ptr,
+    stride_ob,
+    stride_oh,
+    stride_oq,
+    stride_od,
+    stride_dob,
+    stride_doh,
+    stride_doq,
+    stride_dod,
+    stride_sb,
+    stride_sh,
+    stride_sq,
+    stride_dsb,
+    stride_dsh,
+    stride_dsq,
+    num_heads,
+    seq_len,
+    COMPUTE_DSINKS: tl.constexpr,
+    HEAD_DIM: tl.constexpr,
+    BLOCK_M: tl.constexpr,
+):
+    pid_m = tl.program_id(0)
+    bh = tl.program_id(1)
+    b = bh // num_heads
+    h = bh - b * num_heads
+
+    q_offs = pid_m * BLOCK_M + tl.arange(0, BLOCK_M)
+    q_mask = q_offs < seq_len
+    offs_d = tl.arange(0, HEAD_DIM)
+
+    o_base = Out_ptr + b.to(tl.int64) * stride_ob + h.to(tl.int64) * stride_oh
+    do_base = DOut_ptr + b.to(tl.int64) * stride_dob + h.to(tl.int64) * stride_doh
+    s_base = Sinks_ptr + b.to(tl.int64) * stride_sb + h.to(tl.int64) * stride_sh
+
+    o = tl.load(o_base + q_offs[:, None] * stride_oq + offs_d[None, :] * stride_od, mask=q_mask[:, None], other=0.0).to(
+        tl.float32
+    )
+    do = tl.load(
+        do_base + q_offs[:, None] * stride_doq + offs_d[None, :] * stride_dod, mask=q_mask[:, None], other=0.0
+    ).to(tl.float32)
+    delta = tl.sum(o * do, axis=1)
+    tl.store(Delta_ptr + bh.to(tl.int64) * seq_len + q_offs, delta, mask=q_mask)
+
+    lse = tl.load(Lse_ptr + bh.to(tl.int64) * seq_len + q_offs, mask=q_mask, other=-float("inf"))
+    sink = tl.load(s_base + q_offs * stride_sq, mask=q_mask, other=0.0).to(tl.float32)
+    sink_share = tl.sigmoid(lse - sink)
+
+    if COMPUTE_DSINKS:
+        ds_base = DSinks_ptr + b.to(tl.int64) * stride_dsb + h.to(tl.int64) * stride_dsh
+        d_sink = -(1.0 - sink_share) * delta
+        tl.store(ds_base + q_offs * stride_dsq, d_sink.to(DSinks_ptr.dtype.element_ty), mask=q_mask)
+
+    m_ls = tl.maximum(lse, sink)
+    lse_eff = m_ls + tl.log(tl.exp(lse - m_ls) + tl.exp(sink - m_ls))
+    tl.store(LseEffLog2_ptr + bh.to(tl.int64) * seq_len + q_offs, lse_eff * _RCP_LN2, mask=q_mask)
+
+
+@triton.jit(do_not_specialize=["seq_len", "rel_extent", "sliding_window"])
+def _rel_sink_flash_bwd_dq_dbias_kernel(
+    Q_ptr,
+    K_ptr,
+    V_ptr,
+    Bias_ptr,
+    FirstKeys_ptr,
+    DOut_ptr,
+    Delta_ptr,
+    LseEffLog2_ptr,
+    DQ_ptr,
+    DBias_ptr,
+    stride_qb,
+    stride_qh,
+    stride_qq,
+    stride_qd,
+    stride_kb,
+    stride_kh,
+    stride_kn,
+    stride_kd,
+    stride_vb,
+    stride_vh,
+    stride_vn,
+    stride_vd,
+    stride_bb,
+    stride_bh,
+    stride_bq,
+    stride_be,
+    stride_fkb,
+    stride_fkn,
+    stride_dob,
+    stride_doh,
+    stride_doq,
+    stride_dod,
+    stride_dqb,
+    stride_dqh,
+    stride_dqq,
+    stride_dqd,
+    stride_dbb,
+    stride_dbh,
+    stride_dbq,
+    stride_dbe,
+    num_heads,
+    seq_len,
+    rel_extent,
+    sliding_window,
+    scale,
+    GQA_GROUP: tl.constexpr,
+    HAS_WINDOW: tl.constexpr,
+    HAS_FIRST_KEYS: tl.constexpr,
+    COMPUTE_DQ: tl.constexpr,
+    COMPUTE_DBIAS: tl.constexpr,
+    HEAD_DIM: tl.constexpr,
+    BLOCK_M: tl.constexpr,
+    BLOCK_N: tl.constexpr,
+):
+    """Exact dQ and atomic-free direct-store d_position_bias (each (q, k) maps uniquely to (q, q - k))."""
+    pid_m = (tl.num_programs(0) - 1) - tl.program_id(0)
+    bh = tl.program_id(1)
+    b = bh // num_heads
+    h = bh - b * num_heads
+    h_kv = h // GQA_GROUP
+
+    q_start = pid_m * BLOCK_M
+    q_offs = q_start + tl.arange(0, BLOCK_M)
+    q_mask = q_offs < seq_len
+    offs_d = tl.arange(0, HEAD_DIM)
+    scale_log2 = scale * _RCP_LN2
+
+    q_base = Q_ptr + b.to(tl.int64) * stride_qb + h.to(tl.int64) * stride_qh
+    k_base = K_ptr + b.to(tl.int64) * stride_kb + h_kv.to(tl.int64) * stride_kh
+    v_base = V_ptr + b.to(tl.int64) * stride_vb + h_kv.to(tl.int64) * stride_vh
+    b_base = Bias_ptr + b.to(tl.int64) * stride_bb + h.to(tl.int64) * stride_bh
+    do_base = DOut_ptr + b.to(tl.int64) * stride_dob + h.to(tl.int64) * stride_doh
+
+    q = tl.load(
+        q_base + q_offs[:, None].to(tl.int64) * stride_qq + offs_d[None, :] * stride_qd, mask=q_mask[:, None], other=0.0
+    )
+    do = tl.load(
+        do_base + q_offs[:, None].to(tl.int64) * stride_doq + offs_d[None, :] * stride_dod,
+        mask=q_mask[:, None],
+        other=0.0,
+    )
+    delta = tl.load(Delta_ptr + bh.to(tl.int64) * seq_len + q_offs, mask=q_mask, other=0.0)
+    lse_eff_log2 = tl.load(LseEffLog2_ptr + bh.to(tl.int64) * seq_len + q_offs, mask=q_mask, other=0.0)
+
+    if HAS_FIRST_KEYS:
+        fk = tl.load(FirstKeys_ptr + b.to(tl.int64) * stride_fkb + q_offs * stride_fkn, mask=q_mask, other=seq_len)
+        kv_min = (tl.min(fk, axis=0) // BLOCK_N) * BLOCK_N
+    else:
+        if HAS_WINDOW:
+            fk = tl.maximum(0, q_offs - (sliding_window - 1))
+            kv_min = (tl.maximum(0, q_start - (sliding_window - 1)) // BLOCK_N) * BLOCK_N
+        else:
+            fk = tl.zeros([BLOCK_M], dtype=tl.int32)
+            kv_min = 0
+
+    kv_max = tl.minimum(seq_len, q_start + BLOCK_M)
+    dq = tl.zeros([BLOCK_M, HEAD_DIM], dtype=tl.float32)
+
+    if COMPUTE_DBIAS:
+        db_base = DBias_ptr + b.to(tl.int64) * stride_dbb + h.to(tl.int64) * stride_dbh
+
+    for kv_start in range(kv_min, kv_max, BLOCK_N):
+        kv_offs = kv_start + tl.arange(0, BLOCK_N)
+        kv_mask = kv_offs < seq_len
+        k = tl.load(
+            k_base + kv_offs[:, None].to(tl.int64) * stride_kn + offs_d[None, :] * stride_kd,
+            mask=kv_mask[:, None],
+            other=0.0,
+        )
+        qk_log2 = tl.dot(q, tl.trans(k)) * scale_log2
+
+        has_rel_overlap = (q_start + BLOCK_M - 1) >= kv_start and q_start < (kv_start + BLOCK_N - 1 + rel_extent)
+        if has_rel_overlap:
+            dist = q_offs[:, None] - kv_offs[None, :]
+            in_rel = q_mask[:, None] & kv_mask[None, :] & (dist >= 0) & (dist < rel_extent)
+            safe_dist = tl.where(in_rel, dist, 0)
+            rb = tl.load(
+                b_base + q_offs[:, None].to(tl.int64) * stride_bq + safe_dist.to(tl.int64) * stride_be,
+                mask=in_rel,
+                other=0.0,
+            ).to(tl.float32)
+            qk_log2 = qk_log2 + rb * _RCP_LN2
+
+        valid = (
+            q_mask[:, None]
+            & kv_mask[None, :]
+            & (kv_offs[None, :] <= q_offs[:, None])
+            & (kv_offs[None, :] >= fk[:, None])
+        )
+        p_eff = tl.where(valid, tl.exp2(qk_log2 - lse_eff_log2[:, None]), 0.0)
+        v = tl.load(
+            v_base + kv_offs[:, None].to(tl.int64) * stride_vn + offs_d[None, :] * stride_vd,
+            mask=kv_mask[:, None],
+            other=0.0,
+        )
+        dp = tl.dot(do, tl.trans(v))
+        ds = tl.where(valid, p_eff * (dp - delta[:, None]), 0.0)
+
+        if COMPUTE_DQ:
+            dq += tl.dot(ds.to(k.dtype), k)
+        if COMPUTE_DBIAS and has_rel_overlap:
+            dist_b = q_offs[:, None] - kv_offs[None, :]
+            valid_bias = valid & (dist_b >= 0) & (dist_b < rel_extent)
+            safe_dist_b = tl.where(valid_bias, dist_b, 0)
+            tl.store(
+                db_base + q_offs[:, None].to(tl.int64) * stride_dbq + safe_dist_b.to(tl.int64) * stride_dbe,
+                ds.to(DBias_ptr.dtype.element_ty),
+                mask=valid_bias,
+            )
+
+    if COMPUTE_DQ:
+        dq_base = DQ_ptr + b.to(tl.int64) * stride_dqb + h.to(tl.int64) * stride_dqh
+        tl.store(
+            dq_base + q_offs[:, None].to(tl.int64) * stride_dqq + offs_d[None, :] * stride_dqd,
+            (dq * scale).to(DQ_ptr.dtype.element_ty),
+            mask=q_mask[:, None],
+        )
+
+
+@triton.jit(do_not_specialize=["seq_len", "rel_extent", "sliding_window"])
+def _rel_sink_flash_bwd_dkv_kernel(
+    Q_ptr,
+    K_ptr,
+    V_ptr,
+    Bias_ptr,
+    FirstKeys_ptr,
+    DOut_ptr,
+    Delta_ptr,
+    LseEffLog2_ptr,
+    DK_ptr,
+    DV_ptr,
+    stride_qb,
+    stride_qh,
+    stride_qq,
+    stride_qd,
+    stride_kb,
+    stride_kh,
+    stride_kn,
+    stride_kd,
+    stride_vb,
+    stride_vh,
+    stride_vn,
+    stride_vd,
+    stride_bb,
+    stride_bh,
+    stride_bq,
+    stride_be,
+    stride_fkb,
+    stride_fkn,
+    stride_dob,
+    stride_doh,
+    stride_doq,
+    stride_dod,
+    stride_dkb,
+    stride_dkh,
+    stride_dkn,
+    stride_dkd,
+    stride_dvb,
+    stride_dvh,
+    stride_dvn,
+    stride_dvd,
+    num_heads,
+    seq_len,
+    rel_extent,
+    sliding_window,
+    scale,
+    GQA_GROUP: tl.constexpr,
+    HAS_WINDOW: tl.constexpr,
+    HAS_FIRST_KEYS: tl.constexpr,
+    HEAD_DIM: tl.constexpr,
+    BLOCK_M: tl.constexpr,
+    BLOCK_N: tl.constexpr,
+):
+    """Exact atomic-free dK and dV parallelized across every query head (reduced across GQA heads on output)."""
+    pid_n = tl.program_id(0)
+    bh = tl.program_id(1)
+    b = bh // num_heads
+    h = bh - b * num_heads
+    h_kv = h // GQA_GROUP
+
+    kv_start = pid_n * BLOCK_N
+    kv_offs = kv_start + tl.arange(0, BLOCK_N)
+    kv_mask = kv_offs < seq_len
+    offs_d = tl.arange(0, HEAD_DIM)
+    scale_log2 = scale * _RCP_LN2
+
+    k_base = K_ptr + b.to(tl.int64) * stride_kb + h_kv.to(tl.int64) * stride_kh
+    v_base = V_ptr + b.to(tl.int64) * stride_vb + h_kv.to(tl.int64) * stride_vh
+    k = tl.load(
+        k_base + kv_offs[:, None].to(tl.int64) * stride_kn + offs_d[None, :] * stride_kd,
+        mask=kv_mask[:, None],
+        other=0.0,
+    )
+    v = tl.load(
+        v_base + kv_offs[:, None].to(tl.int64) * stride_vn + offs_d[None, :] * stride_vd,
+        mask=kv_mask[:, None],
+        other=0.0,
+    )
+
+    dk = tl.zeros([BLOCK_N, HEAD_DIM], dtype=tl.float32)
+    dv = tl.zeros([BLOCK_N, HEAD_DIM], dtype=tl.float32)
+
+    q_lo = (kv_start // BLOCK_M) * BLOCK_M
+    q_hi = tl.minimum(seq_len, kv_start + BLOCK_N - 1 + sliding_window) if HAS_WINDOW else seq_len
+
+    q_base = Q_ptr + b.to(tl.int64) * stride_qb + h.to(tl.int64) * stride_qh
+    b_base = Bias_ptr + b.to(tl.int64) * stride_bb + h.to(tl.int64) * stride_bh
+    do_base = DOut_ptr + b.to(tl.int64) * stride_dob + h.to(tl.int64) * stride_doh
+
+    for q_start in range(q_lo, q_hi, BLOCK_M):
+        q_offs = q_start + tl.arange(0, BLOCK_M)
+        q_mask = q_offs < seq_len
+
+        if HAS_FIRST_KEYS:
+            fk = tl.load(
+                FirstKeys_ptr + b.to(tl.int64) * stride_fkb + q_offs * stride_fkn, mask=q_mask, other=seq_len
+            )
+            skip_block = tl.min(fk, axis=0) >= (kv_start + BLOCK_N)
+        else:
+            fk = tl.maximum(0, q_offs - (sliding_window - 1)) if HAS_WINDOW else tl.zeros([BLOCK_M], dtype=tl.int32)
+            skip_block = False
+
+        if not skip_block:
+            q = tl.load(
+                q_base + q_offs[:, None].to(tl.int64) * stride_qq + offs_d[None, :] * stride_qd,
+                mask=q_mask[:, None],
+                other=0.0,
+            )
+            do = tl.load(
+                do_base + q_offs[:, None].to(tl.int64) * stride_doq + offs_d[None, :] * stride_dod,
+                mask=q_mask[:, None],
+                other=0.0,
+            )
+            delta = tl.load(Delta_ptr + bh.to(tl.int64) * seq_len + q_offs, mask=q_mask, other=0.0)
+            lse_eff_log2 = tl.load(LseEffLog2_ptr + bh.to(tl.int64) * seq_len + q_offs, mask=q_mask, other=0.0)
+
+            qk_log2 = tl.dot(q, tl.trans(k)) * scale_log2
+            if (q_start + BLOCK_M - 1) >= kv_start and q_start < (kv_start + BLOCK_N - 1 + rel_extent):
+                dist = q_offs[:, None] - kv_offs[None, :]
+                in_rel = q_mask[:, None] & kv_mask[None, :] & (dist >= 0) & (dist < rel_extent)
+                safe_dist = tl.where(in_rel, dist, 0)
+                rb = tl.load(
+                    b_base + q_offs[:, None].to(tl.int64) * stride_bq + safe_dist.to(tl.int64) * stride_be,
+                    mask=in_rel,
+                    other=0.0,
+                ).to(tl.float32)
+                qk_log2 = qk_log2 + rb * _RCP_LN2
+
+            valid = (
+                q_mask[:, None]
+                & kv_mask[None, :]
+                & (kv_offs[None, :] <= q_offs[:, None])
+                & (kv_offs[None, :] >= fk[:, None])
+            )
+            p_eff = tl.where(valid, tl.exp2(qk_log2 - lse_eff_log2[:, None]), 0.0)
+            dp = tl.dot(do, tl.trans(v))
+            ds = tl.where(valid, p_eff * (dp - delta[:, None]), 0.0)
+
+            dv += tl.dot(tl.trans(p_eff.to(do.dtype)), do)
+            dk += tl.dot(tl.trans(ds.to(q.dtype)), q)
+
+    dk_base = DK_ptr + b.to(tl.int64) * stride_dkb + h.to(tl.int64) * stride_dkh
+    dv_base = DV_ptr + b.to(tl.int64) * stride_dvb + h.to(tl.int64) * stride_dvh
+    tl.store(
+        dk_base + kv_offs[:, None].to(tl.int64) * stride_dkn + offs_d[None, :] * stride_dkd,
+        (dk * scale).to(DK_ptr.dtype.element_ty),
+        mask=kv_mask[:, None],
+    )
+    tl.store(
+        dv_base + kv_offs[:, None].to(tl.int64) * stride_dvn + offs_d[None, :] * stride_dvd,
+        dv.to(DV_ptr.dtype.element_ty),
+        mask=kv_mask[:, None],
+    )
+
+
+class _FusedRelativeSinkFlashAttention(torch.autograd.Function):
+    @staticmethod
+    def forward(
+        ctx,
+        query: torch.Tensor,
+        key: torch.Tensor,
+        value: torch.Tensor,
+        position_bias: torch.Tensor,
+        sinks: torch.Tensor,
+        first_keys: torch.Tensor | None,
+        scaling: float,
+        sliding_window: int | None,
+    ) -> torch.Tensor:
+        batch, num_heads, seq_len, head_dim = query.shape
+        num_kv_heads = key.shape[1]
+        rel_extent = position_bias.shape[-1]
+
+        q = query.contiguous()
+        k = key.contiguous()
+        v = value.contiguous()
+        # Keep position_bias as-is if its last dim is unit-strided; avoids a 400 MB copy if already contiguous.
+        bias = position_bias if position_bias.stride(-1) == 1 else position_bias.contiguous()
+        s = sinks.squeeze(-1).contiguous()
+        has_fk = first_keys is not None
+        fk = first_keys.to(torch.int32).contiguous() if has_fk else torch.empty((1, 1), device=q.device, dtype=torch.int32)
+
+        out = torch.empty_like(q)
+        lse = torch.empty((batch, num_heads, seq_len), device=q.device, dtype=torch.float32)
+
+        block_m, block_n = 64, 64
+        _rel_sink_flash_fwd_kernel[(triton.cdiv(seq_len, block_m), batch * num_heads)](
+            q,
+            k,
+            v,
+            bias,
+            s,
+            fk,
+            out,
+            lse,
+            q.stride(0),
+            q.stride(1),
+            q.stride(2),
+            q.stride(3),
+            k.stride(0),
+            k.stride(1),
+            k.stride(2),
+            k.stride(3),
+            v.stride(0),
+            v.stride(1),
+            v.stride(2),
+            v.stride(3),
+            bias.stride(0),
+            bias.stride(1),
+            bias.stride(2),
+            bias.stride(3),
+            s.stride(0),
+            s.stride(1),
+            s.stride(2),
+            fk.stride(0),
+            fk.stride(1),
+            out.stride(0),
+            out.stride(1),
+            out.stride(2),
+            out.stride(3),
+            num_heads,
+            seq_len,
+            rel_extent,
+            sliding_window if sliding_window is not None else 0,
+            float(scaling),
+            GQA_GROUP=num_heads // num_kv_heads,
+            HAS_WINDOW=sliding_window is not None,
+            HAS_FIRST_KEYS=has_fk,
+            HEAD_DIM=head_dim,
+            BLOCK_M=block_m,
+            BLOCK_N=block_n,
+            num_warps=8,
+            num_stages=3,
+        )
+        ctx.save_for_backward(q, k, v, bias, s, fk, out, lse)
+        ctx.has_fk = has_fk
+        ctx.scaling = float(scaling)
+        ctx.sliding_window = sliding_window
+        ctx.sinks_shape = sinks.shape
+        return out
+
+    @staticmethod
+    @once_differentiable
+    def backward(ctx, grad_out: torch.Tensor):
+        q, k, v, bias, s, fk, out, lse = ctx.saved_tensors
+        batch, num_heads, seq_len, head_dim = q.shape
+        num_kv_heads = k.shape[1]
+        rel_extent = bias.shape[-1]
+        do = grad_out.contiguous()
+
+        delta = torch.empty((batch, num_heads, seq_len), device=q.device, dtype=torch.float32)
+        lse_eff_log2 = torch.empty((batch, num_heads, seq_len), device=q.device, dtype=torch.float32)
+        need_dsinks = ctx.needs_input_grad[4]
+        d_sinks = (
+            torch.empty_like(s)
+            if need_dsinks
+            else torch.empty((1, 1, 1), device=q.device, dtype=s.dtype)
+        )
+        _rel_sink_flash_bwd_prep_kernel[(triton.cdiv(seq_len, 64), batch * num_heads)](
+            out,
+            do,
+            lse,
+            s,
+            delta,
+            lse_eff_log2,
+            d_sinks,
+            out.stride(0),
+            out.stride(1),
+            out.stride(2),
+            out.stride(3),
+            do.stride(0),
+            do.stride(1),
+            do.stride(2),
+            do.stride(3),
+            s.stride(0),
+            s.stride(1),
+            s.stride(2),
+            d_sinks.stride(0),
+            d_sinks.stride(1),
+            d_sinks.stride(2),
+            num_heads,
+            seq_len,
+            COMPUTE_DSINKS=need_dsinks,
+            HEAD_DIM=head_dim,
+            BLOCK_M=64,
+            num_warps=4,
+        )
+
+        need_dq = ctx.needs_input_grad[0]
+        need_dk = ctx.needs_input_grad[1]
+        need_dv = ctx.needs_input_grad[2]
+        need_dbias = ctx.needs_input_grad[3]
+
+        block_m, block_n = 64, 64
+        gqa = num_heads // num_kv_heads
+        has_window = ctx.sliding_window is not None
+        win = ctx.sliding_window if has_window else 0
+
+        dq = torch.empty_like(q) if need_dq else None
+        if need_dbias:
+            if not ctx.has_fk and (ctx.sliding_window is None or ctx.sliding_window >= rel_extent):
+                dbias = torch.empty_like(bias)
+                prefix = min(seq_len, rel_extent - 1)
+                if prefix > 0:
+                    dbias[:, :, :prefix, :].zero_()
+            else:
+                dbias = torch.zeros_like(bias)
+        else:
+            dbias = None
+        if need_dq or need_dbias:
+            dq_buf = dq if need_dq else torch.empty((1, 1, 1, 1), device=q.device, dtype=q.dtype)
+            db_buf = dbias if need_dbias else torch.empty((1, 1, 1, 1), device=q.device, dtype=bias.dtype)
+            _rel_sink_flash_bwd_dq_dbias_kernel[(triton.cdiv(seq_len, block_m), batch * num_heads)](
+                q,
+                k,
+                v,
+                bias,
+                fk,
+                do,
+                delta,
+                lse_eff_log2,
+                dq_buf,
+                db_buf,
+                q.stride(0),
+                q.stride(1),
+                q.stride(2),
+                q.stride(3),
+                k.stride(0),
+                k.stride(1),
+                k.stride(2),
+                k.stride(3),
+                v.stride(0),
+                v.stride(1),
+                v.stride(2),
+                v.stride(3),
+                bias.stride(0),
+                bias.stride(1),
+                bias.stride(2),
+                bias.stride(3),
+                fk.stride(0),
+                fk.stride(1),
+                do.stride(0),
+                do.stride(1),
+                do.stride(2),
+                do.stride(3),
+                dq_buf.stride(0),
+                dq_buf.stride(1),
+                dq_buf.stride(2),
+                dq_buf.stride(3),
+                db_buf.stride(0),
+                db_buf.stride(1),
+                db_buf.stride(2),
+                db_buf.stride(3),
+                num_heads,
+                seq_len,
+                rel_extent,
+                win,
+                ctx.scaling,
+                GQA_GROUP=gqa,
+                HAS_WINDOW=has_window,
+                HAS_FIRST_KEYS=ctx.has_fk,
+                COMPUTE_DQ=need_dq,
+                COMPUTE_DBIAS=need_dbias,
+                HEAD_DIM=head_dim,
+                BLOCK_M=block_m,
+                BLOCK_N=block_n,
+                num_warps=8,
+                num_stages=3,
+            )
+
+        dk = dv = None
+        if need_dk or need_dv:
+            dk_part = (
+                torch.empty_like(k)
+                if gqa == 1
+                else torch.empty((batch, num_heads, seq_len, head_dim), device=k.device, dtype=torch.float32)
+            )
+            dv_part = (
+                torch.empty_like(v)
+                if gqa == 1
+                else torch.empty((batch, num_heads, seq_len, head_dim), device=v.device, dtype=torch.float32)
+            )
+            _rel_sink_flash_bwd_dkv_kernel[(triton.cdiv(seq_len, block_n), batch * num_heads)](
+                q,
+                k,
+                v,
+                bias,
+                fk,
+                do,
+                delta,
+                lse_eff_log2,
+                dk_part,
+                dv_part,
+                q.stride(0),
+                q.stride(1),
+                q.stride(2),
+                q.stride(3),
+                k.stride(0),
+                k.stride(1),
+                k.stride(2),
+                k.stride(3),
+                v.stride(0),
+                v.stride(1),
+                v.stride(2),
+                v.stride(3),
+                bias.stride(0),
+                bias.stride(1),
+                bias.stride(2),
+                bias.stride(3),
+                fk.stride(0),
+                fk.stride(1),
+                do.stride(0),
+                do.stride(1),
+                do.stride(2),
+                do.stride(3),
+                dk_part.stride(0),
+                dk_part.stride(1),
+                dk_part.stride(2),
+                dk_part.stride(3),
+                dv_part.stride(0),
+                dv_part.stride(1),
+                dv_part.stride(2),
+                dv_part.stride(3),
+                num_heads,
+                seq_len,
+                rel_extent,
+                win,
+                ctx.scaling,
+                GQA_GROUP=gqa,
+                HAS_WINDOW=has_window,
+                HAS_FIRST_KEYS=ctx.has_fk,
+                HEAD_DIM=head_dim,
+                BLOCK_M=block_m,
+                BLOCK_N=block_n,
+                num_warps=8,
+                num_stages=3,
+            )
+            if gqa == 1:
+                dk, dv = dk_part, dv_part
+            else:
+                dk = dk_part.view(batch, num_kv_heads, gqa, seq_len, head_dim).sum(dim=2).to(k.dtype)
+                dv = dv_part.view(batch, num_kv_heads, gqa, seq_len, head_dim).sum(dim=2).to(v.dtype)
+
+        return (
+            dq,
+            dk if need_dk else None,
+            dv if need_dv else None,
+            dbias,
+            d_sinks.view(ctx.sinks_shape) if need_dsinks else None,
+            None,
+            None,
+            None,
+        )
+
+
+def supports_fused_relative_sink_flash(
+    query: torch.Tensor,
+    key: torch.Tensor,
+    attention_mask: torch.Tensor | None,
+) -> bool:
+    """Whether the custom Triton Relative-Sink FlashAttention kernel serves this call."""
+    return (
+        inkling2_kernels_enabled()
+        and query.is_cuda
+        and attention_mask is None
+        and query.dtype in (torch.bfloat16, torch.float16)
+        and query.shape[-1] in (64, 128)
+        and query.shape[1] % key.shape[1] == 0
+    )
+
+
+def fused_relative_sink_flash_attention(
+    query: torch.Tensor,
+    key: torch.Tensor,
+    value: torch.Tensor,
+    position_bias: torch.Tensor,
+    sinks: torch.Tensor,
+    first_keys: torch.Tensor | None,
+    scaling: float,
+    sliding_window: int | None,
+) -> torch.Tensor:
+    """Fused causal/sliding/packed FlashAttention with compact relative bias and sinks (`[B, H, N, D]`)."""
+    return _FusedRelativeSinkFlashAttention.apply(
+        query, key, value, position_bias, sinks, first_keys, scaling, sliding_window
+    )
