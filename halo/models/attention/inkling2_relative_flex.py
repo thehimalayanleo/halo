@@ -15,6 +15,8 @@ from torch.nn.attention.flex_attention import AuxRequest, BlockMask, create_bloc
 from transformers.masking_utils import ALL_MASK_ATTENTION_FUNCTIONS, eager_mask, flash_attention_mask
 from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
 
+from halo.kernels.inkling2 import fused_relative_sink_decode, inkling2_kernels_enabled
+
 logger = logging.getLogger(__name__)
 
 INKLING2_RELATIVE_FLEX = "inkling2_relative_flex"
@@ -165,6 +167,28 @@ def inkling2_relative_flex_attention(
         )
     batch, _, length, _ = query.shape
     if key.shape[2] != length:
+        if (
+            inkling2_kernels_enabled()
+            and query.is_cuda
+            and length == 1
+            and key.shape[2] > 1
+            and dropout == 0.0
+            and position_bias is not None
+            and sinks is not None
+            and position_bias.shape[-1] == getattr(module, "rel_extent", position_bias.shape[-1])
+        ):
+            q_pos = int(position_ids[0, -1].item()) if position_ids is not None else (key.shape[2] - 1)
+            out = fused_relative_sink_decode(
+                query,
+                key,
+                value,
+                position_bias=position_bias,
+                sinks=sinks,
+                scaling=scaling,
+                sliding_window=sliding_window,
+                q_pos=q_pos,
+            )
+            return out.transpose(1, 2).contiguous(), None
         return inkling2_modeling.eager_attention_forward(
             module,
             query,

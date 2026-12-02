@@ -13,6 +13,14 @@ import torch.nn.functional as F
 import transformers.models.inkling2.modeling_inkling2 as inkling2_modeling
 import transformers.models.inkling2_loop.modeling_inkling2_loop as inkling2_loop_modeling
 
+from halo.kernels.inkling2 import (
+    fused_block_attention_residual,
+    fused_dynamic_short_conv,
+    fused_softcapped_swiglu,
+    inkling2_kernels_enabled,
+    softcapped_swiglu_eager,
+    supports_fused_block_attention_residual,
+)
 from halo.models.attention.inkling2_relative_flex import INKLING2_RELATIVE_FLEX
 from halo.models.gradient_checkpointing import patch_layer_forward
 from halo.models.introspection.param_roles import FP32_INTERLAYER_RESIDUAL_ATTR
@@ -46,14 +54,16 @@ def _router_forward(self, hidden_states: torch.Tensor) -> tuple[torch.Tensor, to
 
 
 def _block_attention_residual_forward(self, block_states, partial_block_states):
-    """Each position's queries attend over its block states, as two matmuls and a softmax over the blocks. Under SDPA the
-    memory-efficient kernel's backward holds a gradient tile of a whole query block per position, three times this peak
-    at Inkling-2-Small's width; upstream's attention interface runs the eager attention for this family, the same two
-    matmuls."""
+    """Each position's queries attend over its block states. On CUDA runs Halo's streaming Triton kernel without
+    materializing fp32 ``stacked_states``; otherwise runs the plain fp32 matmul form."""
+    hidden_size = partial_block_states.shape[-1]
+    queries = self.query.view(-1, hidden_size)
+    if supports_fused_block_attention_residual(block_states, partial_block_states, queries, self.norm):
+        eps = getattr(self.norm, "variance_epsilon", getattr(self.norm, "eps", 1e-6))
+        return fused_block_attention_residual(block_states, partial_block_states, queries, eps=eps).unbind(-2)
     stacked_states = torch.cat([block_states, partial_block_states.unsqueeze(-2)], dim=-2).float()
     stacked_states = self.norm(stacked_states)
-    hidden_size = stacked_states.shape[-1]
-    queries = self.query.float().view(-1, hidden_size)
+    queries = queries.float()
     # [..., blocks, queries], normalized over the blocks
     weights = (stacked_states @ queries.T * hidden_size**-0.5).softmax(dim=-2)
     return (weights.transpose(-1, -2) @ stacked_states).unbind(-2)
@@ -78,13 +88,15 @@ def _message_gate_forward(self, hidden_states: torch.Tensor, message: torch.Tens
 
 
 def _message_attention_residual_forward(self, block_states, partial_block_states, loop_layer_idx):
-    """Inkling-2-Mini's messages: a looped layer's four queries (query, key, value, MLP) attend over the previous
-    pass's block states, as :func:`_block_attention_residual_forward`. Upstream hands them to the attention interface,
-    which under ``inkling2_relative_flex`` would run the toolkit kernel on a call that has no heads."""
+    """Inkling-2-Mini's messages: a looped layer's four queries attend over the previous pass's block states."""
+    queries = self.query[loop_layer_idx]
+    if supports_fused_block_attention_residual(block_states, partial_block_states, queries, self.norm):
+        eps = getattr(self.norm, "variance_epsilon", getattr(self.norm, "eps", 1e-6))
+        return fused_block_attention_residual(block_states, partial_block_states, queries, eps=eps)
     stacked_states = torch.cat([block_states, partial_block_states.unsqueeze(-2)], dim=-2).float()
     stacked_states = self.norm(stacked_states)
     hidden_size = stacked_states.shape[-1]
-    queries = self.query[loop_layer_idx].float()
+    queries = queries.float()
     # [..., blocks, 4], normalized over the blocks -> [..., 4, hidden]
     weights = (stacked_states @ queries.T * hidden_size**-0.5).softmax(dim=-2)
     return weights.transpose(-1, -2) @ stacked_states
@@ -111,9 +123,10 @@ def _relative_position_bias_forward(upstream):
     ``[batch, heads, q_len, kv_len]`` bias the eager path adds."""
 
     def forward(self, hidden_states, relative_distance, position_ids):
-        # A KV-cache decode step has fewer queries than keys and runs the eager attention.
+        # Emit compact logits on full-sequence forwards and on q_len == 1 decode steps served by Triton decode.
         q_len, kv_len = relative_distance.shape[-2:]
-        if not getattr(self, "emits_compact_logits", False) or q_len != kv_len:
+        compact_decode = inkling2_kernels_enabled() and hidden_states.is_cuda and q_len == 1 and kv_len > 1
+        if not getattr(self, "emits_compact_logits", False) or (q_len != kv_len and not compact_decode):
             if relative_distance.stride() == (0, 0):  # get_relative_distance's stand-in for an uncached forward
                 positions = torch.arange(q_len, device=relative_distance.device)
                 relative_distance = positions[:, None] - positions[None, :]
@@ -256,6 +269,18 @@ def _dynamic_short_convolution_forward(upstream):
         input_dtype = hidden_states.dtype
         batch_size, seq_len, hidden_size = hidden_states.shape
         dynamic_weights = self.weight_proj(dynamic_input).float()
+        if (
+            inkling2_kernels_enabled()
+            and hidden_states.is_cuda
+            and conv_mask is None
+            and batch_size == 1
+            and input_dtype in (torch.bfloat16, torch.float16, torch.float32)
+        ):
+            dyn_w = dynamic_weights.view(batch_size, seq_len, self.num_heads, kernel_size)
+            static_w_t = self.static_weight.float().T
+            return fused_dynamic_short_conv(
+                hidden_states, dyn_w, static_w_t, self.document_positions[0], self.num_heads, kernel_size
+            )
         dynamic_weights = dynamic_weights.view(batch_size, seq_len, self.num_heads, 1, kernel_size)
         weights = self.static_weight.float().T.view(self.num_heads, -1, kernel_size) + dynamic_weights
         # The tap at lag l reads the token l back, which is in this token's document only while l <= its position.
@@ -270,6 +295,35 @@ def _dynamic_short_convolution_forward(upstream):
         windows = windows.reshape(batch_size, seq_len, self.num_heads, -1, kernel_size)
         out = (windows * weights).sum(-1).reshape(batch_size, seq_len, hidden_size)
         return ((out + residual) / math.sqrt(2 * kernel_size + 1)).to(input_dtype)
+
+    return forward
+
+
+def _resolve_softcaps(module: nn.Module) -> tuple[float | None, float | None]:
+    gate_cap = getattr(module, "gate_softcap", getattr(module, "mlp_gate_softcap", None))
+    up_cap = getattr(module, "up_softcap", getattr(module, "mlp_up_softcap", None))
+    return (float(gate_cap) if gate_cap is not None else None, float(up_cap) if up_cap is not None else None)
+
+
+def _softcapped_swiglu_forward(upstream):
+    """Fused Triton softcapped SwiGLU on CUDA; verified once per instance against upstream before latching."""
+
+    def forward(self, gate: torch.Tensor, up: torch.Tensor) -> torch.Tensor:
+        if not gate.is_cuda or not inkling2_kernels_enabled():
+            return upstream(self, gate, up)
+        caps = getattr(self, "_halo_verified_softcaps", None)
+        if caps is None:
+            gate_cap, up_cap = _resolve_softcaps(self)
+            probe_g = torch.tensor([-5.0, -0.5, 0.0, 0.7, 6.0], dtype=torch.float32)
+            probe_u = torch.tensor([-30.0, -1.0, 0.25, 2.0, 35.0], dtype=torch.float32)
+            with torch.no_grad():
+                want = upstream(self, probe_g, probe_u)
+                got = softcapped_swiglu_eager(probe_g, probe_u, gate_cap, up_cap)
+            caps = (gate_cap, up_cap) if torch.allclose(got, want, rtol=1e-5, atol=1e-6) else False
+            setattr(self, "_halo_verified_softcaps", caps)
+        if caps is False:
+            return upstream(self, gate, up)
+        return fused_softcapped_swiglu(gate, up, caps[0], caps[1])
 
     return forward
 
@@ -320,6 +374,10 @@ def _patch_module(modeling, prefix: str, decoder_layers: tuple[str, ...]) -> Non
     patch_layer_forward(
         cls("DynamicShortConvolution"), _dynamic_short_convolution_forward(upstream["dynamic_short_convolution"])
     )
+    swiglu = getattr(modeling, f"{prefix}SoftcappedSwiGLU", None)
+    if swiglu is not None:
+        verify_upstream_parameters(swiglu.forward, ("self", "gate", "up"), "_softcapped_swiglu_forward")
+        patch_layer_forward(swiglu, _softcapped_swiglu_forward(swiglu.forward))
     for name in decoder_layers:
         layer = cls(name)
         patch_layer_forward(layer, _decoder_layer_forward(layer.forward))
