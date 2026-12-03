@@ -148,9 +148,16 @@ def _relative_position_bias_forward(upstream):
     ``[batch, heads, q_len, kv_len]`` bias the eager path adds."""
 
     def forward(self, hidden_states, relative_distance, position_ids):
-        # Emit compact logits on full-sequence forwards and on q_len == 1 decode steps served by Triton decode.
+        # Emit compact logits on full-sequence forwards and on unbatched (B=1) q_len == 1 decode steps served by
+        # Triton decode; batched left-padded decode (B > 1) requires per-row masking on the eager path.
         q_len, kv_len = relative_distance.shape[-2:]
-        compact_decode = inkling2_kernels_enabled() and hidden_states.is_cuda and q_len == 1 and kv_len > 1
+        compact_decode = (
+            inkling2_kernels_enabled()
+            and hidden_states.is_cuda
+            and hidden_states.shape[0] == 1
+            and q_len == 1
+            and kv_len > 1
+        )
         if not getattr(self, "emits_compact_logits", False) or (q_len != kv_len and not compact_decode):
             if relative_distance.stride() == (0, 0):  # get_relative_distance's stand-in for an uncached forward
                 positions = torch.arange(q_len, device=relative_distance.device)

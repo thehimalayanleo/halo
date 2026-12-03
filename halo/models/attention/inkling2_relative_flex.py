@@ -195,6 +195,7 @@ def inkling2_relative_flex_attention(
         if (
             inkling2_kernels_enabled()
             and query.is_cuda
+            and batch == 1
             and length == 1
             and key.shape[2] > 1
             and dropout == 0.0
