@@ -1,0 +1,27 @@
+{
+  "benchmark": "Inkling-2-Mini batched MoE decode: transformers default batched_mm vs grouped_mm",
+  "model": "thinkingmachines/Inkling-2-Mini",
+  "gpu": "NVIDIA GB10 (121 GiB unified memory)",
+  "transformers_version": "5.24.1",
+  "torch_version": "2.11.0+cu130",
+  "batch_size": 32,
+  "prompt_tokens": 31,
+  "generated_tokens_per_seq": 16,
+  "total_generated_tokens": 512,
+  "decoding": "greedy (do_sample=False, use_cache=True)",
+  "batched_mm_default": {
+    "seconds": 79.11,
+    "tokens_per_second": 6.5,
+    "peak_vram_gb": 57.39,
+    "notes": "transformers _optimize_model_for_decode switches grouped_mm -> batched_mm, gathering [B*top_k, d_in, d_out] duplicate expert weights (~4.1 GB/layer at B=32)"
+  },
+  "grouped_mm_fixed": {
+    "seconds": 9.0,
+    "tokens_per_second": 56.9,
+    "peak_vram_gb": 53.55,
+    "notes": "Disabling _optimize_model_for_decode keeps grouped_mm with zero expert weight duplication"
+  },
+  "speedup_x": 8.79,
+  "vram_saved_gb": 3.84,
+  "exact_bit_match": true
+}

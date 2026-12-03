@@ -298,11 +298,29 @@ def generate_mbpp_rollouts(
     ]
     zerocot_rendered = [p + zerocot_prefill for p in base_rendered]
 
-    # Stage A: Fast on-policy Zero-CoT rollouts
+    # Stage A: Fast on-policy Zero-CoT rollouts (with incremental resume checkpointing)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    ckpt_path = out_dir / "rollouts_ckpt.json"
     zc_comps: list[list[str]] = []
+    think_comps: list[list[tuple[str | None, str]]] = [[] for _ in tasks]
     total_tokens = 0
+    if ckpt_path.exists():
+        ck = json.loads(ckpt_path.read_text(encoding="utf-8"))
+        if ck.get("num_tasks") == len(tasks) and ck.get("num_generations") == num_generations:
+            zc_comps = ck.get("zc_comps", [])
+            saved_th = ck.get("think_comps", [])
+            for idx, item in enumerate(saved_th):
+                if idx < len(think_comps) and item:
+                    think_comps[idx] = [(rc, txt) for rc, txt in item]
+            total_tokens = int(ck.get("total_tokens", 0))
+            print(
+                f"[Rollouts Resume] Loaded {len(zc_comps)}/{len(tasks)} Zero-CoT and "
+                f"{sum(bool(x) for x in think_comps)}/{len(tasks)} Unprefilled tasks from {ckpt_path}",
+                flush=True,
+            )
+
     t0 = time.perf_counter()
-    for start in range(0, len(zerocot_rendered), batch_size):
+    for start in range(len(zc_comps), len(zerocot_rendered), batch_size):
         chunk = zerocot_rendered[start : start + batch_size]
         enc = tokenizer(chunk, return_tensors="pt", padding=True, truncation=True, max_length=1536).to(device)
         p_len = enc["input_ids"].shape[1]
@@ -323,6 +341,19 @@ def generate_mbpp_rollouts(
         decoded = [ml.extract_final_response_text(s) for s in decoded_raw]
         for i in range(len(chunk)):
             zc_comps.append(decoded[i * num_generations : (i + 1) * num_generations])
+        ckpt_path.write_text(
+            json.dumps(
+                {
+                    "num_tasks": len(tasks),
+                    "num_generations": num_generations,
+                    "total_tokens": total_tokens,
+                    "zc_comps": zc_comps,
+                    "think_comps": think_comps,
+                },
+                ensure_ascii=False,
+            ),
+            encoding="utf-8",
+        )
         elapsed = time.perf_counter() - t0
         print(
             f"[Rollouts Zero-CoT] {min(start + batch_size, len(zerocot_rendered))}/{len(zerocot_rendered)} tasks "
@@ -330,11 +361,14 @@ def generate_mbpp_rollouts(
             flush=True,
         )
 
-    # Stage B: On-policy unprefilled rollouts (captures real thinking-leak negatives when effort="none")
-    think_comps: list[list[tuple[str | None, str]]] = [[] for _ in tasks]
+    # Stage B: On-policy unprefilled rollouts (match Stage A total sequences for 3x faster GPU utilization)
     if num_think_negatives > 0:
-        for start in range(0, len(base_rendered), batch_size):
-            chunk = base_rendered[start : start + batch_size]
+        stage_b_bs = max(batch_size, (batch_size * max(1, num_generations)) // num_think_negatives)
+        done_b = 0
+        while done_b < len(tasks) and think_comps[done_b]:
+            done_b += 1
+        for start in range(done_b, len(base_rendered), stage_b_bs):
+            chunk = base_rendered[start : start + stage_b_bs]
             enc = tokenizer(chunk, return_tensors="pt", padding=True, truncation=True, max_length=1536).to(device)
             p_len = enc["input_ids"].shape[1]
             out = model.generate(
@@ -354,9 +388,22 @@ def generate_mbpp_rollouts(
             for i in range(len(chunk)):
                 sl = decoded_raw[i * num_think_negatives : (i + 1) * num_think_negatives]
                 think_comps[start + i] = [ml.split_thinking_and_text(s) for s in sl]
+            ckpt_path.write_text(
+                json.dumps(
+                    {
+                        "num_tasks": len(tasks),
+                        "num_generations": num_generations,
+                        "total_tokens": total_tokens,
+                        "zc_comps": zc_comps,
+                        "think_comps": think_comps,
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
             elapsed = time.perf_counter() - t0
             print(
-                f"[Rollouts Unprefilled] {min(start + batch_size, len(base_rendered))}/{len(base_rendered)} tasks "
+                f"[Rollouts Unprefilled] {min(start + stage_b_bs, len(base_rendered))}/{len(base_rendered)} tasks "
                 f"({total_tokens} tok, {total_tokens / max(elapsed, 1e-6):.1f} tok/s)",
                 flush=True,
             )
