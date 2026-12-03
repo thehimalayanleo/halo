@@ -12,6 +12,7 @@ Handles Inkling-2-Mini's specific requirements cleanly:
 
 from __future__ import annotations
 
+import contextlib
 import re
 import sys
 from pathlib import Path
@@ -41,6 +42,7 @@ def load_model_and_tokenizer(
     *,
     local_only: bool = False,
     use_triton_decode: bool = False,
+    keep_grouped_mm_decode: bool = True,
     merge_adapter: bool = True,
     device_map: str = "cuda",
 ) -> tuple[torch.nn.Module, AutoTokenizer, Any]:
@@ -91,6 +93,13 @@ def load_model_and_tokenizer(
 
         peft_model = PeftModel.from_pretrained(model, str(adapter_path))
         model = peft_model.merge_and_unload() if merge_adapter else peft_model
+
+    # Transformers 5.24's `_optimize_model_for_decode` unconditionally switches MoE
+    # `grouped_mm -> batched_mm`, materializing `[B * top_k, d_in, d_out]` duplicated
+    # expert weight tensors (~4.1 GB/layer at B=32, ~12.2 GB/layer at B=96 on Inkling-2-Mini).
+    # Keeping `grouped_mm` delivers 8.79x faster bit-identical batched decode with lower VRAM.
+    if inkling2 and keep_grouped_mm_decode and hasattr(model, "_optimize_model_for_decode"):
+        model._optimize_model_for_decode = contextlib.nullcontext
 
     model.eval()
     return model, tokenizer, cfg

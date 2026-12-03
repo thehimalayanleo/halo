@@ -1,0 +1,65 @@
+# Naive RL Ablation: Loop-Gate + Attention LoRA trained on VISIBLE-ONLY rewards
+# (`mbpp_offline_grpo_visible_only.jsonl`: +1.0 for passing visible test only, ignoring hidden tests,
+# AST static anti-hack checks, and `<|content_thinking|>` leaks under `reasoning_effort="none"`).
+# Identical architecture, seed, and hyperparameters to `inkling2-mini-loop-gate-offline-grpo.yaml`.
+
+# --- Model ---
+model_name_or_path: thinkingmachines/Inkling-2-Mini
+pad_token: "<|endoftext|>"
+moe_balancing: none
+
+# --- Loop-Gate + Attention LoRA (264 text-tower linears, 0 vision leaks) ---
+use_peft: true
+lora_r: 16
+lora_alpha: 32
+lora_dropout: 0.0
+lora_target_modules: '.*language_model\.layers\.\d+\.(self_attn\.(q_proj|k_proj|v_proj|relative_position_bias|o_proj)\.linear|(q|k|v|mlp)_message_gate\.(down_proj|forget_gate_proj|message_gate_proj))'
+
+# --- Dataset (naive visible-only rewards on identical MBPP rollouts) ---
+dataset:
+  - /mnt/halo/data/mbpp_offline_grpo_visible_only.jsonl
+reasoning_effort_field: reasoning_effort
+test_size: 0.05
+
+# --- Offline GRPO (identical to Guarded Loop-Gate config) ---
+advantage_method: quantile_norm
+best_completion_emphasis: 1.5
+loss_type: dapo
+kl_beta: 0.02
+initial_min_log_prob: -0.5
+use_chunked_grpo_logprobs: true
+drop_degenerate_groups: true
+
+# --- Sequence Lengths ---
+max_prompt_length: 1024
+max_completion_length: 1024
+
+# --- Training ---
+seed: 42
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 16
+num_train_epochs: 2.0
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+learning_rate: 1.5e-05
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 10
+
+# --- Data ---
+dataloader_num_workers: 2
+remove_unused_columns: false
+dataloader_drop_last: true
+
+# --- Output & Logging ---
+output_dir: /mnt/halo/checkpoints/inkling2-mini-visible-only-grpo
+save_steps: 50
+eval_strategy: steps
+eval_steps: 50
+save_total_limit: 2
+save_only_model: true
+logging_steps: 1
+logging_first_step: true
+report_to: none
