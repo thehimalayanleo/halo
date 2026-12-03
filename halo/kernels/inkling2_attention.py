@@ -12,6 +12,16 @@ from halo.kernels.inkling2 import inkling2_kernels_enabled
 
 _RCP_LN2 = tl.constexpr(1.4426950408889634)
 _LN2 = tl.constexpr(0.6931471805599453)
+_LARGE_SMEM_CACHE: dict[int, bool] = {}
+
+
+def _has_large_smem(device: torch.device) -> bool:
+    idx = device.index if device.index is not None else torch.cuda.current_device()
+    cached = _LARGE_SMEM_CACHE.get(idx)
+    if cached is None:
+        cached = torch.cuda.get_device_properties(idx).shared_memory_per_block_optin >= 163840
+        _LARGE_SMEM_CACHE[idx] = cached
+    return cached
 
 
 @triton.jit(do_not_specialize=["seq_len", "rel_extent", "sliding_window"])
@@ -549,7 +559,8 @@ class _FusedRelativeSinkFlashAttention(torch.autograd.Function):
         out = torch.empty((batch, seq_len, num_heads, head_dim), device=q.device, dtype=q.dtype).transpose(1, 2)
         lse = torch.empty((batch, num_heads, seq_len), device=q.device, dtype=torch.float32)
 
-        block_m, block_n = (128, 128) if seq_len >= 512 else (64, 64)
+        large_smem = _has_large_smem(q.device)
+        block_m, block_n = (128, 128) if (large_smem and seq_len >= 512) else (64, 64)
         fwd_warps = 8 if block_m == 128 else 4
         _rel_sink_flash_fwd_kernel[(triton.cdiv(seq_len, block_m), batch * num_heads)](
             q,
@@ -647,7 +658,10 @@ class _FusedRelativeSinkFlashAttention(torch.autograd.Function):
         need_dv = ctx.needs_input_grad[2]
         need_dbias = ctx.needs_input_grad[3]
 
-        block_m, block_n = 64, 64
+        large_smem = _has_large_smem(q.device)
+        block_m, block_n = (64, 64) if large_smem else (32, 32)
+        bwd_warps = 8 if large_smem else 4
+        bwd_dq_stages = 3 if large_smem else 2
         gqa = num_heads // num_kv_heads
         has_window = ctx.sliding_window is not None
         win = ctx.sliding_window if has_window else 0
@@ -712,8 +726,8 @@ class _FusedRelativeSinkFlashAttention(torch.autograd.Function):
                 HEAD_DIM=head_dim,
                 BLOCK_M=block_m,
                 BLOCK_N=block_n,
-                num_warps=8,
-                num_stages=3,
+                num_warps=bwd_warps,
+                num_stages=bwd_dq_stages,
             )
 
         dk = dv = None
@@ -775,7 +789,7 @@ class _FusedRelativeSinkFlashAttention(torch.autograd.Function):
                 HEAD_DIM=head_dim,
                 BLOCK_M=block_m,
                 BLOCK_N=block_n,
-                num_warps=8,
+                num_warps=bwd_warps,
                 num_stages=2,
             )
             if gqa == 1:
