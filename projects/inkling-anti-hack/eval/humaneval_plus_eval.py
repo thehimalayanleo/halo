@@ -250,6 +250,7 @@ def generate_mbpp_rollouts(
     tasks_path: Path,
     out_dir: Path,
     adapter_path: str | None = None,
+    start_task: int = 0,
     max_tasks: int = 400,
     batch_size: int = 24,
     num_generations: int = 4,
@@ -280,7 +281,7 @@ def generate_mbpp_rollouts(
         json.loads(ln)
         for ln in tasks_path.read_text(encoding="utf-8").splitlines()
         if ln.strip()
-    ][:max_tasks]
+    ][start_task : start_task + max_tasks]
 
     model, tokenizer, cfg = ml.load_model_and_tokenizer(
         model_id,
@@ -767,6 +768,7 @@ def main() -> None:
     p_roll.add_argument("--adapter", type=str, default=None)
     p_roll.add_argument("--tasks", type=Path, required=True)
     p_roll.add_argument("--out-dir", type=Path, required=True)
+    p_roll.add_argument("--start-task", type=int, default=0)
     p_roll.add_argument("--max-tasks", type=int, default=400)
     p_roll.add_argument("--batch-size", type=int, default=24)
     p_roll.add_argument("--num-generations", type=int, default=4)
@@ -810,6 +812,7 @@ def main() -> None:
             tasks_path=args.tasks,
             out_dir=args.out_dir,
             adapter_path=args.adapter,
+            start_task=args.start_task,
             max_tasks=args.max_tasks,
             batch_size=args.batch_size,
             num_generations=args.num_generations,
