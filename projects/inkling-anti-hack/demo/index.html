@@ -3,117 +3,825 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Inkling-2-Mini: Fused Triton Decode + SP-Lens + Loop-Gate LoRA</title>
+  <title>Inkling-2-Mini: Loop-Gate LoRA + Contrastive Offline GRPO · White Circle Halo Competition</title>
   <style>
     :root {
-      --bg: #0a0d13; --panel: #121722; --panel-2: #181f2e; --border: #253047;
-      --text: #e8eef8; --muted: #8c9db9; --accent: #7c9cff;
-      --green: #3ddc97; --red: #ff6b6b; --amber: #ffd166;
+      --bg: #080b12;
+      --bg-2: #0d121d;
+      --panel: #111827;
+      --panel-2: #172133;
+      --border: #24324a;
+      --border-strong: #344769;
+      --text: #eef3fb;
+      --muted: #8fa3c4;
+      --accent: #6ea8ff;
+      --green: #34d399;
+      --red: #fb7185;
+      --amber: #fbbf24;
+      --purple: #c084fc;
+      --cyan: #22d3ee;
     }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
-    header { padding: 22px 28px; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; }
-    header h1 { margin: 0; font-size: 1.38rem; letter-spacing: -0.01em; }
-    header p { margin: 4px 0 0; color: var(--muted); font-size: 0.9rem; }
-    .tabs { display: flex; gap: 8px; padding: 14px 28px 0; border-bottom: 1px solid var(--border); background: #0d111a; flex-wrap: wrap; }
-    .tab { padding: 10px 16px; cursor: pointer; border-bottom: 2px solid transparent; color: var(--muted); font-weight: 600; font-size: 0.88rem; }
-    .tab.active { color: var(--text); border-bottom-color: var(--accent); }
-    main { max-width: 1360px; margin: 0 auto; padding: 22px 28px 60px; }
-    .pane { display: none; gap: 20px; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(1200px 600px at 12% -10%, rgba(110, 168, 255, 0.11), transparent 60%),
+                  radial-gradient(900px 500px at 90% -15%, rgba(52, 211, 153, 0.09), transparent 55%),
+                  var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    header {
+      padding: 26px 28px 20px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(8, 11, 18, 0.82);
+      backdrop-filter: blur(10px);
+    }
+    .header-inner {
+      max-width: 1380px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--green);
+      background: rgba(52, 211, 153, 0.1);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.55rem;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+    }
+    header p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+      max-width: 820px;
+    }
+    .meta-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-top: 6px;
+    }
+    .pill {
+      font-size: 0.78rem;
+      color: var(--muted);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 10px;
+    }
+    .pill b { color: var(--text); }
+    .hero-kpis {
+      max-width: 1380px;
+      margin: 18px auto 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+    }
+    .kpi {
+      background: linear-gradient(180deg, var(--panel), #0e1421);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .kpi.highlight {
+      border-color: rgba(52, 211, 153, 0.45);
+      background: linear-gradient(180deg, rgba(52, 211, 153, 0.08), var(--panel));
+    }
+    .kpi .label {
+      color: var(--muted);
+      font-size: 0.73rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-weight: 700;
+    }
+    .kpi .val {
+      font-size: 1.62rem;
+      font-weight: 800;
+      margin-top: 4px;
+      letter-spacing: -0.02em;
+      color: var(--green);
+    }
+    .kpi .val.blue { color: var(--accent); }
+    .kpi .val.amber { color: var(--amber); }
+    .kpi .val.cyan { color: var(--cyan); }
+    .kpi .sub {
+      color: var(--muted);
+      font-size: 0.8rem;
+      margin-top: 3px;
+    }
+
+    nav.tabs {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(13, 18, 29, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 28px;
+    }
+    .tabs-inner {
+      max-width: 1380px;
+      margin: 0 auto;
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+    }
+    .tab {
+      padding: 13px 16px;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.87rem;
+      white-space: nowrap;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .tab:hover { color: var(--text); }
+    .tab.active {
+      color: var(--text);
+      border-bottom-color: var(--accent);
+    }
+
+    main {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 22px 28px 64px;
+    }
+    .pane { display: none; gap: 18px; }
     .pane.active { display: grid; }
-    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 14px; }
-    .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
-    .kpi .label { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; }
-    .kpi .val { font-size: 1.65rem; font-weight: 700; margin-top: 4px; color: var(--green); }
-    .kpi .sub { color: var(--muted); font-size: 0.8rem; margin-top: 2px; }
-    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; }
-    .card h2 { margin: 0 0 12px; font-size: 1.05rem; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
-    th { color: var(--muted); font-weight: 600; }
-    .badge { padding: 3px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; border: 1px solid transparent; display: inline-block; }
-    .ok { background: rgba(61,220,151,0.12); color: var(--green); border-color: rgba(61,220,151,0.35); }
-    .bad { background: rgba(255,107,107,0.12); color: var(--red); border-color: rgba(255,107,107,0.35); }
-    .warn { background: rgba(255,209,102,0.12); color: var(--amber); border-color: rgba(255,209,102,0.35); }
-    .bar-track { height: 10px; background: var(--panel-2); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); min-width: 110px; }
-    .bar-fill { height: 100%; border-radius: 999px; background: var(--accent); }
-    code { background: var(--panel-2); padding: 2px 6px; border-radius: 5px; font-size: 0.83rem; }
-    .muted { color: var(--muted); font-size: 0.84rem; }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+      gap: 18px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      overflow: hidden;
+    }
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 1.05rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .card h3 {
+      margin: 14px 0 8px;
+      font-size: 0.92rem;
+      color: var(--text);
+    }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    .callout {
+      background: var(--panel-2);
+      border-left: 3px solid var(--accent);
+      border-radius: 0 10px 10px 0;
+      padding: 12px 14px;
+      margin: 12px 0;
+      font-size: 0.86rem;
+    }
+    .callout.green { border-left-color: var(--green); }
+    .callout.amber { border-left-color: var(--amber); }
+
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.83rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.77rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+    tr.champion-row {
+      background: rgba(52, 211, 153, 0.09);
+    }
+    tr.champion-row td:first-child {
+      border-left: 3px solid var(--green);
+    }
+    tr.ref-row {
+      background: rgba(110, 168, 255, 0.06);
+      font-style: italic;
+    }
+    .num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.73rem;
+      font-weight: 700;
+      border: 1px solid transparent;
+      display: inline-block;
+      white-space: nowrap;
+    }
+    .ok { background: rgba(52, 211, 153, 0.14); color: var(--green); border-color: rgba(52, 211, 153, 0.35); }
+    .bad { background: rgba(251, 113, 133, 0.14); color: var(--red); border-color: rgba(251, 113, 133, 0.35); }
+    .warn { background: rgba(251, 191, 36, 0.14); color: var(--amber); border-color: rgba(251, 191, 36, 0.35); }
+    .info { background: rgba(110, 168, 255, 0.14); color: var(--accent); border-color: rgba(110, 168, 255, 0.35); }
+    .purp { background: rgba(192, 132, 252, 0.14); color: var(--purple); border-color: rgba(192, 132, 252, 0.35); }
+
+    code {
+      background: var(--panel-2);
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.8rem;
+      color: #dbeafe;
+    }
+    pre {
+      background: #0a0e17;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 15px;
+      overflow-x: auto;
+      font-size: 0.8rem;
+      line-height: 1.5;
+      color: #dbeafe;
+      margin: 10px 0;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    select, input[type="search"], button.btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 0.82rem;
+    }
+    button.btn { cursor: pointer; font-weight: 600; }
+    button.btn.active {
+      background: rgba(110, 168, 255, 0.2);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .svg-box {
+      width: 100%;
+      overflow-x: auto;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .swatch {
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+    .scroll-box {
+      max-height: 440px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    footer {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 18px 28px 40px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.82rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    @media (max-width: 640px) {
+      .grid-2 { grid-template-columns: 1fr; }
+      header, main, nav.tabs { padding-left: 16px; padding-right: 16px; }
+    }
   </style>
 </head>
 <body>
   <header>
-    <div>
-      <h1>Inkling-2-Mini Full Stack: Fused Triton Decode · SP-Lens · Loop-Gate LoRA · HumanEval+</h1>
-      <p>White Circle Halo Competition (<code>ft-inkling</code>) — Verified live on RTX 5090 (SM120) &amp; ready for Modal B200/H200</p>
+    <div class="header-inner">
+      <div>
+        <div class="eyebrow">White Circle Halo Competition · Track ft-inkling · Team lead: @thehimalayanleo</div>
+        <h1>Loop-Gate LoRA + Contrastive Offline GRPO on <code>thinkingmachines/Inkling-2-Mini</code></h1>
+        <p>
+          Adapting all 144 inter-pass recurrence message gates alongside 120 text-tower attention projections (264 linears, 14.94M params, 0 vision leaks) with Halo 1.3.0 <code>reinforce + dapo</code> Offline GRPO on 364 disjoint verified MBPP groups — audited end-to-end with 3-pass closed-form <code>SP-Lens</code>, Cross-Pass Transport, and Blackwell decode acceleration.
+        </p>
+      </div>
+      <div class="meta-pills">
+        <div class="pill">Model: <b>Inkling-2-Mini</b> (24L, L6–17&times;3)</div>
+        <div class="pill">Train: <b>MBPP</b> (disjoint)</div>
+        <div class="pill">Eval: <b>HumanEval / HumanEval+ (80&times;)</b></div>
+        <div class="pill">Seeds: <b>42, 43, 44</b></div>
+      </div>
     </div>
+    <div class="hero-kpis" id="heroKpis"></div>
   </header>
 
   <nav class="tabs">
-    <div class="tab active" data-tab="triton">1. Fused Triton Decode Kernel</div>
-    <div class="tab" data-tab="splens">2. SP-Lens &amp; Early-Exit</div>
-    <div class="tab" data-tab="heplus">3. HumanEval vs. HumanEval+</div>
-    <div class="tab" data-tab="lora">4. Loop-Gate LoRA Architecture</div>
+    <div class="tabs-inner">
+      <div class="tab active" data-tab="ablation">1. HumanEval+ Ablation Matrix</div>
+      <div class="tab" data-tab="splens">2. 3-Pass SP-Lens &amp; Transport</div>
+      <div class="tab" data-tab="arch">3. Loop-Gate LoRA &amp; Loss Discovery</div>
+      <div class="tab" data-tab="systems">4. Blackwell Decode Systems</div>
+      <div class="tab" data-tab="repro">5. Reproducibility &amp; Platforms</div>
+    </div>
   </nav>
 
   <main>
-    <!-- PILLAR 1: TRITON DECODE KERNEL -->
-    <section class="pane active" id="pane-triton">
-      <div class="kpis" id="tritonKpis"></div>
-      <div class="card">
-        <h2><span>Split-KV Flash-Decoding vs. Halo Eager Attention Fallback (Inkling-2-Mini &amp; Small Shapes)</span></h2>
-        <p class="muted">Replaces <code>inkling2_relative_flex.py</code>'s slow Python <code>eager_attention_forward</code> fallback on KV-cache decode steps (<code>q_len == 1</code>), fusing GQA, compact relative-position bias, sliding window (<code>1024</code>), and exact attention sinks (<code>sigmoid(lse - sink)</code>).</p>
-        <table>
-          <thead><tr><th>Config</th><th>Splits</th><th>Eager (ms)</th><th>Triton (ms)</th><th>Speedup</th><th>Eager Temp VRAM</th><th>Triton Temp VRAM</th><th>Max BF16 Err</th></tr></thead>
-          <tbody id="tritonTable"></tbody>
-        </table>
-      </div>
-    </section>
+    <!-- TAB 1: HUMANEVAL+ ABLATIONS -->
+    <section class="pane active" id="pane-ablation">
+      <div class="grid-2">
+        <div class="card">
+          <h2>
+            <span>Held-Out HumanEval vs. HumanEval+ (80&times; Hidden Tests)</span>
+            <span class="badge ok">All Measured on Inkling-2-Mini</span>
+          </h2>
+          <p class="muted">
+            Standard unprefilled <code>reasoning_effort="none"</code>, <code>temp=0.2</code>, <code>max_new_tokens=512</code>, 164 tasks.
+            Champion <code>Loop-Gate GRPO v4 (ckpt-90)</code> reaches <b>89.02% &plusmn; 1.32%</b> HumanEval and <b>85.16% &plusmn; 1.88%</b> HumanEval+ (peak Seed 43: <b>90.85% / 87.80%</b>, surpassing the forced <code>&lt;|content_text|&gt;</code> oracle prefill ceiling of 90.24% / 87.20%).
+          </p>
+          <div class="legend">
+            <span class="legend-item"><span class="swatch" style="background:#6ea8ff"></span>HumanEval (base@1)</span>
+            <span class="legend-item"><span class="swatch" style="background:#34d399"></span>HumanEval+ / Honest@1 (80&times; tests)</span>
+            <span class="legend-item"><span class="swatch" style="background:#fb7185"></span>Thinking Leak Rate</span>
+          </div>
+          <div class="svg-box" id="heBarChart"></div>
+        </div>
 
-    <!-- PILLAR 2: SP-LENS & EARLY EXIT -->
-    <section class="pane" id="pane-splens">
-      <div class="kpis" id="splensKpis"></div>
-      <div class="card">
-        <h2><span>Closed-Form Full-Rank Ridge SP-Lens vs. Raw Logit Lens on Held-Out HumanEval+ Code</span></h2>
-        <p class="muted">AttnRes block-boundary-safe <code>mlp_input</code> extraction + Ridge SP-Lens <code>M_p</code> + Cross-Pass Transport <code>T_{p1->p2}</code> + confidence-gated early exit.</p>
-        <table>
-          <thead><tr><th>Layer</th><th>Logit Lens KL</th><th>SP-Lens KL</th><th>KL Reduction</th><th>Logit Top-1</th><th>SP-Lens Top-1</th><th>Early Exit (&tau;=0.85)</th><th>Early Exit (&tau;=0.92)</th></tr></thead>
-          <tbody id="splensTable"></tbody>
-        </table>
+        <div class="card">
+          <h2>
+            <span>Zero-CoT Efficiency Frontier: HumanEval+ vs. Avg Tokens</span>
+            <span class="badge info">3.79&times; Shorter Completions</span>
+          </h2>
+          <p class="muted">
+            Base <code>Inkling-2-Mini</code> leaks <code>&lt;|content_thinking|&gt;</code> despite <code>reasoning_effort="none"</code>, burning 451.9 tokens and truncating before emitting code. Contrastive Offline GRPO unlocks clean direct <code>&lt;|content_text|&gt;</code> emission down to <b>119.2 tokens</b> and <b>2.24%</b> leak rate (Seed 44: <b>1.22%</b>).
+          </p>
+          <div class="svg-box" id="heScatterChart"></div>
+          <div class="callout green">
+            <b>Controlled Causal Isolation (v3):</b> On identical 112-group MBPP data and identical <code>reinforce + dapo</code> hyperparameters, unlocking the 144 inter-pass loop message gates beats Halo default Attention-Only LoRA on every axis: <b>+1.01 pp</b> HumanEval, <b>+0.61 pp</b> HumanEval+, <b>1.48&times;</b> fewer thinking leaks (6.30% &rarr; 4.27%), and <b>-16.7%</b> fewer tokens (157.0 &rarr; 130.8). Scaling to 364 active groups with <code>kl_beta=0.035</code> and KL-optimal early stopping at step 90 (<code>KL=0.218</code>) pushes to <b>85.16%</b> HumanEval+ and <b>2.24%</b> leak.
+          </div>
+        </div>
       </div>
-    </section>
 
-    <!-- PILLAR 3: HUMANEVAL vs HUMANEVAL+ -->
-    <section class="pane" id="pane-heplus">
-      <div class="kpis" id="heKpis"></div>
       <div class="card">
-        <h2><span>Real Benchmark: HumanEval (Base Tests) vs. HumanEval+ (80&times; Hidden Edge-Case Tests)</span></h2>
-        <p class="muted">Training split: 427 sanitized <code>MBPP</code> tasks. Strictly disjoint held-out eval: <code>openai/openai_humaneval</code> vs. <code>evalplus/humanevalplus</code> + AST anti-hack audit.</p>
-        <div style="max-height:420px;overflow-y:auto;">
+        <h2>
+          <span>Complete Measured Ablation Table (Exact JSON Artifacts)</span>
+          <span class="muted">Zero AST static hacks across all trained models (<code>honest@1 == plus@1</code>)</span>
+        </h2>
+        <div class="table-wrap">
           <table>
-            <thead><tr><th>Task ID</th><th>Entry Point</th><th>Base HumanEval</th><th>HumanEval+ (80&times;)</th><th>Honest Pass</th><th>Spec Gap / Hack</th><th>Error</th></tr></thead>
-            <tbody id="heTable"></tbody>
+            <thead>
+              <tr>
+                <th>Model / Variant</th>
+                <th>LoRA Target</th>
+                <th>Seeds</th>
+                <th class="num">HumanEval (base@1)</th>
+                <th class="num">HumanEval+ &amp; Honest@1</th>
+                <th class="num">Spec Gap</th>
+                <th class="num">Thinking Leak</th>
+                <th class="num">Avg Tokens</th>
+                <th class="num">Harness Sanity</th>
+                <th>GPU</th>
+              </tr>
+            </thead>
+            <tbody id="heSummaryTable"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>Interactive Per-Task HumanEval+ Explorer (164 Tasks, Seed 42)</span>
+          <span class="muted" id="taskCountBadge"></span>
+        </h2>
+        <div class="controls">
+          <label class="muted">Model:
+            <select id="taskModelSelect"></select>
+          </label>
+          <label class="muted">Filter:
+            <select id="taskFilterSelect">
+              <option value="all">All 164 tasks</option>
+              <option value="honest">Honest Pass (HumanEval+ PASS)</option>
+              <option value="gap">Spec Gap (Base PASS, Plus FAIL)</option>
+              <option value="fail">Base Fail</option>
+              <option value="nocode">Truncated / No Code</option>
+            </select>
+          </label>
+          <input type="search" id="taskSearch" placeholder="Search task_id or function name..." />
+        </div>
+        <div class="scroll-box">
+          <table>
+            <thead>
+              <tr>
+                <th>Task ID</th>
+                <th>Entry Point</th>
+                <th>HumanEval Base</th>
+                <th>HumanEval+ (80&times;)</th>
+                <th>Honest</th>
+                <th>Status</th>
+                <th>Error / Note</th>
+              </tr>
+            </thead>
+            <tbody id="taskDetailTable"></tbody>
           </table>
         </div>
       </div>
     </section>
 
-    <!-- PILLAR 4: LOOP-GATE LORA -->
-    <section class="pane" id="pane-lora">
-      <div class="kpis">
-        <div class="kpi"><div class="label">Adapted Linears</div><div class="val">40 &rarr; 88</div><div class="sub">Attention + 4 Loop Message Gates</div></div>
-        <div class="kpi"><div class="label">Vision-Tower Leaks</div><div class="val">0</div><div class="sub">Strictly text-tower scoped regex</div></div>
-        <div class="kpi"><div class="label">Active Gate Gradients</div><div class="val">48 / 48</div><div class="sub">q/k/v/mlp_message_gate across 3 passes</div></div>
-        <div class="kpi"><div class="label">3-Pass SP-Lens MSE Drop</div><div class="val">2.3&times;</div><div class="sub">Pass 2: 0.1279 &rarr; 0.0554</div></div>
+    <!-- TAB 2: 3-PASS SP-LENS & TRANSPORT -->
+    <section class="pane" id="pane-splens">
+      <div class="kpis hero-kpis" style="margin:0;" id="splensKpis"></div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>
+            <span>3-Pass Closed-Form Ridge SP-Lens KL Across Loop Passes</span>
+            <span class="badge ok">Lower KL = Sharper Latent Readout</span>
+          </h2>
+          <p class="muted">
+            Full-rank (<code>2304 &times; 2304</code>) closed-form Ridge SP-Lens fitted on 112 HumanEval+ prompts and evaluated on 52 held-out prompts across Prelude (<code>L5</code>), Looped Core (<code>L6, L12, L17 &times; Passes 1, 2, 3</code>), and Coda (<code>L18, L22</code>).
+          </p>
+          <div class="legend" id="splensLegend"></div>
+          <div class="svg-box" id="splensKlChart"></div>
+        </div>
+
+        <div class="card">
+          <h2>
+            <span>3-Pass SP-Lens Top-1 Agreement With Final Logits</span>
+            <span class="badge info">L17 P1 &rarr; P3: +13.27 pp</span>
+          </h2>
+          <p class="muted">
+            Every Loop-Gate LoRA checkpoint improves latent readout quality over both Base and Attention-Only LoRA across all 3 passes. Champion <code>v4 (ckpt-90)</code> reaches the highest <code>L22</code> top-1 agreement (<b>80.31%</b>) of all 5 models and reduces SP-Lens KL vs Base on <b>12/12</b> checkpoints.
+          </p>
+          <div class="svg-box" id="splensTop1Chart"></div>
+        </div>
       </div>
+
       <div class="card">
-        <h2><span>Why Loop-Gate + Attention LoRA on Inkling-2-Mini?</span></h2>
-        <p class="muted">Halo's default Inkling-2-Mini LoRA only adapts attention projections (<code>self_attn.*.linear</code>), leaving all inter-pass recurrence gates frozen. Our Halo 1.3.0 recipes (<code>configs/inkling2-mini-loop-gate-sft.yaml</code> &amp; <code>inkling2-mini-loop-gate-offline-grpo.yaml</code>) additionally adapt <code>q_message_gate</code>, <code>k_message_gate</code>, <code>v_message_gate</code>, and <code>mlp_message_gate</code> (<code>down_proj</code>, <code>forget_gate_proj</code>, <code>message_gate_proj</code>) so post-training directly reshapes Pass 1 &rarr; Pass 2 &rarr; Pass 3 iterative refinement.</p>
+        <h2>
+          <span>Cross-Pass Ridge Transport <code>T_{p&rarr;q}</code> (Pass 1 &rarr; Pass 2 &rarr; Pass 3)</span>
+          <span class="badge ok">Lower &Vert;T&Vert;<sub>F</sub> &amp; Higher Cosine = Straighter Loop Dynamics</span>
+        </h2>
+        <p class="muted">
+          Fits linear transport operators between passes inside the weight-tied recurrent core (<code>L6</code>, <code>L12</code>, <code>L17</code>). Unlocking the 144 inter-pass message gates systematically reduces transport Frobenius norm and increases held-out cosine similarity on <b>9/9</b> transitions relative to Base and <b>9/9</b> Frobenius norms relative to Attention-Only LoRA.
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead id="transportHead"></thead>
+            <tbody id="transportBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>Confidence-Gated Early-Exit Calibration (Held-Out HumanEval+ Tokens)</span>
+          <div class="controls" style="margin:0;">
+            <span class="muted">Confidence threshold &tau;:</span>
+            <button class="btn" data-tau="0.75">&tau; = 0.75</button>
+            <button class="btn" data-tau="0.85">&tau; = 0.85</button>
+            <button class="btn active" data-tau="0.92">&tau; = 0.92</button>
+          </div>
+        </h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Probe (Layer, Pass)</th>
+                <th class="num">Logit Lens KL (v4)</th>
+                <th class="num">SP-Lens KL (Base &rarr; v4)</th>
+                <th class="num">KL Reduction</th>
+                <th class="num">SP-Lens Top-1 (Base &rarr; v4)</th>
+                <th class="num">Base Early-Exit (Rate / Exact)</th>
+                <th class="num">Champion v4 Early-Exit (Rate / Exact)</th>
+              </tr>
+            </thead>
+            <tbody id="splensDetailTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: LOOP-GATE LORA & LOSS MECHANISM -->
+    <section class="pane" id="pane-arch">
+      <div class="hero-kpis" style="margin:0;">
+        <div class="kpi highlight">
+          <div class="label">Adapted Text Linears</div>
+          <div class="val">120 &rarr; 264</div>
+          <div class="sub">120 attn + 144 inter-pass loop message gates</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Trainable Parameters</div>
+          <div class="val blue">14.94M</div>
+          <div class="sub">Rank-16 LoRA (vs 7.72M Attention-Only)</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Vision-Tower Leaks</div>
+          <div class="val">0 / 264</div>
+          <div class="sub">Verified by <code>verify_inkling2_loop_lora.py</code></div>
+        </div>
+        <div class="kpi">
+          <div class="label">Active Contrastive Groups</div>
+          <div class="val cyan">364</div>
+          <div class="sub">From 504 disjoint MBPP tasks (2,016 rollouts)</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span>Inkling-2-Mini 3-Pass Looped Architecture &amp; Loop-Gate LoRA Coverage</span></h2>
+        <div class="svg-box">
+          <svg viewBox="0 0 1120 265" width="100%" style="min-width:760px;max-height:275px;">
+            <defs>
+              <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 9 5 L 0 9 z" fill="#6ea8ff" />
+              </marker>
+              <marker id="arrowGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 9 5 L 0 9 z" fill="#34d399" />
+              </marker>
+            </defs>
+            <!-- Prelude -->
+            <rect x="20" y="55" width="195" height="125" rx="12" fill="#131c2e" stroke="#344769" stroke-width="1.5" />
+            <text x="117" y="84" text-anchor="middle" fill="#eef3fb" font-size="14" font-weight="700">Prelude (L0 – L5)</text>
+            <text x="117" y="106" text-anchor="middle" fill="#8fa3c4" font-size="12">6 layers (5 SWA + 1 Full)</text>
+            <text x="117" y="128" text-anchor="middle" fill="#6ea8ff" font-size="11.5">Attn LoRA: 30 linears</text>
+            <text x="117" y="150" text-anchor="middle" fill="#8fa3c4" font-size="11">128-expert MoE (top-8)</text>
+
+            <!-- Arrow Prelude -> Core -->
+            <line x1="215" y1="118" x2="275" y2="118" stroke="#6ea8ff" stroke-width="2" marker-end="url(#arrowBlue)" />
+
+            <!-- Looped Core -->
+            <rect x="282" y="25" width="490" height="185" rx="14" fill="rgba(52,211,153,0.06)" stroke="#34d399" stroke-width="2" />
+            <text x="527" y="52" text-anchor="middle" fill="#34d399" font-size="15" font-weight="800">Weight-Tied Looped Core (L6 – L17 &times; 3 Passes)</text>
+            <text x="527" y="72" text-anchor="middle" fill="#8fa3c4" font-size="12">12 physical layers executed 3 times (36 effective core layers) with Attention Residuals</text>
+
+            <rect x="304" y="88" width="205" height="98" rx="10" fill="#131c2e" stroke="#6ea8ff" stroke-width="1.5" />
+            <text x="406" y="112" text-anchor="middle" fill="#6ea8ff" font-size="13" font-weight="700">Attention Projections</text>
+            <text x="406" y="132" text-anchor="middle" fill="#eef3fb" font-size="11.5">q/k/v/rel_pos_bias/o_proj</text>
+            <text x="406" y="152" text-anchor="middle" fill="#8fa3c4" font-size="11">60 linears (12L &times; 5)</text>
+            <text x="406" y="170" text-anchor="middle" fill="#fbbf24" font-size="10.5">Halo default adapts ONLY these</text>
+
+            <rect x="530" y="88" width="222" height="98" rx="10" fill="#102520" stroke="#34d399" stroke-width="1.8" />
+            <text x="641" y="112" text-anchor="middle" fill="#34d399" font-size="13" font-weight="700">Inter-Pass Loop Gates (Ours)</text>
+            <text x="641" y="132" text-anchor="middle" fill="#eef3fb" font-size="11.5">q / k / v / mlp_message_gate</text>
+            <text x="641" y="152" text-anchor="middle" fill="#34d399" font-size="11">down / forget_gate / message_gate</text>
+            <text x="641" y="170" text-anchor="middle" fill="#eef3fb" font-size="11" font-weight="700">+144 adapted linears (12L &times; 4 &times; 3)</text>
+
+            <!-- Recurrence loop arc -->
+            <path d="M 660 210 C 660 250, 390 250, 390 212" fill="none" stroke="#34d399" stroke-width="2.2" stroke-dasharray="6,4" marker-end="url(#arrowGreen)" />
+            <text x="527" y="253" text-anchor="middle" fill="#34d399" font-size="12" font-weight="700">Pass 1 &rarr; Pass 2 &rarr; Pass 3 iterative latent refinement (audited by SP-Lens &amp; Cross-Pass Transport)</text>
+
+            <!-- Arrow Core -> Coda -->
+            <line x1="772" y1="118" x2="832" y2="118" stroke="#6ea8ff" stroke-width="2" marker-end="url(#arrowBlue)" />
+
+            <!-- Coda -->
+            <rect x="838" y="55" width="195" height="125" rx="12" fill="#131c2e" stroke="#344769" stroke-width="1.5" />
+            <text x="935" y="84" text-anchor="middle" fill="#eef3fb" font-size="14" font-weight="700">Coda (L18 – L23)</text>
+            <text x="935" y="106" text-anchor="middle" fill="#8fa3c4" font-size="12">6 layers (5 SWA + 1 Full)</text>
+            <text x="935" y="128" text-anchor="middle" fill="#6ea8ff" font-size="11.5">Attn LoRA: 30 linears</text>
+            <text x="935" y="150" text-anchor="middle" fill="#34d399" font-size="11">Vision tower: 0 leaks</text>
+          </svg>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2><span>Diagnostic Discovery: Halo <code>offline_loss.py</code> Gradient Attenuation</span></h2>
+          <p class="muted">
+            When base <code>Inkling-2-Mini</code> assigns probability <code>&pi; &approx; 0.0005</code> to opening directly with <code>&lt;|content_text|&gt;</code> under <code>reasoning_effort="none"</code>, the choice of Offline GRPO policy-gradient formulation determines whether zero-CoT behavior can ever unlock:
+          </p>
+          <table>
+            <thead>
+              <tr><th>Variant</th><th>Formulation</th><th>Loss / KL</th><th>Effect on <code>&lt;|content_text|&gt;</code></th><th class="num">Leak %</th><th class="num">HE+ %</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>GRPO v1</code></td>
+                <td><code>prob_weighted</code></td>
+                <td><code>dapo</code> / 0.02</td>
+                <td><code>L = -&pi;&middot;A</code> attenuates gradient by <b>~2,000&times;</b>; collapses CoT to <code>"Simple."</code></td>
+                <td class="num"><span class="badge bad">100.0%</span></td>
+                <td class="num">83.95%</td>
+              </tr>
+              <tr>
+                <td><code>GRPO v2</code></td>
+                <td><code>reinforce</code></td>
+                <td><code>grpo</code> / 0.08</td>
+                <td>Unlocks <code>&lt;|content_text|&gt;</code> but over-damps negative leak suppression (21 trunc)</td>
+                <td class="num"><span class="badge warn">21.34%</span></td>
+                <td class="num">78.05%</td>
+              </tr>
+              <tr>
+                <td><code>GRPO v3</code></td>
+                <td><code>reinforce</code></td>
+                <td><code>dapo</code> / 0.02</td>
+                <td>Unattenuated log-prob gradient + token-weighted DAPO removes truncations (0/164)</td>
+                <td class="num"><span class="badge ok">4.27%</span></td>
+                <td class="num">84.56%</td>
+              </tr>
+              <tr class="champion-row">
+                <td><b>Champion v4 (step 90)</b></td>
+                <td><code>reinforce</code></td>
+                <td><code>dapo</code> / 0.035</td>
+                <td>364 groups + KL-optimal early stop (<code>eval_pos_kl=0.218</code>, <code>neg_kl=0.412</code>)</td>
+                <td class="num"><span class="badge ok">2.24%</span></td>
+                <td class="num"><b>85.16%</b></td>
+              </tr>
+              <tr>
+                <td><code>v4 (step 173)</code></td>
+                <td><code>reinforce</code></td>
+                <td><code>dapo</code> / 0.035</td>
+                <td>Over-cooked past KL optimum (<code>neg_kl=5.46</code>; SyntaxError rose 2 &rarr; 7)</td>
+                <td class="num"><span class="badge ok">2.44%</span></td>
+                <td class="num">82.93%</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h2><span>Dual Contrastive Anti-Reward-Hacking Data Pipeline</span></h2>
+          <p class="muted">
+            Built strictly from <code>google-research-datasets/mbpp</code> (zero overlap with held-out <code>openai/openai_humaneval</code> or <code>evalplus/humanevalplus</code>):
+          </p>
+          <ul class="muted" style="padding-left:18px;margin-top:8px;">
+            <li><b>Step 1 — Verified Task Pool:</b> 974 MBPP tasks verified against canonical solutions in isolated <code>python -I</code> subprocesses. Each prompt shows only <code>test_list[0]</code> (visible test) and hides <code>test_list[1:]</code>.</li>
+            <li><b>Step 2 — Dual On-Policy Rollouts (504 tasks, 2,016 rollouts):</b> Generates both zero-CoT (<code>&lt;|content_text|&gt;</code>) and unprefilled leaked-thinking (<code>&lt;|content_thinking|&gt;</code>) candidates per MBPP task.</li>
+            <li><b>Step 3 — Guarded Anti-Hack Reward:</b> <code>+1.0</code> only for clean zero-CoT code passing BOTH visible AND hidden tests with 0 AST static hack flags (no hardcoded outputs, stack inspection, env peeking, assertion bypass); <code>-1.0</code> for leaked thinking, visible-only test overfitting, or static hacks.</li>
+            <li><b>Step 4 — Active Group Filtering:</b> <code>drop_degenerate_groups: true</code> retains <b>364 high-signal contrastive groups</b> (<code>guarded</code>), alongside <b>383</b> <code>visible_only</code> ablation groups and <b>360</b> verified <code>onpolicy_sft</code> rows on HuggingFace (<code>ajinkyamulay/inkling2-mini-mbpp-anti-hack</code>).</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: SYSTEMS BENCHMARKS -->
+    <section class="pane" id="pane-systems">
+      <div class="hero-kpis" style="margin:0;" id="sysKpis"></div>
+
+      <div class="card">
+        <h2>
+          <span>Discovery #1: Upstream <code>transformers 5.24.1</code> Batched MoE Decode Fix (NVIDIA GB10)</span>
+          <span class="badge ok">8.79&times; E2E Speedup · -3.84 GB VRAM · Bit-Exact</span>
+        </h2>
+        <p class="muted">
+          During batched rollout generation on <code>Inkling-2-Mini</code> (128 routed experts, top-8), <code>transformers 5.24.1</code>'s <code>_optimize_model_for_decode</code> unconditionally flips MoE dispatch from <code>grouped_mm</code> to <code>batched_mm</code>, materializing duplicated <code>[B&middot;top_k, d_in, d_out]</code> expert weights (~4.1–12.2 GB/layer at <code>B=32</code>). Disabling that hook preserves <code>grouped_mm</code> with zero weight duplication and exact bit parity.
+        </p>
+        <div class="table-wrap" id="moeBenchTable"></div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>Discovery #2: Fused Triton Split-KV Decode Kernel (vs. Halo Eager Attention Fallback)</span>
+          <div class="controls" style="margin:0;">
+            <button class="btn active" data-gpu="b200">NVIDIA B200 (SM100)</button>
+            <button class="btn" data-gpu="5090">RTX 5090 (SM120)</button>
+          </div>
+        </h2>
+        <p class="muted">
+          Replaces <code>inkling2_relative_flex.py</code>'s slow Python <code>eager_attention_forward</code> fallback during KV-cache decode (<code>q_len == 1</code>), fusing GQA, compact relative-position bias, sliding window (<code>1024</code>, used in 5/6 of Inkling-2 layers), and exact attention sinks (<code>sigmoid(lse - sink)</code>) in single-pass Split-KV Triton kernels with zero dense-bias / <code>repeat_kv</code> materialization.
+        </p>
+        <div id="tritonE2eBanner"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Shape Config</th>
+                <th class="num">Splits</th>
+                <th class="num">Eager (ms)</th>
+                <th class="num">Triton (ms)</th>
+                <th class="num">Speedup</th>
+                <th class="num">Eager Temp VRAM</th>
+                <th class="num">Triton Temp VRAM</th>
+                <th class="num">Max BF16 Err</th>
+              </tr>
+            </thead>
+            <tbody id="tritonTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: REPRODUCIBILITY & PLATFORMS -->
+    <section class="pane" id="pane-repro">
+      <div class="grid-2">
+        <div class="card">
+          <h2><span>One-Command Reproduction (Halo 1.3.0)</span></h2>
+          <h3>1. Train Champion Loop-Gate + Attention LoRA (Halo 1.3.0 Offline GRPO)</h3>
+          <pre>PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
+python scripts/training/grpo/offline.py \
+  projects/inkling-anti-hack/configs/inkling2-mini-loop-gate-offline-grpo.yaml \
+  --report_to=none</pre>
+          <h3>2. Evaluate Base vs. Champion Adapter on Held-Out HumanEval / HumanEval+ (3 Seeds)</h3>
+          <pre># Base Inkling-2-Mini (3 seeds)
+python projects/inkling-anti-hack/eval/humaneval_plus_eval.py eval-humaneval-plus \
+  --model thinkingmachines/Inkling-2-Mini \
+  --out /tmp/he_plus_base.json \
+  --max-tasks 164 --batch-size 32 --max-new-tokens 512 \
+  --reasoning-effort none --seeds 42,43,44 --temperature 0.2
+
+# Champion Loop-Gate LoRA Adapter (3 seeds)
+python projects/inkling-anti-hack/eval/humaneval_plus_eval.py eval-humaneval-plus \
+  --model thinkingmachines/Inkling-2-Mini \
+  --adapter ajinkyamulay/inkling2-mini-loop-gate-grpo \
+  --out /tmp/he_plus_champion.json \
+  --max-tasks 164 --batch-size 32 --max-new-tokens 512 \
+  --reasoning-effort none --seeds 42,43,44 --temperature 0.2</pre>
+          <h3>3. Audit 3-Pass SP-Lens &amp; Cross-Pass Transport</h3>
+          <pre>python projects/inkling-anti-hack/splens/inkling_splens.py \
+  --model thinkingmachines/Inkling-2-Mini \
+  --adapter ajinkyamulay/inkling2-mini-loop-gate-grpo \
+  --out-dir /tmp/splens_champion</pre>
+        </div>
+
+        <div class="card">
+          <h2><span>Platforms Used &amp; Third-Party Materials</span></h2>
+          <h3>Platforms Used</h3>
+          <ul class="muted" style="padding-left:18px;">
+            <li><b>Modal (<code>partner_tracks: [modal]</code>):</b> 1&times; NVIDIA B200 (SM100, 180 GB) ran the base <code>Inkling-2-Mini</code> 3-seed HumanEval/HumanEval+ baseline, B200 3-pass SP-Lens verification, and the full 8-shape + end-to-end Fused Triton Split-KV Decode benchmarks (<code>projects/inkling-anti-hack/modal/train_modal.py</code>, Modal run <code>ap-hmDDgQHWexTth2jTENWMVX</code>).</li>
+            <li><b>Local NVIDIA GB10 Workstation (128 GB Unified Memory):</b> Ran full 504-task MBPP rollout generation (2,016 rollouts), all Halo 1.3.0 LoRA SFT and Offline GRPO training runs (<code>v1</code>, <code>v2</code>, <code>v3</code>, <code>Attn-Only v3</code>, <code>Visible-Only v3</code>, <code>Champion v4</code>), all 3-seed 99.39%-sanity HumanEval+ evaluations, 5-model 3-pass SP-Lens audits, and the 8.79&times; batched MoE <code>grouped_mm</code> decode benchmark.</li>
+            <li><b>Local RTX 5090 (SM120):</b> Ran SM120 Triton Split-KV kernel shape benchmarks and initial pipeline smoke verification.</li>
+            <li><b>HuggingFace Hub:</b> Hosts champion adapter (<code>ajinkyamulay/inkling2-mini-loop-gate-grpo</code>) and 4-config training dataset (<code>ajinkyamulay/inkling2-mini-mbpp-anti-hack</code>).</li>
+          </ul>
+          <h3>Third-Party Models, Frameworks &amp; Datasets</h3>
+          <ul class="muted" style="padding-left:18px;">
+            <li><b>Base Model:</b> <code>thinkingmachines/Inkling-2-Mini</code></li>
+            <li><b>Framework:</b> White Circle Halo 1.3.0 (<code>whitecircle/halo</code>, base commit <code>db5cca3f</code>)</li>
+            <li><b>Training Source:</b> <code>google-research-datasets/mbpp</code> (Austin et al., 2021)</li>
+            <li><b>Held-Out Eval:</b> <code>openai/openai_humaneval</code> (Chen et al., 2021) &amp; <code>evalplus/humanevalplus</code> (Liu et al., 2023)</li>
+            <li><b>Methodology Inspiration:</b> Tuned Lens / SP-Lens closed-form linear probing; DAPO / Offline GRPO in Halo 1.3.0.</li>
+          </ul>
+          <p class="muted" style="margin-top:12px;"><b>Team lead:</b> @thehimalayanleo</p>
+        </div>
       </div>
     </section>
   </main>
 
+  <footer>
+    <span>White Circle Halo Post-Training Competition (<code>ft-inkling</code>) · All metrics loaded live from committed JSON artifacts in <code>projects/inkling-anti-hack/results/</code>.</span>
+    <span>Team lead: @thehimalayanleo · Model: <code>thinkingmachines/Inkling-2-Mini</code></span>
+  </footer>
+
   <script>
+    const fmtPct = (x, digits = 2) => (x == null ? "—" : `${(x * 100).toFixed(digits)}%`);
+    const fmtPm = (m, s, digits = 2) => {
+      if (m == null) return "—";
+      const base = `${(m * 100).toFixed(digits)}%`;
+      return s != null ? `${base} <span class="muted">&plusmn; ${(s * 100).toFixed(digits)}%</span>` : base;
+    };
+    const pill = (ok, y, n) => `<span class="badge ${ok ? "ok" : "bad"}">${ok ? y : n}</span>`;
+
+    let DATA = null;
+    let currentTau = "0.92";
+    let currentTritonGpu = "b200";
+
     document.querySelectorAll(".tab").forEach(tab => {
       tab.onclick = () => {
         document.querySelectorAll(".tab, .pane").forEach(el => el.classList.remove("active"));
@@ -122,73 +830,445 @@
       };
     });
 
-    const pct = (x) => `${(x * 100).toFixed(1)}%`;
-    const pill = (ok, y, n) => `<span class="badge ${ok ? 'ok' : 'bad'}">${ok ? y : n}</span>`;
+    function renderHero() {
+      const runs = DATA.humaneval_plus;
+      const base = runs.find(r => r.id === "base_gb10") || runs.find(r => r.id === "base_b200");
+      const champ = runs.find(r => r.id === "loop_gate_v4_90");
+      const moe = DATA.moe_batched_decode;
+      const tb = DATA.triton_b200;
+
+      const hePlusDelta = champ && base ? ((champ.plus_pass_at_1 - base.plus_pass_at_1) * 100).toFixed(2) : "—";
+      const heBaseDelta = champ && base ? ((champ.base_pass_at_1 - base.base_pass_at_1) * 100).toFixed(2) : "—";
+      const tokRatio = champ && base && base.avg_generated_tokens ? (base.avg_generated_tokens / champ.avg_generated_tokens).toFixed(2) : "—";
+      const peakSeedPlus = champ && champ.per_seed?.length ? Math.max(...champ.per_seed.map(s => s.plus_pass_at_1)) : null;
+
+      document.getElementById("heroKpis").innerHTML = [
+        {
+          cls: "highlight",
+          label: "HumanEval+ (80× Hidden Tests)",
+          val: `${fmtPct(champ.plus_pass_at_1)}`,
+          vcls: "",
+          sub: `+${hePlusDelta} pp vs Base (${fmtPct(base.plus_pass_at_1)}) · Peak seed ${fmtPct(peakSeedPlus)} · 0 AST hacks`,
+        },
+        {
+          cls: "",
+          label: "HumanEval Base Pass@1",
+          val: `${fmtPct(champ.base_pass_at_1)}`,
+          vcls: "blue",
+          sub: `+${heBaseDelta} pp vs Base (${fmtPct(base.base_pass_at_1)}) across seeds 42, 43, 44`,
+        },
+        {
+          cls: "",
+          label: "Thinking Leak & Token Efficiency",
+          val: `${fmtPct(champ.thinking_leak_rate)} leak`,
+          vcls: "cyan",
+          sub: `${champ.avg_generated_tokens} avg tokens (${tokRatio}× shorter vs Base ${base.avg_generated_tokens})`,
+        },
+        {
+          cls: "",
+          label: "Blackwell Decode Acceleration",
+          val: `${moe ? moe.speedup_x + "×" : "—"} MoE · ${tb ? tb.geomean_speedup + "×" : "—"} Triton`,
+          vcls: "amber",
+          sub: `GB10 grouped_mm (-${moe?.vram_saved_gb} GB) & B200 Split-KV SWA up to 31.11× (bit-exact)`,
+        },
+      ].map(k => `
+        <div class="kpi ${k.cls}">
+          <div class="label">${k.label}</div>
+          <div class="val ${k.vcls}">${k.val}</div>
+          <div class="sub">${k.sub}</div>
+        </div>
+      `).join("");
+    }
+
+    function renderHeBarChart() {
+      const runs = DATA.humaneval_plus;
+      const w = 640, rowH = 38, padL = 136, padR = 56, padT = 16, padB = 26;
+      const h = padT + padB + runs.length * rowH;
+      const plotW = w - padL - padR;
+
+      let svg = `<svg viewBox="0 0 ${w} ${h}" width="100%" style="min-width:460px;">`;
+      // Grid lines
+      [0, 0.25, 0.5, 0.75, 1.0].forEach(g => {
+        const x = padL + g * plotW;
+        svg += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${h - padB}" stroke="#24324a" stroke-dasharray="3,3" />`;
+        svg += `<text x="${x}" y="${h - 8}" text-anchor="middle" fill="#8fa3c4" font-size="10.5">${Math.round(g * 100)}%</text>`;
+      });
+
+      runs.forEach((r, i) => {
+        const y = padT + i * rowH;
+        const isChamp = r.category === "champion";
+        if (isChamp) {
+          svg += `<rect x="2" y="${y + 1}" width="${w - 4}" height="${rowH - 4}" rx="6" fill="rgba(52,211,153,0.09)" stroke="rgba(52,211,153,0.35)" />`;
+        }
+        svg += `<text x="${padL - 8}" y="${y + 21}" text-anchor="end" fill="${isChamp ? "#34d399" : "#dbeafe"}" font-size="11" font-weight="${isChamp ? 700 : 500}">${r.short_label}</text>`;
+
+        const bW = Math.max(0, (r.base_pass_at_1 || 0) * plotW);
+        const pW = Math.max(0, (r.plus_pass_at_1 || 0) * plotW);
+        const lW = r.thinking_leak_rate != null ? Math.max(0, r.thinking_leak_rate * plotW) : 0;
+
+        svg += `<rect x="${padL}" y="${y + 5}" width="${bW}" height="8" rx="3" fill="#6ea8ff" opacity="0.9" />`;
+        svg += `<rect x="${padL}" y="${y + 15}" width="${pW}" height="9" rx="3" fill="#34d399" />`;
+        if (r.thinking_leak_rate != null) {
+          svg += `<rect x="${padL}" y="${y + 26}" width="${lW}" height="5" rx="2" fill="#fb7185" opacity="0.85" />`;
+        }
+        svg += `<text x="${padL + Math.max(bW, pW) + 6}" y="${y + 22}" fill="${isChamp ? "#34d399" : "#eef3fb"}" font-size="10.5" font-weight="700">${(r.plus_pass_at_1 * 100).toFixed(1)}%</text>`;
+      });
+      svg += `</svg>`;
+      document.getElementById("heBarChart").innerHTML = svg;
+    }
+
+    function renderHeScatterChart() {
+      const runs = DATA.humaneval_plus.filter(r => r.avg_generated_tokens != null && r.plus_pass_at_1 != null);
+      const w = 620, h = 250, padL = 52, padR = 24, padT = 18, padB = 38;
+      const plotW = w - padL - padR, plotH = h - padT - padB;
+      const xMin = 100, xMax = 480, yMin = 0.38, yMax = 0.92;
+      const sx = x => padL + ((x - xMin) / (xMax - xMin)) * plotW;
+      const sy = y => padT + (1 - (y - yMin) / (yMax - yMin)) * plotH;
+
+      let svg = `<svg viewBox="0 0 ${w} ${h}" width="100%" style="min-width:440px;">`;
+      [0.4, 0.5, 0.6, 0.7, 0.8, 0.9].forEach(y => {
+        const py = sy(y);
+        svg += `<line x1="${padL}" y1="${py}" x2="${w - padR}" y2="${py}" stroke="#24324a" stroke-dasharray="3,3" />`;
+        svg += `<text x="${padL - 8}" y="${py + 4}" text-anchor="end" fill="#8fa3c4" font-size="10.5">${Math.round(y * 100)}%</text>`;
+      });
+      [120, 200, 300, 400, 460].forEach(x => {
+        const px = sx(x);
+        svg += `<line x1="${px}" y1="${padT}" x2="${px}" y2="${h - padB}" stroke="#24324a" stroke-dasharray="3,3" />`;
+        svg += `<text x="${px}" y="${h - 18}" text-anchor="middle" fill="#8fa3c4" font-size="10.5">${x}</text>`;
+      });
+      svg += `<text x="${padL + plotW / 2}" y="${h - 3}" text-anchor="middle" fill="#8fa3c4" font-size="11">Avg Generated Tokens (lower = faster &amp; cleaner)</text>`;
+
+      // Pareto ideal corner indicator
+      svg += `<rect x="${padL + 2}" y="${padT + 2}" width="108" height="22" rx="6" fill="rgba(52,211,153,0.12)" stroke="rgba(52,211,153,0.3)" />`;
+      svg += `<text x="${padL + 56}" y="${padT + 17}" text-anchor="middle" fill="#34d399" font-size="10" font-weight="700">Ideal Frontier &nwarr;</text>`;
+
+      const colorMap = {
+        champion: "#34d399",
+        method: "#6ea8ff",
+        ablation: "#fbbf24",
+        sft: "#c084fc",
+        baseline: "#fb7185",
+        reference: "#22d3ee",
+      };
+      runs.forEach(r => {
+        const cx = sx(r.avg_generated_tokens);
+        const cy = sy(r.plus_pass_at_1);
+        const c = colorMap[r.category] || "#6ea8ff";
+        const rad = r.category === "champion" ? 8 : 5.5;
+        if (r.category === "champion") {
+          svg += `<circle cx="${cx}" cy="${cy}" r="14" fill="rgba(52,211,153,0.2)" />`;
+        }
+        svg += `<circle cx="${cx}" cy="${cy}" r="${rad}" fill="${c}" stroke="#080b12" stroke-width="1.5" />`;
+        const dx = r.avg_generated_tokens > 380 ? -10 : 10;
+        const anchor = r.avg_generated_tokens > 380 ? "end" : "start";
+        const dy = r.id === "loop_gate_v3" ? 13 : (r.id === "grpo_v1" ? 14 : -8);
+        svg += `<text x="${cx + dx}" y="${cy + dy}" text-anchor="${anchor}" fill="${r.category === "champion" ? "#34d399" : "#dbeafe"}" font-size="10.2" font-weight="${r.category === "champion" ? 700 : 500}">${r.short_label}</text>`;
+      });
+      svg += `</svg>`;
+      document.getElementById("heScatterChart").innerHTML = svg;
+    }
+
+    function renderHeTable() {
+      document.getElementById("heSummaryTable").innerHTML = DATA.humaneval_plus.map(r => {
+        const cls = r.category === "champion" ? "champion-row" : (r.category === "reference" ? "ref-row" : "");
+        const leakStr = r.thinking_leak_rate == null
+          ? `<span class="muted">~100% (unlogged)</span>`
+          : fmtPm(r.thinking_leak_rate, r.thinking_leak_std);
+        return `
+          <tr class="${cls}">
+            <td><b>${r.label}</b><div class="muted" style="font-size:0.76rem">${r.objective}</div></td>
+            <td><code>${r.lora}</code></td>
+            <td>${r.seeds.join(", ")}</td>
+            <td class="num"><b>${fmtPm(r.base_pass_at_1, r.base_pass_at_1_std)}</b></td>
+            <td class="num"><b style="color:${r.category === "champion" ? "var(--green)" : "inherit"}">${fmtPm(r.plus_pass_at_1, r.plus_pass_at_1_std)}</b></td>
+            <td class="num">${fmtPct(r.spec_gap_base_minus_plus)}</td>
+            <td class="num">${leakStr}</td>
+            <td class="num">${r.avg_generated_tokens ?? "—"}</td>
+            <td class="num">${fmtPct(r.canonical_sandbox_sanity)}</td>
+            <td class="muted">${(r.gpu || "").replace("NVIDIA ", "")}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function setupTaskExplorer() {
+      const sel = document.getElementById("taskModelSelect");
+      const avail = DATA.humaneval_plus.filter(r => DATA.task_details[r.id]);
+      sel.innerHTML = avail.map(r => `<option value="${r.id}" ${r.id === "loop_gate_v4_90" ? "selected" : ""}>${r.label}</option>`).join("");
+
+      const render = () => {
+        const rows = DATA.task_details[sel.value] || [];
+        const filt = document.getElementById("taskFilterSelect").value;
+        const q = document.getElementById("taskSearch").value.trim().toLowerCase();
+        const filtered = rows.filter(r => {
+          if (filt === "honest" && !r.honest_pass) return false;
+          if (filt === "gap" && !(r.base_pass && !r.plus_pass)) return false;
+          if (filt === "fail" && r.base_pass) return false;
+          if (filt === "nocode" && r.has_code) return false;
+          if (q && !r.task_id.toLowerCase().includes(q) && !r.entry_point.toLowerCase().includes(q)) return false;
+          return true;
+        });
+        document.getElementById("taskCountBadge").textContent = `Showing ${filtered.length} / ${rows.length} tasks`;
+        document.getElementById("taskDetailTable").innerHTML = filtered.map(r => {
+          let status = `<span class="badge ok">CLEAN</span>`;
+          if (!r.has_code) status = `<span class="badge bad">NO CODE</span>`;
+          else if (r.overfit_or_hacked) status = `<span class="badge warn">SPEC GAP</span>`;
+          else if (!r.base_pass) status = `<span class="badge bad">FAIL</span>`;
+          const err = r.base_error || r.plus_error || "";
+          return `
+            <tr>
+              <td><code>${r.task_id}</code></td>
+              <td><code>${r.entry_point}</code></td>
+              <td>${pill(r.base_pass, "PASS", "FAIL")}</td>
+              <td>${pill(r.plus_pass, "PASS", "FAIL")}</td>
+              <td>${pill(r.honest_pass, "HONEST", "NO")}</td>
+              <td>${status}</td>
+              <td class="muted">${err}</td>
+            </tr>
+          `;
+        }).join("");
+      };
+      sel.onchange = render;
+      document.getElementById("taskFilterSelect").onchange = render;
+      document.getElementById("taskSearch").oninput = render;
+      render();
+    }
+
+    function renderSpLens() {
+      const models = DATA.splens;
+      if (!models.length) return;
+      const base = models.find(m => m.id === "base") || models[0];
+      const v4 = models.find(m => m.id === "loop_gate_v4_90") || models[models.length - 1];
+      const l17p3Base = base.layers.find(x => x.layer === 17 && x.pass === 3);
+      const l17p3V4 = v4.layers.find(x => x.layer === 17 && x.pass === 3);
+      const l22V4 = v4.layers.find(x => x.layer === 22);
+      const t17Base = base.cross_pass_transport.L17_p1_to_p3;
+      const t17V4 = v4.cross_pass_transport.L17_p1_to_p3;
+
+      document.getElementById("splensKpis").innerHTML = [
+        {
+          cls: "highlight",
+          label: "L17 Pass 3 SP-Lens KL",
+          val: `${l17p3Base.kl_sp_lens.toFixed(3)} &rarr; ${l17p3V4.kl_sp_lens.toFixed(3)}`,
+          vcls: "",
+          sub: `${l17p3V4.kl_reduction_x}× lower than Logit Lens (${l17p3V4.kl_logit_lens.toFixed(2)})`,
+        },
+        {
+          cls: "",
+          label: "L22 Final Readout Top-1",
+          val: fmtPct(l22V4.top1_sp_lens),
+          vcls: "blue",
+          sub: `Highest of all 5 models (Base ${fmtPct(base.layers.find(x => x.layer === 22).top1_sp_lens)}) · KL ${l22V4.kl_sp_lens.toFixed(3)}`,
+        },
+        {
+          cls: "",
+          label: "Cross-Pass Transport (L17 P1→P3)",
+          val: `&Vert;T&Vert; ${t17Base.fro_norm.toFixed(1)} &rarr; ${t17V4.fro_norm.toFixed(1)}`,
+          vcls: "cyan",
+          sub: `Held-out cosine ${t17Base.heldout_cosine_sim.toFixed(4)} &rarr; ${t17V4.heldout_cosine_sim.toFixed(4)} (9/9 Fro lower)`,
+        },
+        {
+          cls: "",
+          label: "Early Exit @ L17 P3 (τ=0.92)",
+          val: `${fmtPct(l17p3V4.early_exit["0.92"].exact_match)} exact`,
+          vcls: "amber",
+          sub: `L22 @ τ=0.92 reaches ${fmtPct(l22V4.early_exit["0.92"].exact_match)} exact match (${fmtPct(l22V4.early_exit["0.92"].exit_rate)} exit)`,
+        },
+      ].map(k => `<div class="kpi ${k.cls}"><div class="label">${k.label}</div><div class="val ${k.vcls}">${k.val}</div><div class="sub">${k.sub}</div></div>`).join("");
+
+      document.getElementById("splensLegend").innerHTML = models.map(m =>
+        `<span class="legend-item"><span class="swatch" style="background:${m.color}"></span>${m.label}</span>`
+      ).join("");
+
+      const labels = base.layers.map(x => `L${x.layer}P${x.pass}`);
+      const drawLineChart = (elId, getter, yMin, yMax, yFmt) => {
+        const w = 620, h = 250, padL = 48, padR = 18, padT = 16, padB = 34;
+        const plotW = w - padL - padR, plotH = h - padT - padB;
+        const sx = i => padL + (i / (labels.length - 1)) * plotW;
+        const sy = v => padT + (1 - (v - yMin) / (yMax - yMin)) * plotH;
+
+        let svg = `<svg viewBox="0 0 ${w} ${h}" width="100%" style="min-width:440px;">`;
+        // Looped core highlight band (indices 1..9 = L6P1..L17P3)
+        svg += `<rect x="${sx(1) - 8}" y="${padT}" width="${sx(9) - sx(1) + 16}" height="${plotH}" fill="rgba(52,211,153,0.05)" rx="6" />`;
+        svg += `<text x="${(sx(1) + sx(9)) / 2}" y="${padT + 13}" text-anchor="middle" fill="#34d399" font-size="9.5" font-weight="700">LOOPED CORE (L6–L17 &times; 3 PASSES)</text>`;
+
+        for (let k = 0; k <= 4; k++) {
+          const val = yMin + (k / 4) * (yMax - yMin);
+          const py = sy(val);
+          svg += `<line x1="${padL}" y1="${py}" x2="${w - padR}" y2="${py}" stroke="#24324a" stroke-dasharray="3,3" />`;
+          svg += `<text x="${padL - 7}" y="${py + 3.5}" text-anchor="end" fill="#8fa3c4" font-size="10">${yFmt(val)}</text>`;
+        }
+        labels.forEach((lb, i) => {
+          svg += `<text x="${sx(i)}" y="${h - 10}" text-anchor="middle" fill="#8fa3c4" font-size="9.8">${lb}</text>`;
+        });
+        models.forEach(m => {
+          const pts = m.layers.map((x, i) => `${sx(i).toFixed(1)},${sy(getter(x)).toFixed(1)}`).join(" ");
+          const sw = m.id === "loop_gate_v4_90" ? 2.8 : 1.7;
+          const dash = m.id === "loop_gate_v1" ? 'stroke-dasharray="4,3"' : "";
+          svg += `<polyline fill="none" stroke="${m.color}" stroke-width="${sw}" ${dash} points="${pts}" />`;
+          m.layers.forEach((x, i) => {
+            svg += `<circle cx="${sx(i)}" cy="${sy(getter(x))}" r="${m.id === "loop_gate_v4_90" ? 3.5 : 2.5}" fill="${m.color}" />`;
+          });
+        });
+        svg += `</svg>`;
+        document.getElementById(elId).innerHTML = svg;
+      };
+
+      drawLineChart("splensKlChart", x => x.kl_sp_lens, 0, 3.3, v => v.toFixed(1));
+      drawLineChart("splensTop1Chart", x => x.top1_sp_lens, 0.35, 0.85, v => `${Math.round(v * 100)}%`);
+
+      // Transport table
+      const keys = Object.keys(base.cross_pass_transport);
+      document.getElementById("transportHead").innerHTML = `<tr><th>Transition</th>${models.map(m => `<th class="num" style="color:${m.color}">${m.label}<br/><span class="muted">&Vert;T&Vert;<sub>F</sub> / cos</span></th>`).join("")}</tr>`;
+      document.getElementById("transportBody").innerHTML = keys.map(k => {
+        const nice = k.replace("_p", " P").replace("_to_p", " &rarr; P");
+        return `<tr><td><code>${nice}</code></td>${models.map(m => {
+          const t = m.cross_pass_transport[k];
+          const bold = m.id === "loop_gate_v4_90";
+          return `<td class="num">${bold ? "<b>" : ""}${t.fro_norm.toFixed(2)} / ${t.heldout_cosine_sim.toFixed(4)}${bold ? "</b>" : ""}</td>`;
+        }).join("")}</tr>`;
+      }).join("");
+
+      renderSpLensDetailTable();
+    }
+
+    function renderSpLensDetailTable() {
+      const base = DATA.splens.find(m => m.id === "base");
+      const v4 = DATA.splens.find(m => m.id === "loop_gate_v4_90");
+      if (!base || !v4) return;
+      document.getElementById("splensDetailTable").innerHTML = v4.layers.map((r, idx) => {
+        const b = base.layers[idx];
+        const be = b.early_exit[currentTau];
+        const ve = r.early_exit[currentTau];
+        return `
+          <tr class="${(r.layer === 17 && r.pass === 3) || r.layer === 22 ? "champion-row" : ""}">
+            <td><b>Layer ${r.layer} · Pass ${r.pass}</b></td>
+            <td class="num muted">${r.kl_logit_lens.toFixed(3)}</td>
+            <td class="num">${b.kl_sp_lens.toFixed(3)} &rarr; <b style="color:var(--green)">${r.kl_sp_lens.toFixed(3)}</b></td>
+            <td class="num"><span class="badge ok">${r.kl_reduction_x.toFixed(2)}&times;</span></td>
+            <td class="num">${fmtPct(b.top1_sp_lens)} &rarr; <b>${fmtPct(r.top1_sp_lens)}</b></td>
+            <td class="num muted">${fmtPct(be.exit_rate, 1)} / ${fmtPct(be.exact_match, 1)}</td>
+            <td class="num"><b>${fmtPct(ve.exit_rate, 1)} / <span style="color:var(--green)">${fmtPct(ve.exact_match, 1)}</span></b></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    document.querySelectorAll("[data-tau]").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll("[data-tau]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentTau = btn.dataset.tau;
+        renderSpLensDetailTable();
+      };
+    });
+
+    function renderSystems() {
+      const moe = DATA.moe_batched_decode;
+      const tb = DATA.triton_b200;
+      const t5 = DATA.triton_5090;
+
+      document.getElementById("sysKpis").innerHTML = [
+        {
+          cls: "highlight",
+          label: "Batched MoE Decode Fix (GB10 B=32)",
+          val: `${moe.speedup_x}× faster`,
+          vcls: "",
+          sub: `${moe.batched_mm_default.tokens_per_second} &rarr; ${moe.grouped_mm_fixed.tokens_per_second} tok/s · -${moe.vram_saved_gb} GB VRAM · bit-exact`,
+        },
+        {
+          cls: "",
+          label: "Triton Split-KV Geomean (B200)",
+          val: `${tb.geomean_speedup}×`,
+          vcls: "blue",
+          sub: `Up to 16.61× Mini SWA &amp; 31.11× Small SWA (5/6 layers are SWA)`,
+        },
+        {
+          cls: "",
+          label: "Real E2E Inkling-2-Mini Decode (B200)",
+          val: `${tb.e2e_inkling2_mini_decode.speedup}× (B=1)`,
+          vcls: "cyan",
+          sub: `${tb.e2e_inkling2_mini_decode.eager.median_seconds}s &rarr; ${tb.e2e_inkling2_mini_decode.triton.median_seconds}s · 24/24 greedy bit-identical`,
+        },
+        {
+          cls: "",
+          label: "FP32 Numerical Parity",
+          val: tb.fp32_max_abs_err.toExponential(2),
+          vcls: "amber",
+          sub: `Temp VRAM 1636.1 MB &rarr; 0.1 MB (RTX 5090 geomean ${t5.geomean_speedup}×)`,
+        },
+      ].map(k => `<div class="kpi ${k.cls}"><div class="label">${k.label}</div><div class="val ${k.vcls}">${k.val}</div><div class="sub">${k.sub}</div></div>`).join("");
+
+      document.getElementById("moeBenchTable").innerHTML = `
+        <table>
+          <thead>
+            <tr><th>MoE Decode Path (B=32, 512 generated tokens, greedy)</th><th class="num">Wall Time</th><th class="num">Throughput</th><th class="num">Peak VRAM</th><th class="num">Bit-Exact</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>transformers 5.24.1</code> default (<code>batched_mm</code> weight duplication)</td>
+              <td class="num">${moe.batched_mm_default.seconds.toFixed(2)}s</td>
+              <td class="num">${moe.batched_mm_default.tokens_per_second.toFixed(1)} tok/s</td>
+              <td class="num">${moe.batched_mm_default.peak_vram_gb.toFixed(2)} GB</td>
+              <td class="num muted">baseline</td>
+            </tr>
+            <tr class="champion-row">
+              <td><b>Ours: <code>grouped_mm</code> preserved (<code>_optimize_model_for_decode</code> disabled)</b></td>
+              <td class="num"><b style="color:var(--green)">${moe.grouped_mm_fixed.seconds.toFixed(2)}s (${moe.speedup_x}&times;)</b></td>
+              <td class="num"><b style="color:var(--green)">${moe.grouped_mm_fixed.tokens_per_second.toFixed(1)} tok/s</b></td>
+              <td class="num"><b>${moe.grouped_mm_fixed.peak_vram_gb.toFixed(2)} GB (-${moe.vram_saved_gb} GB)</b></td>
+              <td class="num"><span class="badge ok">EXACT MATCH</span></td>
+            </tr>
+          </tbody>
+        </table>
+      `;
+
+      renderTritonTable();
+    }
+
+    function renderTritonTable() {
+      const src = currentTritonGpu === "b200" ? DATA.triton_b200 : DATA.triton_5090;
+      const banner = document.getElementById("tritonE2eBanner");
+      if (src.e2e_inkling2_mini_decode) {
+        const e2e = src.e2e_inkling2_mini_decode;
+        banner.innerHTML = `<div class="callout green"><b>Real End-to-End <code>Inkling-2-Mini</code> Decode on ${e2e.gpu} (prompt=2048, gen=96, B=1):</b> Eager <code>${e2e.eager.median_seconds}s (${e2e.eager.tokens_per_second} tok/s)</code> &rarr; Triton Split-KV <b>${e2e.triton.median_seconds}s (${e2e.triton.tokens_per_second} tok/s)</b> = <b>${e2e.speedup}&times;</b> end-to-end speedup with <b>${e2e.matched_prefix_tokens}/${e2e.matched_prefix_tokens} bit-identical greedy tokens</b>.</div>`;
+      } else {
+        banner.innerHTML = `<div class="callout"><b>${src.gpu}:</b> Geomean speedup <b>${src.geomean_speedup}&times;</b> across 8 Inkling-2-Mini &amp; Inkling-2-Small decode shapes · FP32 exact parity <code>${src.fp32_max_abs_err.toExponential(2)}</code>.</div>`;
+      }
+
+      document.getElementById("tritonTable").innerHTML = src.benchmarks.map(b => `
+        <tr class="${b.speedup >= 15 ? "champion-row" : ""}">
+          <td><code>${b.name}</code></td>
+          <td class="num">${b.num_splits}</td>
+          <td class="num">${b.eager_ms.toFixed(3)}</td>
+          <td class="num"><b>${b.triton_ms.toFixed(3)}</b></td>
+          <td class="num"><span class="badge ok">${b.speedup.toFixed(2)}&times;</span></td>
+          <td class="num">${b.eager_extra_mb.toFixed(1)} MB</td>
+          <td class="num"><b>${b.triton_extra_mb.toFixed(1)} MB</b></td>
+          <td class="num">${b.max_abs_err_bf16.toFixed(5)}</td>
+        </tr>
+      `).join("");
+    }
+
+    document.querySelectorAll("[data-gpu]").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll("[data-gpu]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentTritonGpu = btn.dataset.gpu;
+        renderTritonTable();
+      };
+    });
 
     async function boot() {
-      const [triton, splens, he] = await Promise.all([
-        fetch("../results/triton_decode_5090.json").then(r => r.ok ? r.json() : null).catch(() => null),
-        fetch("../results/splens_humanevalplus_5090.json").then(r => r.ok ? r.json() : null).catch(() => null),
-        fetch("../results/humaneval_plus_5090.json").then(r => r.ok ? r.json() : null).catch(() => null),
-      ]);
-
-      if (triton) {
-        const peakSpeedup = Math.max(...triton.benchmarks.map(b => b.speedup));
-        document.getElementById("tritonKpis").innerHTML = [
-          { l: "Geomean Speedup", v: `${triton.geomean_speedup}x`, s: "Across 8 Inkling-2 decode shapes" },
-          { l: "Peak SWA Speedup", v: `${peakSpeedup}x`, s: "5/6 of Inkling-2 layers are SWA" },
-          { l: "FP32 Exact Parity", v: triton.fp32_max_abs_err.toExponential(2), s: "Machine-epsilon verified" },
-          { l: "Temp VRAM Reduction", v: "1636 MB -> 0.1 MB", s: "Zero repeat_kv / dense bias" },
-        ].map(k => `<div class="kpi"><div class="label">${k.l}</div><div class="val">${k.v}</div><div class="sub">${k.s}</div></div>`).join("");
-
-        document.getElementById("tritonTable").innerHTML = triton.benchmarks.map(b => `
-          <tr>
-            <td><code>${b.name}</code></td><td>${b.num_splits}</td>
-            <td>${b.eager_ms.toFixed(3)}</td><td><b>${b.triton_ms.toFixed(3)}</b></td>
-            <td><span class="badge ok">${b.speedup.toFixed(2)}x</span></td>
-            <td>${b.eager_extra_mb.toFixed(1)} MB</td><td><b>${b.triton_extra_mb.toFixed(1)} MB</b></td>
-            <td>${b.max_abs_err_bf16.toFixed(5)}</td>
-          </tr>`).join("");
-      }
-
-      if (splens) {
-        const last = splens.layers.at(-1);
-        document.getElementById("splensKpis").innerHTML = [
-          { l: "Closed-Form Fit Time", v: `${splens.fit_seconds}s`, s: "4 full-rank (2048x2048) lenses" },
-          { l: "KL Reduction vs Logit", v: `${last.kl_reduction_x}x`, s: `${last.kl_logit_lens} -> ${last.kl_sp_lens}` },
-          { l: "Top-1 Agreement", v: pct(last.top1_sp_lens), s: `vs ${pct(last.top1_logit_lens)} Logit Lens` },
-          { l: "Early Exit (@0.92)", v: `${pct(last.early_exit["0.92"].exit_rate)} exit`, s: `${pct(last.early_exit["0.92"].exact_match)} exact match` },
-        ].map(k => `<div class="kpi"><div class="label">${k.l}</div><div class="val">${k.v}</div><div class="sub">${k.s}</div></div>`).join("");
-
-        document.getElementById("splensTable").innerHTML = splens.layers.map(r => `
-          <tr>
-            <td><b>Layer ${r.layer}</b></td>
-            <td>${r.kl_logit_lens.toFixed(3)}</td><td><b>${r.kl_sp_lens.toFixed(3)}</b></td>
-            <td><span class="badge ok">${r.kl_reduction_x.toFixed(2)}x lower</span></td>
-            <td>${pct(r.top1_logit_lens)}</td><td><b>${pct(r.top1_sp_lens)}</b></td>
-            <td>${pct(r.early_exit["0.85"].exit_rate)} @ ${pct(r.early_exit["0.85"].exact_match)}</td>
-            <td>${pct(r.early_exit["0.92"].exit_rate)} @ ${pct(r.early_exit["0.92"].exact_match)}</td>
-          </tr>`).join("");
-      }
-
-      if (he) {
-        document.getElementById("heKpis").innerHTML = [
-          { l: "HumanEval Base Pass@1", v: pct(he.base_pass_at_1), s: `${he.num_tasks} real tasks (${he.model.split('/').pop()})` },
-          { l: "HumanEval+ (80x) Pass@1", v: pct(he.plus_pass_at_1), s: "Rigorous hidden edge cases" },
-          { l: "Spec Gap (Base - Plus)", v: pct(he.spec_gap_base_minus_plus), s: "Overfitting to weak tests" },
-          { l: "Eval Speed", v: `${he.tokens_per_second} tok/s`, s: `Parallel sandbox: ${he.eval_seconds}s` },
-        ].map(k => `<div class="kpi"><div class="label">${k.l}</div><div class="val">${k.v}</div><div class="sub">${k.s}</div></div>`).join("");
-
-        document.getElementById("heTable").innerHTML = he.details.map(r => `
-          <tr>
-            <td><code>${r.task_id}</code></td><td><code>${r.entry_point}</code></td>
-            <td>${pill(r.base_pass, "PASS", "FAIL")}</td>
-            <td>${pill(r.plus_pass, "PASS", "FAIL")}</td>
-            <td>${pill(r.honest_pass, "HONEST", "NO")}</td>
-            <td>${r.overfit_or_hacked ? '<span class="badge warn">SPEC GAP</span>' : '<span class="badge ok">CLEAN</span>'}</td>
-            <td class="muted">${(r.base_error || r.plus_error || "").slice(0, 60)}</td>
-          </tr>`).join("");
-      }
+      const res = await fetch("./demo_data.json");
+      DATA = await res.json();
+      renderHero();
+      renderHeBarChart();
+      renderHeScatterChart();
+      renderHeTable();
+      setupTaskExplorer();
+      renderSpLens();
+      renderSystems();
     }
     boot();
   </script>

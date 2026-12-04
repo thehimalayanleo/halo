@@ -1,6 +1,6 @@
-# Controlled Ablation: Halo Default Attention-Only LoRA (120 linears, loop message gates FROZEN)
-# on the exact same MBPP Offline GRPO dataset, hyperparameters, and seed as
-# `inkling2-mini-loop-gate-offline-grpo.yaml`. Isolates the causal contribution of Loop-Gate LoRA.
+# Controlled Ablation: Halo Default Attention-Only LoRA (120 linears, all 144 loop message gates FROZEN)
+# on the exact same guarded MBPP Offline GRPO dataset, objective (`reinforce` + `dapo`), hyperparameters,
+# and seed as Loop-Gate LoRA. Isolates the causal contribution of adapting inter-pass loop message gates.
 
 # --- Model ---
 model_name_or_path: thinkingmachines/Inkling-2-Mini
@@ -16,47 +16,52 @@ lora_target_modules: '.*language_model\.layers\.\d+\.self_attn\.(q_proj|k_proj|v
 
 # --- Dataset ---
 dataset:
-  - /mnt/halo/data/mbpp_offline_grpo_guarded.jsonl
+  - ajinkyamulay/inkling2-mini-mbpp-anti-hack:guarded
 reasoning_effort_field: reasoning_effort
 test_size: 0.05
 
-# --- Offline GRPO (identical to Loop-Gate config) ---
+# --- Offline GRPO ---
 advantage_method: quantile_norm
 best_completion_emphasis: 1.5
+policy_gradient_formulation: reinforce
 loss_type: dapo
-kl_beta: 0.02
+kl_beta: 0.035
 initial_min_log_prob: -0.5
+min_log_prob: -3.0
 use_chunked_grpo_logprobs: true
 drop_degenerate_groups: true
 
 # --- Sequence Lengths ---
-max_prompt_length: 1024
-max_completion_length: 1024
+max_prompt_length: 512
+max_completion_length: 512
 
 # --- Training ---
 seed: 42
 per_device_train_batch_size: 1
 per_device_eval_batch_size: 1
-gradient_accumulation_steps: 16
-num_train_epochs: 2.0
+gradient_accumulation_steps: 12
+num_train_epochs: 1.5
+max_steps: 90
 gradient_checkpointing: true
 gradient_checkpointing_kwargs:
   use_reentrant: true
-learning_rate: 1.5e-05
+learning_rate: 2.5e-05
 weight_decay: 0.01
+max_grad_norm: 1.0
 lr_scheduler_type: cosine
-warmup_steps: 10
+warmup_steps: 12
 
 # --- Data ---
-dataloader_num_workers: 2
+dataloader_num_workers: 0
 remove_unused_columns: false
 dataloader_drop_last: true
 
 # --- Output & Logging ---
-output_dir: /mnt/halo/checkpoints/inkling2-mini-attn-only-grpo
-save_steps: 50
+output_dir: checkpoints/inkling2-mini-attn-only-grpo
+save_steps: 90
 eval_strategy: steps
-eval_steps: 50
+eval_steps: 90
+generate_eval_examples: false
 save_total_limit: 2
 save_only_model: true
 logging_steps: 1
