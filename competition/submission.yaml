@@ -26,7 +26,7 @@ run:
   config: "scripts/benchmarks/reference/configs/inkling2-mini-sft-lora-1gpu.yaml"
   gpus: 1
   hardware: "H200"
-  minutes: 2
+  minutes: 8
 
 # ------------------------------------------------------------------------------------------------------------
 # 3. What you measured                                                                          (every track)
@@ -109,7 +109,7 @@ optimization:
   category: "sft-step-time"
   dataset: "HuggingFaceH4/ultrachat_200k"
   subset: "train_sft"
-  dataset_reason: "Fixed by the official reference row inkling2-mini-sft-lora-1gpu in scripts/benchmarks/reference/rows.yaml."
+  dataset_reason: "Fixed by the official reference row inkling2-mini-sft-lora-1gpu (scripts/benchmarks/reference/rows.yaml); it trains on the chat SFT data of the recipe it derives from, which FineWeb's raw text cannot replace."
   post: ""
 
 # ------------------------------------------------------------------------------------------------------------

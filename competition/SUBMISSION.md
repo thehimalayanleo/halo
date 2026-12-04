@@ -39,7 +39,7 @@ Added `halo/kernels/inkling2.py` and `halo/kernels/inkling2_attention.py` and wi
 python scripts/benchmarks/reference/compare.py measure inkling2-mini-sft-lora-1gpu --point 8192x1
 ```
 
-Needs `1` GPU (`H200`, ~`2` minutes per launch; verified at `5,622.16 tok/s/GPU`, `64.01 GiB`, `84.2s`).
+Needs `1` GPU (`H200`, ~`8` minutes from an empty cache including model download and data build; warm launch verified at `5,622.16 tok/s/GPU`, `64.01 GiB`, `84.2s`).
 
 ## What it builds on
 
