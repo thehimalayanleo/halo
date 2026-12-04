@@ -26,6 +26,7 @@ from halo.kernels.inkling2 import (
 from halo.kernels.inkling2_attention import fused_relative_sink_flash_attention
 from halo.models.attention import inkling2_relative_flex as flex_mod
 from halo.models.families.inkling2 import apply_inkling2_patches
+from tests.common.harness import record_check
 from tests.common.tiny_models import TINY_MOE_FAMILIES, TINY_MOE_VLM_FAMILIES, tiny_family_model
 
 DEV = torch.device("cuda")
@@ -524,8 +525,6 @@ def test_l2_clip() -> dict:
 
 
 def main() -> None:
-    from tests.common.harness import record_check
-
     checks: dict[str, bool] = {}
     results: list[dict] = []
 
