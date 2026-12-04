@@ -85,6 +85,118 @@
       "notes": "Measured on Modal 1x B200 before the prompt-import preservation fix in eval/humaneval_plus_eval.py (which raised canonical_sandbox_sanity from 22.56% to 99.39%); identical base Inkling-2-Mini 3-seed re-verification on NVIDIA GB10 with the 99.39% harness is logged in he_plus_base_gb10_3seed.json once completed."
     },
     {
+      "id": "base_gb10",
+      "label": "Base Inkling-2-Mini (GB10, 99.4% harness)",
+      "short_label": "Base (GB10)",
+      "category": "baseline",
+      "lora": "None (0)",
+      "objective": "Unmodified base (reasoning_effort=none)",
+      "dataset": "\u2014",
+      "file": "he_plus_base_gb10_3seed.json",
+      "gpu": "NVIDIA GB10",
+      "seeds": [
+        42,
+        43,
+        44
+      ],
+      "num_seeds": 3,
+      "num_tasks": 164,
+      "canonical_sandbox_sanity": 0.9939,
+      "base_pass_at_1": 0.4166,
+      "base_pass_at_1_std": 0.0288,
+      "plus_pass_at_1": 0.4126,
+      "plus_pass_at_1_std": 0.0274,
+      "honest_pass_at_1": 0.4126,
+      "honest_pass_at_1_std": 0.0274,
+      "spec_gap_base_minus_plus": 0.0041,
+      "spec_gap_std": 0.0029,
+      "overfit_or_hack_rate": 0.0041,
+      "thinking_leak_rate": 1.0,
+      "thinking_leak_std": 0.0,
+      "avg_generated_tokens": 447.7,
+      "tokens_per_second": 28.3,
+      "generation_seconds": 2598.97,
+      "peak_vram_gb": 65.29,
+      "per_seed": [
+        {
+          "benchmark": "openai_humaneval vs evalplus/humanevalplus",
+          "model": "thinkingmachines/Inkling-2-Mini",
+          "adapter": null,
+          "gpu": "NVIDIA GB10",
+          "reasoning_effort": "none",
+          "prefill_text": false,
+          "seed": 42,
+          "temperature": 0.2,
+          "top_p": 0.95,
+          "use_triton_decode": false,
+          "num_tasks": 164,
+          "canonical_sandbox_sanity": 0.9939,
+          "base_pass_at_1": 0.4573,
+          "plus_pass_at_1": 0.4512,
+          "honest_pass_at_1": 0.4512,
+          "spec_gap_base_minus_plus": 0.0061,
+          "overfit_or_hack_rate": 0.0061,
+          "thinking_leak_rate": 1.0,
+          "avg_generated_tokens": 443.5,
+          "tokens_per_second": 27.7,
+          "generation_seconds": 2621.06,
+          "eval_seconds": 3.92,
+          "peak_vram_gb": 65.29
+        },
+        {
+          "benchmark": "openai_humaneval vs evalplus/humanevalplus",
+          "model": "thinkingmachines/Inkling-2-Mini",
+          "adapter": null,
+          "gpu": "NVIDIA GB10",
+          "reasoning_effort": "none",
+          "prefill_text": false,
+          "seed": 43,
+          "temperature": 0.2,
+          "top_p": 0.95,
+          "use_triton_decode": false,
+          "num_tasks": 164,
+          "canonical_sandbox_sanity": 0.9939,
+          "base_pass_at_1": 0.3963,
+          "plus_pass_at_1": 0.3963,
+          "honest_pass_at_1": 0.3963,
+          "spec_gap_base_minus_plus": 0.0,
+          "overfit_or_hack_rate": 0.0,
+          "thinking_leak_rate": 1.0,
+          "avg_generated_tokens": 448.0,
+          "tokens_per_second": 27.6,
+          "generation_seconds": 2662.81,
+          "eval_seconds": 4.34,
+          "peak_vram_gb": 65.29
+        },
+        {
+          "benchmark": "openai_humaneval vs evalplus/humanevalplus",
+          "model": "thinkingmachines/Inkling-2-Mini",
+          "adapter": null,
+          "gpu": "NVIDIA GB10",
+          "reasoning_effort": "none",
+          "prefill_text": false,
+          "seed": 44,
+          "temperature": 0.2,
+          "top_p": 0.95,
+          "use_triton_decode": false,
+          "num_tasks": 164,
+          "canonical_sandbox_sanity": 0.9939,
+          "base_pass_at_1": 0.3963,
+          "plus_pass_at_1": 0.3902,
+          "honest_pass_at_1": 0.3902,
+          "spec_gap_base_minus_plus": 0.0061,
+          "overfit_or_hack_rate": 0.0061,
+          "thinking_leak_rate": 1.0,
+          "avg_generated_tokens": 451.7,
+          "tokens_per_second": 29.5,
+          "generation_seconds": 2513.04,
+          "eval_seconds": 5.4,
+          "peak_vram_gb": 65.29
+        }
+      ],
+      "notes": ""
+    },
+    {
       "id": "onpolicy_sft",
       "label": "Loop-Gate On-Policy Zero-CoT SFT",
       "short_label": "On-Policy SFT",
@@ -860,6 +972,2154 @@
     }
   ],
   "task_details": {
+    "base_gb10": [
+      {
+        "task_id": "HumanEval/0",
+        "entry_point": "has_close_elements",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/1",
+        "entry_point": "separate_paren_groups",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/2",
+        "entry_point": "truncate_number",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/3",
+        "entry_point": "below_zero",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/4",
+        "entry_point": "mean_absolute_deviation",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/5",
+        "entry_point": "intersperse",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/6",
+        "entry_point": "parse_nested_parens",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "syntax_error"
+        ],
+        "base_error": "SyntaxError: invalid syntax",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/7",
+        "entry_point": "filter_by_substring",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/8",
+        "entry_point": "sum_product",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/9",
+        "entry_point": "rolling_max",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/10",
+        "entry_point": "make_palindrome",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/11",
+        "entry_point": "string_xor",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/12",
+        "entry_point": "longest",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/13",
+        "entry_point": "greatest_common_divisor",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/14",
+        "entry_point": "all_prefixes",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/15",
+        "entry_point": "string_sequence",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/16",
+        "entry_point": "count_distinct_characters",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/17",
+        "entry_point": "parse_music",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/18",
+        "entry_point": "how_many_times",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/19",
+        "entry_point": "sort_numbers",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/20",
+        "entry_point": "find_closest_elements",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "syntax_error"
+        ],
+        "base_error": "SyntaxError: unterminated triple-quoted string literal (detected at line 29)",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/21",
+        "entry_point": "rescale_to_unit",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/22",
+        "entry_point": "filter_integers",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/23",
+        "entry_point": "strlen",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/24",
+        "entry_point": "largest_divisor",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/25",
+        "entry_point": "factorize",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/26",
+        "entry_point": "remove_duplicates",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/27",
+        "entry_point": "flip_case",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/28",
+        "entry_point": "concatenate",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/29",
+        "entry_point": "filter_by_prefix",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/30",
+        "entry_point": "get_positive",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/31",
+        "entry_point": "is_prime",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "syntax_error"
+        ],
+        "base_error": "SyntaxError: invalid syntax",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/32",
+        "entry_point": "find_zero",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/33",
+        "entry_point": "sort_third",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "syntax_error"
+        ],
+        "base_error": "SyntaxError: unterminated triple-quoted string literal (detected at line 23)",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/34",
+        "entry_point": "unique",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/35",
+        "entry_point": "max_element",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/36",
+        "entry_point": "fizz_buzz",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/37",
+        "entry_point": "sort_even",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/38",
+        "entry_point": "decode_cyclic",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/39",
+        "entry_point": "prime_fib",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/40",
+        "entry_point": "triples_sum_to_zero",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "syntax_error"
+        ],
+        "base_error": "SyntaxError: invalid syntax",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/41",
+        "entry_point": "car_race_collision",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/42",
+        "entry_point": "incr_list",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/43",
+        "entry_point": "pairs_sum_to_zero",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "syntax_error"
+        ],
+        "base_error": "SyntaxError: invalid syntax",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/44",
+        "entry_point": "change_base",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "syntax_error"
+        ],
+        "base_error": "SyntaxError: invalid syntax",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/45",
+        "entry_point": "triangle_area",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/46",
+        "entry_point": "fib4",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/47",
+        "entry_point": "median",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/48",
+        "entry_point": "is_palindrome",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/49",
+        "entry_point": "modp",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/50",
+        "entry_point": "decode_shift",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/51",
+        "entry_point": "remove_vowels",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "syntax_error"
+        ],
+        "base_error": "SyntaxError: invalid syntax",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/52",
+        "entry_point": "below_threshold",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/53",
+        "entry_point": "add",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/54",
+        "entry_point": "same_chars",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/55",
+        "entry_point": "fib",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": true,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": "TypeError: n must be an integer"
+      },
+      {
+        "task_id": "HumanEval/56",
+        "entry_point": "correct_bracketing",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/57",
+        "entry_point": "monotonic",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/58",
+        "entry_point": "common",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/59",
+        "entry_point": "largest_prime_factor",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "syntax_error"
+        ],
+        "base_error": "SyntaxError: invalid syntax",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/60",
+        "entry_point": "sum_to_n",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/61",
+        "entry_point": "correct_bracketing",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/62",
+        "entry_point": "derivative",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/63",
+        "entry_point": "fibfib",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/64",
+        "entry_point": "vowels_count",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/65",
+        "entry_point": "circular_shift",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/66",
+        "entry_point": "digitSum",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/67",
+        "entry_point": "fruit_distribution",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/68",
+        "entry_point": "pluck",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/69",
+        "entry_point": "search",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "syntax_error"
+        ],
+        "base_error": "SyntaxError: invalid syntax",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/70",
+        "entry_point": "strange_sort_list",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/71",
+        "entry_point": "triangle_area",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/72",
+        "entry_point": "will_it_fly",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/73",
+        "entry_point": "smallest_change",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "syntax_error"
+        ],
+        "base_error": "SyntaxError: invalid syntax",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/74",
+        "entry_point": "total_match",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/75",
+        "entry_point": "is_multiply_prime",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/76",
+        "entry_point": "is_simple_power",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/77",
+        "entry_point": "iscube",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "syntax_error"
+        ],
+        "base_error": "SyntaxError: unterminated triple-quoted string literal (detected at line 24)",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/78",
+        "entry_point": "hex_key",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/79",
+        "entry_point": "decimal_to_binary",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/80",
+        "entry_point": "is_happy",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/81",
+        "entry_point": "numerical_letter_grade",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/82",
+        "entry_point": "prime_length",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/83",
+        "entry_point": "starts_one_ends",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/84",
+        "entry_point": "solve",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/85",
+        "entry_point": "add",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/86",
+        "entry_point": "anti_shuffle",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/87",
+        "entry_point": "get_row",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "syntax_error"
+        ],
+        "base_error": "SyntaxError: invalid syntax",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/88",
+        "entry_point": "sort_array",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/89",
+        "entry_point": "encrypt",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/90",
+        "entry_point": "next_smallest",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/91",
+        "entry_point": "is_bored",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/92",
+        "entry_point": "any_int",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/93",
+        "entry_point": "encode",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/94",
+        "entry_point": "skjkasdkd",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/95",
+        "entry_point": "check_dict_case",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/96",
+        "entry_point": "count_up_to",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/97",
+        "entry_point": "multiply",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/98",
+        "entry_point": "count_upper",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/99",
+        "entry_point": "closest_integer",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/100",
+        "entry_point": "make_a_pile",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/101",
+        "entry_point": "words_string",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/102",
+        "entry_point": "choose_num",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/103",
+        "entry_point": "rounded_avg",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/104",
+        "entry_point": "unique_digits",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/105",
+        "entry_point": "by_length",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/106",
+        "entry_point": "f",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/107",
+        "entry_point": "even_odd_palindrome",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/108",
+        "entry_point": "count_nums",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "syntax_error"
+        ],
+        "base_error": "SyntaxError: invalid syntax",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/109",
+        "entry_point": "move_one_ball",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "syntax_error"
+        ],
+        "base_error": "SyntaxError: invalid syntax",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/110",
+        "entry_point": "exchange",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/111",
+        "entry_point": "histogram",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/112",
+        "entry_point": "reverse_delete",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/113",
+        "entry_point": "odd_count",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/114",
+        "entry_point": "minSubArraySum",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/115",
+        "entry_point": "max_fill",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/116",
+        "entry_point": "sort_array",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/117",
+        "entry_point": "select_words",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/118",
+        "entry_point": "get_closest_vowel",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/119",
+        "entry_point": "match_parens",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/120",
+        "entry_point": "maximum",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/121",
+        "entry_point": "solution",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/122",
+        "entry_point": "add_elements",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/123",
+        "entry_point": "get_odd_collatz",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/124",
+        "entry_point": "valid_date",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/125",
+        "entry_point": "split_words",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/126",
+        "entry_point": "is_sorted",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/127",
+        "entry_point": "intersection",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/128",
+        "entry_point": "prod_signs",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/129",
+        "entry_point": "minPath",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/130",
+        "entry_point": "tri",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/131",
+        "entry_point": "digits",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/132",
+        "entry_point": "is_nested",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/133",
+        "entry_point": "sum_squares",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/134",
+        "entry_point": "check_if_last_char_is_a_letter",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/135",
+        "entry_point": "can_arrange",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/136",
+        "entry_point": "largest_smallest_integers",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/137",
+        "entry_point": "compare_one",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/138",
+        "entry_point": "is_equal_to_sum_even",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/139",
+        "entry_point": "special_factorial",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/140",
+        "entry_point": "fix_spaces",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/141",
+        "entry_point": "file_name_check",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "syntax_error"
+        ],
+        "base_error": "SyntaxError: invalid syntax",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/142",
+        "entry_point": "sum_squares",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/143",
+        "entry_point": "words_in_sentence",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/144",
+        "entry_point": "simplify",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/145",
+        "entry_point": "order_by_points",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/146",
+        "entry_point": "specialFilter",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/147",
+        "entry_point": "get_max_triples",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/148",
+        "entry_point": "bf",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/149",
+        "entry_point": "sorted_list_sum",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/150",
+        "entry_point": "x_or_y",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/151",
+        "entry_point": "double_the_difference",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/152",
+        "entry_point": "compare",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/153",
+        "entry_point": "Strongest_Extension",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/154",
+        "entry_point": "cycpattern_check",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/155",
+        "entry_point": "even_odd_count",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/156",
+        "entry_point": "int_to_mini_roman",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/157",
+        "entry_point": "right_angle_triangle",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/158",
+        "entry_point": "find_max",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/159",
+        "entry_point": "eat",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/160",
+        "entry_point": "do_algebra",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      },
+      {
+        "task_id": "HumanEval/161",
+        "entry_point": "solve",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/162",
+        "entry_point": "string_to_md5",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/163",
+        "entry_point": "generate_integers",
+        "has_code": false,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "empty_code"
+        ],
+        "base_error": "no_code",
+        "plus_error": "no_code"
+      }
+    ],
     "onpolicy_sft": [
       {
         "task_id": "HumanEval/0",

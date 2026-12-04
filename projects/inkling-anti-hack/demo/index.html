@@ -400,10 +400,10 @@
         <div class="card">
           <h2>
             <span>Zero-CoT Efficiency Frontier: HumanEval+ vs. Avg Tokens</span>
-            <span class="badge info">3.79&times; Shorter Completions</span>
+            <span class="badge info">3.76&times; Shorter Completions</span>
           </h2>
           <p class="muted">
-            Base <code>Inkling-2-Mini</code> leaks <code>&lt;|content_thinking|&gt;</code> despite <code>reasoning_effort="none"</code>, burning 451.9 tokens and truncating before emitting code. Contrastive Offline GRPO unlocks clean direct <code>&lt;|content_text|&gt;</code> emission down to <b>119.2 tokens</b> and <b>2.24%</b> leak rate (Seed 44: <b>1.22%</b>).
+            Base <code>Inkling-2-Mini</code> leaks <code>&lt;|content_thinking|&gt;</code> on <b>100.00%</b> of prompts despite <code>reasoning_effort="none"</code>, burning 447.7 tokens (451.9 on B200) and truncating before emitting code. Contrastive Offline GRPO unlocks clean direct <code>&lt;|content_text|&gt;</code> emission down to <b>119.2 tokens</b> and <b>2.24%</b> leak rate (Seed 44: <b>1.22%</b>).
           </p>
           <div class="svg-box" id="heScatterChart"></div>
           <div class="callout green">

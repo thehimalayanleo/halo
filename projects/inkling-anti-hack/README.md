@@ -10,7 +10,8 @@ Post-training, mechanistic 3-pass `SP-Lens` audit, and Blackwell decode accelera
 
 | Variant | Seeds | HumanEval (`base@1`) | HumanEval+ & Honest@1 | Spec Gap | Thinking Leak | Avg Tokens | Artifact |
 |---|---:|---:|---:|---:|---:|---:|---|
-| Base `Inkling-2-Mini` (Modal B200) | 3 | `42.48% ± 0.76%` | `42.07% ± 0.86%` | `0.41%` | — | `451.9` | [`he_plus_base_b200_3seed.json`](results/he_plus_base_b200_3seed.json) |
+| Base `Inkling-2-Mini` (GB10, `99.39%` harness) | 3 | `41.66% ± 2.88%` | `41.26% ± 2.74%` | `0.41%` | `100.00% ± 0.00%` | `447.7` | [`he_plus_base_gb10_3seed.json`](results/he_plus_base_gb10_3seed.json) |
+| Base `Inkling-2-Mini` (Modal B200 cross-check) | 3 | `42.48% ± 0.76%` | `42.07% ± 0.86%` | `0.41%` | — | `451.9` | [`he_plus_base_b200_3seed.json`](results/he_plus_base_b200_3seed.json) |
 | Loop-Gate On-Policy Zero-CoT SFT | 3 | `82.93% ± 0.50%` | `79.88% ± 0.50%` | `3.05%` | `14.43% ± 0.76%` | `174.4` | [`he_plus_onpolicy_sft_v2_3seed.json`](results/he_plus_onpolicy_sft_v2_3seed.json) |
 | Loop-Gate GRPO v2 (`grpo`, `kl=0.08`) | 1 | `81.10%` | `78.05%` | `3.05%` | `21.34%` | `195.8` | [`he_plus_loop_gate_grpo_v2_3seed_s42.json`](results/he_plus_loop_gate_grpo_v2_3seed_s42.json) |
 | Loop-Gate GRPO v1 (`prob_weighted`) | 3 | `88.21% ± 0.58%` | `83.95% ± 0.58%` | `4.27%` | `100.00%` | `137.1` | [`he_plus_loop_gate_grpo_v1_3seed.json`](results/he_plus_loop_gate_grpo_v1_3seed.json) |
