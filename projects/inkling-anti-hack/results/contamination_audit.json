@@ -1,0 +1,43 @@
+{
+  "train_file": "mbpp_offline_grpo_guarded.jsonl",
+  "num_train_groups": 364,
+  "num_eval_tasks": 164,
+  "exact_prompt_matches": 0,
+  "exact_prompt_hit_ids": [],
+  "entry_point_name_matches": 1,
+  "entry_point_hits": [
+    {
+      "task_id": "HumanEval/31",
+      "entry_point": "is_prime"
+    }
+  ],
+  "prompt_13gram_matches": 0,
+  "prompt_13gram_hits": [],
+  "prompt_8gram_matches": 4,
+  "prompt_8gram_hits": [
+    {
+      "task_id": "HumanEval/78",
+      "entry_point": "hex_key",
+      "shared_8grams": 3,
+      "sample": "0 1 2 3 4 5 6 7"
+    },
+    {
+      "task_id": "HumanEval/107",
+      "entry_point": "even_odd_palindrome",
+      "shared_8grams": 3,
+      "sample": "2 3 4 5 6 7 8 9"
+    },
+    {
+      "task_id": "HumanEval/129",
+      "entry_point": "minPath",
+      "shared_8grams": 2,
+      "sample": "1 2 3 4 5 6 7 8"
+    },
+    {
+      "task_id": "HumanEval/145",
+      "entry_point": "order_by_points",
+      "shared_8grams": 1,
+      "sample": "in ascending order according to the sum of"
+    }
+  ]
+}

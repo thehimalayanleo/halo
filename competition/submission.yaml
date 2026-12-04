@@ -131,6 +131,7 @@ artifacts:
   - "projects/inkling-anti-hack/results/moe_batched_decode_gb10.json"
   - "projects/inkling-anti-hack/results/triton_decode_b200.json"
   - "projects/inkling-anti-hack/results/triton_decode_5090.json"
+  - "projects/inkling-anti-hack/results/contamination_audit.json"
 agents:
   - {name: "Antigravity", model: "Google DeepMind Antigravity"}
 notes: "Champion adapter (ajinkyamulay/inkling2-mini-loop-gate-grpo) and 4-config 504-task dataset (ajinkyamulay/inkling2-mini-mbpp-anti-hack) are currently private on HuggingFace during active development and will be made public prior to final_review: true. Two supplementary ablations (Visible-Only LoRA GRPO v3 and same-GPU GB10 99.39%-sanity 3-seed Base verification) are currently running and will be appended to results/ before final submission. Interactive results viewer in projects/inkling-anti-hack/demo/index.html."
