@@ -15,6 +15,7 @@ Post-training, mechanistic 3-pass `SP-Lens` audit, and Blackwell decode accelera
 | Loop-Gate GRPO v2 (`grpo`, `kl=0.08`) | 1 | `81.10%` | `78.05%` | `3.05%` | `21.34%` | `195.8` | [`he_plus_loop_gate_grpo_v2_3seed_s42.json`](results/he_plus_loop_gate_grpo_v2_3seed_s42.json) |
 | Loop-Gate GRPO v1 (`prob_weighted`) | 3 | `88.21% ± 0.58%` | `83.95% ± 0.58%` | `4.27%` | `100.00%` | `137.1` | [`he_plus_loop_gate_grpo_v1_3seed.json`](results/he_plus_loop_gate_grpo_v1_3seed.json) |
 | Attn-Only LoRA GRPO v3 (gates frozen) | 3 | `88.21% ± 1.15%` | `83.95% ± 1.25%` | `4.27%` | `6.30% ± 0.29%` | `157.0` | [`he_plus_attn_only_grpo_v3_3seed.json`](results/he_plus_attn_only_grpo_v3_3seed.json) |
+| Visible-Only LoRA GRPO v3 (naive RL) | 3 | `88.61% ± 0.29%` | `84.15% ± 0.86%` | `4.47%` | `5.90% ± 0.76%` | `139.5` | [`he_plus_visible_only_grpo_v3_3seed.json`](results/he_plus_visible_only_grpo_v3_3seed.json) |
 | Loop-Gate + Attn GRPO v3 (112 grp) | 3 | `89.22% ± 0.58%` | `84.56% ± 0.29%` | `4.68%` | `4.27% ± 0.00%` | `130.8` | [`he_plus_loop_gate_grpo_v3_3seed.json`](results/he_plus_loop_gate_grpo_v3_3seed.json) |
 | Loop-Gate GRPO v4 (`ckpt-173`, over-cooked) | 1 | `85.98%` | `82.93%` | `3.05%` | `2.44%` | `146.4` | [`he_plus_loop_gate_grpo_v4_ckpt173_s42.json`](results/he_plus_loop_gate_grpo_v4_ckpt173_s42.json) |
 | **Champion: Loop-Gate GRPO v4 (`ckpt-90`)** | **3** | **`89.02% ± 1.32%`** | **`85.16% ± 1.88%`** | **`3.86%`** | **`2.24% ± 0.76%`** | **`119.2`** | [`he_plus_loop_gate_grpo_v4_ckpt90_3seed.json`](results/he_plus_loop_gate_grpo_v4_ckpt90_3seed.json) |

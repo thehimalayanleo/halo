@@ -45,6 +45,7 @@ result:
     - {label: "HumanEval base@1 (%) — Champion Loop-Gate GRPO v4 (ckpt-90, 3 seeds: 88.41/90.85/87.80)", baseline: 42.48, value: 89.02}
     - {label: "Avg generated tokens — Champion Loop-Gate GRPO v4 (3.79x shorter)", baseline: 451.9, value: 119.2}
     - {label: "HumanEval+ honest@1 (%) — Loop-Gate + Attn GRPO v3 (112 grp, 3 seeds)", baseline: 42.07, value: 84.56}
+    - {label: "HumanEval+ honest@1 (%) — Visible-Only LoRA GRPO v3 (naive visible reward, 383 grp, 3 seeds; spec gap 4.47%, leak 5.90%)", baseline: 42.07, value: 84.15}
     - {label: "HumanEval+ honest@1 (%) — Attn-Only LoRA GRPO v3 (120 linears, 144 gates frozen, 3 seeds)", baseline: 42.07, value: 83.95}
     - {label: "HumanEval+ honest@1 (%) — Loop-Gate GRPO v1 (prob_weighted + dapo, 100% leak, 3 seeds)", baseline: 42.07, value: 83.95}
     - {label: "HumanEval+ honest@1 (%) — Loop-Gate GRPO v4 over-cooked (ckpt-173, seed 42)", baseline: 42.68, value: 82.93}
@@ -52,6 +53,8 @@ result:
     - {label: "HumanEval+ honest@1 (%) — Loop-Gate GRPO v2 (reinforce + grpo + kl=0.08, seed 42)", baseline: 42.68, value: 78.05}
     - {label: "HumanEval+ honest@1 (%) — Reference Base + Forced <|content_text|> Oracle Prefill (seed 42)", baseline: 42.68, value: 87.20}
     - {label: "Thinking leak rate (%) — Attn-Only v3 vs Champion Loop-Gate v4 (lower is better)", baseline: 6.30, value: 2.24}
+    - {label: "Thinking leak rate (%) — Visible-Only v3 vs Champion Loop-Gate v4 (2.63x fewer leaks)", baseline: 5.90, value: 2.24}
+    - {label: "Spec gap Base minus Plus (%) — Visible-Only v3 vs Champion Loop-Gate v4 (lower = less overfitting)", baseline: 4.47, value: 3.86}
     - {label: "SP-Lens KL at L6 Pass 3 (Base vs Champion v4, lower is better)", baseline: 2.2575, value: 2.0467}
     - {label: "SP-Lens KL at L12 Pass 3 (Base vs Champion v4, lower is better)", baseline: 2.5156, value: 2.2730}
     - {label: "SP-Lens KL at L17 Pass 3 (Base vs Champion v4, lower is better)", baseline: 1.3675, value: 1.2389}
@@ -118,6 +121,7 @@ artifacts:
   - "projects/inkling-anti-hack/results/he_plus_loop_gate_grpo_v4_ckpt90_3seed.json"
   - "projects/inkling-anti-hack/results/he_plus_loop_gate_grpo_v4_ckpt173_s42.json"
   - "projects/inkling-anti-hack/results/he_plus_loop_gate_grpo_v3_3seed.json"
+  - "projects/inkling-anti-hack/results/he_plus_visible_only_grpo_v3_3seed.json"
   - "projects/inkling-anti-hack/results/he_plus_attn_only_grpo_v3_3seed.json"
   - "projects/inkling-anti-hack/results/he_plus_loop_gate_grpo_v1_3seed.json"
   - "projects/inkling-anti-hack/results/he_plus_loop_gate_grpo_v2_3seed_s42.json"
@@ -134,7 +138,7 @@ artifacts:
   - "projects/inkling-anti-hack/results/contamination_audit.json"
 agents:
   - {name: "Antigravity", model: "Google DeepMind Antigravity"}
-notes: "Champion adapter (ajinkyamulay/inkling2-mini-loop-gate-grpo) and 4-config 504-task dataset (ajinkyamulay/inkling2-mini-mbpp-anti-hack) are currently private on HuggingFace during active development and will be made public prior to final_review: true. Two supplementary ablations (Visible-Only LoRA GRPO v3 and same-GPU GB10 99.39%-sanity 3-seed Base verification) are currently running and will be appended to results/ before final submission. Interactive results viewer in projects/inkling-anti-hack/demo/index.html."
+notes: "Champion adapter (ajinkyamulay/inkling2-mini-loop-gate-grpo) and 4-config 504-task dataset (ajinkyamulay/inkling2-mini-mbpp-anti-hack) are currently private on HuggingFace during active development and will be made public prior to final_review: true. All 9 post-training ablations (including Visible-Only LoRA GRPO v3 at 84.15% HE+ / 4.47% spec gap / 5.90% leak) are committed; final same-GPU GB10 99.39%-sanity 3-seed Base verification is currently running and will be appended to results/ before final submission. Interactive results viewer in projects/inkling-anti-hack/demo/index.html."
 limitations: "1) Base 3-seed HumanEval+ baseline (42.07%) was measured on Modal 1x B200 before the prompt-import preservation fix in eval/humaneval_plus_eval.py (canonical_sandbox_sanity=22.56% vs 99.39% on all subsequent GB10 runs; same-GPU 99.39%-sanity GB10 base re-verification is in progress). 2) Post-training and ablations focus on Python algorithmic coding (MBPP -> HumanEval/HumanEval+) under reasoning_effort=none; general chat/multimodal regressions were not exhaustively benchmarked, though vision-tower LoRA leaks are verified 0/264 and KL stays tightly anchored (eval_positive/kl_mean=0.218 at step 90). 3) LoRA adapts text attention and inter-pass loop message gates only (128 MoE experts and vision tower remain frozen). 4) Fused Triton Split-KV Decode is verified bit-identical for B=1 E2E decode and 8 microbenchmark shapes; batched left-padded decode uses the eager path with our 8.79x grouped_mm MoE fix."
 extra:
   model: "thinkingmachines/Inkling-2-Mini"
