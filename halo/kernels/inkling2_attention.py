@@ -12,15 +12,15 @@ from halo.kernels.inkling2 import inkling2_kernels_enabled
 
 _RCP_LN2 = tl.constexpr(1.4426950408889634)
 _LN2 = tl.constexpr(0.6931471805599453)
-_LARGE_SMEM_CACHE: dict[int, bool] = {}
+_large_smem_cache: dict[int, bool] = {}
 
 
 def _has_large_smem(device: torch.device) -> bool:
     idx = device.index if device.index is not None else torch.cuda.current_device()
-    cached = _LARGE_SMEM_CACHE.get(idx)
+    cached = _large_smem_cache.get(idx)
     if cached is None:
         cached = torch.cuda.get_device_properties(idx).shared_memory_per_block_optin >= 163840
-        _LARGE_SMEM_CACHE[idx] = cached
+        _large_smem_cache[idx] = cached
     return cached
 
 

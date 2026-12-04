@@ -524,21 +524,27 @@ def test_l2_clip() -> dict:
 
 
 def main() -> None:
-    results = []
-    for fn in (
-        test_softcapped_swiglu,
-        test_block_attention_residual,
-        test_short_conv,
-        test_dynamic_short_conv,
-        test_message_gate,
-        test_l2_clip,
-        test_relative_sink_flash_attention,
-        test_fused_causal_lm_head,
-    ):
+    from tests.common.harness import record_check
+
+    checks: dict[str, bool] = {}
+    results: list[dict] = []
+
+    def _run_case(name: str, fn) -> None:
         gc.collect()
         torch.cuda.empty_cache()
-        results.append(fn())
-    out = {"gpu": torch.cuda.get_device_name(0), "kernels": results}
+        record_check(checks, name, lambda: results.append(fn()))
+
+    _run_case("softcapped_swiglu", test_softcapped_swiglu)
+    _run_case("block_attention_residual", test_block_attention_residual)
+    _run_case("short_conv", test_short_conv)
+    _run_case("dynamic_short_conv", test_dynamic_short_conv)
+    _run_case("message_gate", test_message_gate)
+    _run_case("l2_clip", test_l2_clip)
+    _run_case("relative_sink_flash_attention", test_relative_sink_flash_attention)
+    _run_case("fused_causal_lm_head", test_fused_causal_lm_head)
+
+    assert all(checks.values()), f"failed checks: {checks}"
+    out = {"gpu": torch.cuda.get_device_name(0), "checks": checks, "kernels": results}
     if len(sys.argv) > 1:
         Path(sys.argv[1]).write_text(json.dumps(out, indent=2), encoding="utf-8")
     print("\nALL INKLING-2 FUSED KERNEL FWD+BWD PARITY CHECKS PASSED!")
