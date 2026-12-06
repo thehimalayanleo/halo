@@ -469,6 +469,53 @@ def test_fused_causal_lm_head() -> dict:
     return {"name": "fused_causal_lm_head", **results}
 
 
+def test_chunked_lm_head_boundary() -> dict:
+    """Verify _ChunkedSoftcapLinearCE exact loss, d_hidden, and d_weight parity across the 2048-row chunk boundary."""
+    from halo.models.families.inkling2 import _ChunkedSoftcapLinearCE
+
+    torch.manual_seed(23)
+    d_model, vocab, softcap = 128, 1024, 30.0
+    results = {}
+    for n_rows in (2047, 2048, 2049):
+        h_ref = torch.randn(n_rows, d_model, device=DEV, dtype=torch.bfloat16, requires_grad=True)
+        w_ref = torch.randn(vocab, d_model, device=DEV, dtype=torch.bfloat16, requires_grad=True)
+        targets = torch.randint(0, vocab, (n_rows,), device=DEV)
+        # Mask ~40% of rows including positions right around the 2048 chunk boundary
+        targets[: n_rows // 3] = -100
+        if n_rows > 2048:
+            targets[2047] = -100
+
+        # Reference unchunked softcapped CE
+        logits_ref = F.linear(h_ref, w_ref).float()
+        logits_ref = softcap * torch.tanh(logits_ref / softcap)
+        loss_ref = F.cross_entropy(logits_ref, targets, ignore_index=-100, reduction="sum")
+        correct_ref = ((logits_ref.argmax(dim=-1) == targets) & (targets != -100)).sum()
+        loss_ref.backward()
+
+        # Fused 2048-row chunked softcapped CE
+        h_fus = h_ref.detach().clone().requires_grad_(True)
+        w_fus = w_ref.detach().clone().requires_grad_(True)
+        loss_fus, correct_fus = _ChunkedSoftcapLinearCE.apply(h_fus, w_fus, targets, softcap, 2048)
+        loss_fus.backward()
+
+        loss_rel = abs(loss_fus.item() - loss_ref.item()) / max(abs(loss_ref.item()), 1e-6)
+        dh_rel = ((h_fus.grad.float() - h_ref.grad.float()).norm() / h_ref.grad.float().norm().clamp(min=1e-6)).item()
+        dw_rel = ((w_fus.grad.float() - w_ref.grad.float()).norm() / w_ref.grad.float().norm().clamp(min=1e-6)).item()
+        acc_eq = int(correct_fus.item()) == int(correct_ref.item())
+        results[str(n_rows)] = {
+            "loss_rel": round(loss_rel, 6),
+            "dh_rel": round(dh_rel, 6),
+            "dw_rel": round(dw_rel, 6),
+            "correct_exact": acc_eq,
+        }
+        assert loss_rel < 1e-3, f"n_rows={n_rows} loss_rel={loss_rel}"
+        assert dh_rel < 1e-2, f"n_rows={n_rows} dh_rel={dh_rel}"
+        assert dw_rel < 1e-2, f"n_rows={n_rows} dw_rel={dw_rel}"
+        assert acc_eq, f"n_rows={n_rows} correct mismatch: {correct_fus.item()} vs {correct_ref.item()}"
+    print("  [ChunkedLMHeadBoundary 2047/2048/2049]", results, flush=True)
+    return {"name": "chunked_lm_head_boundary", **results}
+
+
 def test_l2_clip() -> dict:
     """Verify forward/backward parity and speedup for fused L2Clip & ScaledL2Clip (D=128 and D=16)."""
     torch.manual_seed(19)
@@ -541,6 +588,7 @@ def main() -> None:
     _run_case("l2_clip", test_l2_clip)
     _run_case("relative_sink_flash_attention", test_relative_sink_flash_attention)
     _run_case("fused_causal_lm_head", test_fused_causal_lm_head)
+    _run_case("chunked_lm_head_boundary", test_chunked_lm_head_boundary)
 
     assert all(checks.values()), f"failed checks: {checks}"
     out = {"gpu": torch.cuda.get_device_name(0), "checks": checks, "kernels": results}

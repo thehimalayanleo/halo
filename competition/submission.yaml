@@ -154,8 +154,8 @@ artifacts:
   - "competition/artifacts/h200/h200_kernels.json"
 agents:
   - {name: "Antigravity", model: "Google DeepMind Antigravity"}
-notes: "Measured at commit 2f2609e023fb against base_commit db5cca3f2f529557a50dc9c76d116469dfbbdb32 on Modal 1x NVIDIA H200 (141 GB). Zero kit files or .github/sensitive-paths modified. All ruff, convention, Inkling-2 CPU, and GPU kernel parity tests pass; compare.py measure --point 8192x1 verified (5622.16 tok/s/GPU, 64.01 GiB, 84.2s)."
-limitations: "1) Official 12-point sweep measured on 1x NVIDIA H200 (141 GB) for inkling2-mini-sft-lora-1gpu; multi-GPU EP4 (inkling2-small-sft-lora-ep4) was not swept due to single-GPU budget, though all fused kernels are per-rank local ops and apply directly to Inkling-2-Small as well. 2) Split-KV decode kernel is guarded to batch==1 to preserve left-padded batched decode masks. 3) 64k and 128k long-context points were not included because inkling2-mini-sft-lora-1gpu defines the standard 1k..32k sweep."
+notes: "Measured at commit 2f2609e023fb against base_commit db5cca3f2f529557a50dc9c76d116469dfbbdb32 on Modal 1x NVIDIA H200 (141 GB). Zero kit files or .github/sensitive-paths modified. All ruff, convention, Inkling-2 CPU, and GPU kernel parity tests (including 2047/2048/2049-row chunked LM-head boundary test) pass; compare.py measure --point 8192x1 verified (5622.16 tok/s/GPU, 64.01 GiB, 84.2s warm)."
+limitations: "1) Official sweep measured on 1x NVIDIA H200 (141 GB) for inkling2-mini-sft-lora-1gpu (10 distinct shapes: 9 comparable + 32k capacity unlock); multi-GPU EP4 (inkling2-small-sft-lora-ep4) was not swept due to single-GPU budget, though all fused kernels are per-rank local ops. 2) 64k and 128k long-context points were not included because inkling2-mini-sft-lora-1gpu defines the standard 1k..32k sweep."
 extra:
   model: "thinkingmachines/Inkling-2-Mini"
   reference_row: "inkling2-mini-sft-lora-1gpu"
