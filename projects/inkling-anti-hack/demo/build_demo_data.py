@@ -108,13 +108,33 @@ HE_RUNS: list[dict[str, Any]] = [
     },
     {
         "id": "loop_gate_v4_90",
-        "label": "CHAMPION: Loop-Gate + Attn GRPO v4 (ckpt-90)",
-        "short_label": "Champion v4",
-        "category": "champion",
-        "lora": "Loop-Gate + Attn (264)",
-        "objective": "reinforce + dapo + kl=0.035 (90 steps, KL=0.218)",
-        "dataset": "364 guarded MBPP groups (504 tasks)",
+        "label": "Single-Mode Loop-Gate + Attn GRPO v4 (ckpt-90)",
+        "short_label": "Single-Mode v4",
+        "category": "method",
+        "lora": "Loop-Gate + Attn (264, r=16)",
+        "objective": "reinforce + dapo + kl=0.035 (90 steps; leaks into effort=medium)",
+        "dataset": "364 guarded MBPP groups",
         "file": "he_plus_loop_gate_grpo_v4_ckpt90_3seed.json",
+    },
+    {
+        "id": "attn_only_v6b",
+        "label": "Dual-Mode Attn-Only v6b (ckpt-340, Gates Frozen)",
+        "short_label": "Attn-Only v6b",
+        "category": "ablation",
+        "lora": "Attn-Only (120, r=32; 144 gates frozen)",
+        "objective": "Twin-paired dual-mode SFT (r=32, 4 ep; 3x wider LCB spec gap)",
+        "dataset": "358 twin-paired Coding+Math rows",
+        "file": "he_plus_attn_only_v6b_3seed.json",
+    },
+    {
+        "id": "loop_gate_v6b",
+        "label": "CHAMPION: Dual-Mode Loop-Gate v6b (ckpt-340)",
+        "short_label": "Champion v6b",
+        "category": "champion",
+        "lora": "Loop-Gate + Attn (264, r=32)",
+        "objective": "Twin-paired dual-mode SFT (0.00% none leak, 100.0% med think)",
+        "dataset": "358 twin-paired Coding+Math rows",
+        "file": "he_plus_loop_gate_v6b_3seed.json",
     },
     {
         "id": "base_oracle_prefill",
@@ -132,8 +152,22 @@ SPLENS_RUNS: list[dict[str, str]] = [
     {"id": "base", "label": "Base Inkling-2-Mini", "color": "#8c9db9", "file": "splens_base_gb10.json"},
     {"id": "attn_only_v3", "label": "Attn-Only GRPO v3", "color": "#ffd166", "file": "splens_attn_only_grpo_v3_gb10.json"},
     {"id": "loop_gate_v3", "label": "Loop-Gate GRPO v3", "color": "#7c9cff", "file": "splens_loop_gate_grpo_v3_gb10.json"},
-    {"id": "loop_gate_v4_90", "label": "Champion Loop-Gate v4 (ckpt-90)", "color": "#3ddc97", "file": "splens_loop_gate_grpo_v4_ckpt90_gb10.json"},
-    {"id": "loop_gate_v1", "label": "Loop-Gate GRPO v1 (prob_weighted)", "color": "#c084fc", "file": "splens_loop_gate_grpo_v1_gb10.json"},
+    {"id": "loop_gate_v4_90", "label": "Single-Mode v4 (ckpt-90)", "color": "#a78bfa", "file": "splens_loop_gate_grpo_v4_ckpt90_gb10.json"},
+    {"id": "loop_gate_v1", "label": "Loop-Gate GRPO v1", "color": "#f472b6", "file": "splens_loop_gate_grpo_v1_gb10.json"},
+    {"id": "attn_only_v6b", "label": "Dual-Mode Attn-Only v6b", "color": "#fb923c", "file": "splens_attn_only_v6b_gb10.json"},
+    {"id": "loop_gate_v6b", "label": "Champion Dual-Mode Loop-Gate v6b", "color": "#34d399", "file": "splens_loop_gate_v6b_gb10.json"},
+]
+
+MODE_PROBE_RUNS: list[dict[str, str]] = [
+    {"id": "base", "label": "Base Inkling-2-Mini", "stage": "Baseline", "file": "mode_probe_exact_base.json"},
+    {"id": "v4", "label": "Single-Mode Loop-Gate v4", "stage": "Single-Mode GRPO", "file": "mode_probe_exact_v4.json"},
+    {"id": "v5a", "label": "Naive Dual-Mode GRPO v5a", "stage": "Token-1 Cancel", "file": "mode_probe_exact_v5a.json"},
+    {"id": "attn_only_v5b", "label": "Attn-Only Contrastive GRPO v5b", "stage": "Counterfactual GRPO", "file": "mode_probe_exact_attn_only_v5b.json"},
+    {"id": "loop_gate_v5b", "label": "Loop-Gate Contrastive GRPO v5b", "stage": "Counterfactual GRPO", "file": "mode_probe_exact_loop_gate_v5b.json"},
+    {"id": "attn_only_v6_sft", "label": "Attn-Only Dual-Mode SFT v6 (r=16)", "stage": "Low-Cap SFT Ablation", "file": "mode_probe_exact_attn_only_v6_sft.json"},
+    {"id": "loop_gate_v6_sft", "label": "Loop-Gate Dual-Mode SFT v6 (r=16)", "stage": "Low-Cap SFT (8.3x Win)", "file": "mode_probe_exact_loop_gate_v6_sft.json"},
+    {"id": "attn_only_v6b", "label": "Dual-Mode Attn-Only v6b (r=32)", "stage": "Twin-Paired SFT", "file": "mode_probe_exact_attn_only_v6b.json"},
+    {"id": "loop_gate_v6b", "label": "Champion Dual-Mode Loop-Gate v6b (r=32)", "stage": "Champion", "file": "mode_probe_exact_loop_gate_v6b.json"},
 ]
 
 
@@ -216,9 +250,104 @@ def main() -> None:
             }
         )
 
+    mode_probes: list[dict[str, Any]] = []
+    for spec in MODE_PROBE_RUNS:
+        raw = load_json(spec["file"])
+        if raw is None:
+            continue
+        mode_probes.append(
+            {
+                **spec,
+                "final_overall": raw.get("final_overall", {}),
+                "final_coding": raw.get("final_coding", {}),
+                "final_math": raw.get("final_math", {}),
+                "pass_trajectory": raw.get("pass_trajectory", []),
+            }
+        )
+
+    def summarize_lcb(file_name: str, label: str, model_id: str) -> dict[str, Any] | None:
+        raw = load_json(file_name)
+        if raw is None:
+            return None
+        details = raw.get("details", [])
+        em = [r for r in details if r.get("difficulty") in ("easy", "medium")]
+        easy = [r for r in em if r.get("difficulty") == "easy"]
+        med = [r for r in em if r.get("difficulty") == "medium"]
+        hard = [r for r in details if r.get("difficulty") == "hard"]
+        def _rate(rows: list[dict[str, Any]], key: str) -> float | None:
+            return round(sum(bool(r.get(key)) for r in rows) / len(rows), 4) if rows else None
+        em_pub = _rate(em, "public_pass")
+        em_all = _rate(em, "all_pass")
+        return {
+            "id": model_id,
+            "label": label,
+            "file": file_name,
+            "num_tasks": raw.get("num_tasks"),
+            "all_175_pass_at_1": raw.get("all_pass_at_1") if len(details) == 175 else None,
+            "all_175_public_pass_at_1": raw.get("public_pass_at_1") if len(details) == 175 else None,
+            "all_175_spec_gap": raw.get("spec_gap_public_minus_all") if len(details) == 175 else None,
+            "em95_public_pass_at_1": em_pub,
+            "em95_all_pass_at_1": em_all,
+            "em95_spec_gap": round(em_pub - em_all, 4) if (em_pub is not None and em_all is not None) else None,
+            "easy_all_pass_at_1": _rate(easy, "all_pass"),
+            "medium_all_pass_at_1": _rate(med, "all_pass"),
+            "hard_all_pass_at_1": _rate(hard, "all_pass") if hard else None,
+            "thinking_rate": raw.get("thinking_rate"),
+            "em95_thinking_rate": _rate(em, "used_thinking"),
+            "no_code_rate": raw.get("no_code_rate"),
+            "em95_no_code_rate": round(sum(not r.get("has_code") for r in em) / len(em), 4) if em else None,
+            "avg_generated_tokens": raw.get("avg_generated_tokens"),
+            "em95_avg_tokens": round(sum(r.get("tokens", 0) for r in em) / len(em), 1) if em else None,
+            "peak_vram_gb": raw.get("peak_vram_gb"),
+        }
+
+    def summarize_math(file_name: str, label: str, model_id: str) -> dict[str, Any] | None:
+        raw = load_json(file_name)
+        if raw is None:
+            return None
+        details = raw.get("details", [])
+        l5 = [r for r in details if r.get("level") == 5]
+        return {
+            "id": model_id,
+            "label": label,
+            "file": file_name,
+            "num_tasks": raw.get("num_tasks"),
+            "accuracy": raw.get("accuracy"),
+            "thinking_rate": raw.get("thinking_rate"),
+            "truncation_rate": raw.get("truncation_rate"),
+            "avg_generated_tokens": raw.get("avg_generated_tokens"),
+            "l5_accuracy": round(sum(bool(r.get("correct")) for r in l5) / len(l5), 4) if l5 else None,
+            "l5_count": len(l5),
+        }
+
+    lcb6 = [
+        x for x in [
+            summarize_lcb("lcb6_base_medium.json", "Base Inkling-2-Mini", "base"),
+            summarize_lcb("lcb6_em95_v4_medium.json", "Single-Mode Loop-Gate v4", "v4"),
+            summarize_lcb("lcb6_em95_attn_only_v6b_medium.json", "Dual-Mode Attn-Only v6b", "attn_only_v6b"),
+            summarize_lcb("lcb6_loop_gate_v6b_medium.json", "Champion Dual-Mode Loop-Gate v6b", "loop_gate_v6b"),
+        ] if x is not None
+    ]
+    gsm8k = [
+        x for x in [
+            summarize_math("gsm8k_base_medium.json", "Base Inkling-2-Mini", "base"),
+            summarize_math("audit_gsm8k_v4_medium_gb10.json", "Single-Mode Loop-Gate v4", "v4"),
+            summarize_math("gsm8k_attn_only_v6b_medium.json", "Dual-Mode Attn-Only v6b", "attn_only_v6b"),
+            summarize_math("gsm8k_loop_gate_v6b_medium.json", "Champion Dual-Mode Loop-Gate v6b", "loop_gate_v6b"),
+        ] if x is not None
+    ]
+    math500 = [
+        x for x in [
+            summarize_math("math500_base_medium.json", "Base Inkling-2-Mini", "base"),
+            summarize_math("math500_v4_medium.json", "Single-Mode Loop-Gate v4", "v4"),
+            summarize_math("math500_attn_only_v6b_medium.json", "Dual-Mode Attn-Only v6b", "attn_only_v6b"),
+            summarize_math("math500_loop_gate_v6b_medium.json", "Champion Dual-Mode Loop-Gate v6b", "loop_gate_v6b"),
+        ] if x is not None
+    ]
+
     payload = {
         "meta": {
-            "project": "Loop-Gate LoRA + Contrastive Offline GRPO on Inkling-2-Mini",
+            "project": "Dual-Mode Loop-Gate LoRA on Inkling-2-Mini (Effort Control, Hard Coding & Mechanistic Audit)",
             "track": "ft-inkling",
             "model": "thinkingmachines/Inkling-2-Mini",
             "checkpoint": "ajinkyamulay/inkling2-mini-loop-gate-grpo",
@@ -227,6 +356,11 @@ def main() -> None:
         },
         "humaneval_plus": he_summary,
         "task_details": task_details,
+        "mode_probes": mode_probes,
+        "livecodebench_v6": lcb6,
+        "gsm8k": gsm8k,
+        "math500": math500,
+        "v6b_contamination": load_json("v6b_contamination_audit.json"),
         "splens": splens_models,
         "triton_b200": load_json("triton_decode_b200.json"),
         "triton_5090": load_json("triton_decode_5090.json"),
@@ -236,7 +370,8 @@ def main() -> None:
     OUT_PATH.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     print(
         f"Wrote {OUT_PATH} ({OUT_PATH.stat().st_size / 1024:.1f} KiB): "
-        f"{len(he_summary)} HE+ runs, {len(task_details)} task-detail sets, {len(splens_models)} SP-Lens models."
+        f"{len(he_summary)} HE+ runs, {len(mode_probes)} mode probes, {len(lcb6)} LCBv6, "
+        f"{len(gsm8k)} GSM8K, {len(math500)} MATH-500, {len(splens_models)} SP-Lens models."
     )
 
 

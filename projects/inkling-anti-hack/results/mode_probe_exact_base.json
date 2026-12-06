@@ -1,0 +1,170 @@
+{
+  "model": "/home/ajinkya/halo-ft-inkling/hf_cache/hub/models--thinkingmachines--Inkling-2-Mini/snapshots/fcd43a4241eb71e9f56f5f4d4bb125438cc613d9",
+  "adapter": null,
+  "label": "base",
+  "gpu": "NVIDIA GB10",
+  "think_token_id": 200008,
+  "text_token_id": 200004,
+  "elapsed_seconds": 137.42,
+  "final_overall": {
+    "count": 32,
+    "p_think_none": 1.0,
+    "p_think_medium": 1.0,
+    "delta_p_mode": 0.0,
+    "margin_none": 23.978,
+    "margin_medium": 22.349,
+    "delta_margin_mode": -1.628
+  },
+  "final_coding": {
+    "count": 16,
+    "p_think_none": 1.0,
+    "p_think_medium": 1.0,
+    "delta_p_mode": 0.0,
+    "margin_none": 18.796,
+    "margin_medium": 16.783,
+    "delta_margin_mode": -2.013
+  },
+  "final_math": {
+    "count": 16,
+    "p_think_none": 1.0,
+    "p_think_medium": 1.0,
+    "delta_p_mode": 0.0,
+    "margin_none": 29.16,
+    "margin_medium": 27.916,
+    "delta_margin_mode": -1.244
+  },
+  "pass_trajectory": [
+    {
+      "layer": 5,
+      "pass": 1,
+      "p_think_none": 0.0047,
+      "p_think_medium": 0.005,
+      "margin_none": 9.91,
+      "margin_medium": 9.975,
+      "delta_margin_mode": 0.065,
+      "hidden_cos_dist": 0.00065,
+      "hidden_rel_l2": 0.0356
+    },
+    {
+      "layer": 6,
+      "pass": 1,
+      "p_think_none": 0.0006,
+      "p_think_medium": 0.0006,
+      "margin_none": 12.014,
+      "margin_medium": 11.889,
+      "delta_margin_mode": -0.125,
+      "hidden_cos_dist": 0.0006,
+      "hidden_rel_l2": 0.0347
+    },
+    {
+      "layer": 6,
+      "pass": 2,
+      "p_think_none": 0.0,
+      "p_think_medium": 0.0,
+      "margin_none": -2.755,
+      "margin_medium": -3.003,
+      "delta_margin_mode": -0.247,
+      "hidden_cos_dist": 0.00484,
+      "hidden_rel_l2": 0.0962
+    },
+    {
+      "layer": 6,
+      "pass": 3,
+      "p_think_none": 0.0,
+      "p_think_medium": 0.0,
+      "margin_none": -3.402,
+      "margin_medium": -2.836,
+      "delta_margin_mode": 0.566,
+      "hidden_cos_dist": 0.04515,
+      "hidden_rel_l2": 0.2728
+    },
+    {
+      "layer": 12,
+      "pass": 1,
+      "p_think_none": 0.0,
+      "p_think_medium": 0.0,
+      "margin_none": 9.339,
+      "margin_medium": 9.425,
+      "delta_margin_mode": 0.087,
+      "hidden_cos_dist": 0.0029,
+      "hidden_rel_l2": 0.0728
+    },
+    {
+      "layer": 12,
+      "pass": 2,
+      "p_think_none": 0.0,
+      "p_think_medium": 0.0,
+      "margin_none": 0.069,
+      "margin_medium": 0.858,
+      "delta_margin_mode": 0.789,
+      "hidden_cos_dist": 0.02451,
+      "hidden_rel_l2": 0.2019
+    },
+    {
+      "layer": 12,
+      "pass": 3,
+      "p_think_none": 0.0,
+      "p_think_medium": 0.0,
+      "margin_none": -0.215,
+      "margin_medium": -0.705,
+      "delta_margin_mode": -0.491,
+      "hidden_cos_dist": 0.11034,
+      "hidden_rel_l2": 0.4067
+    },
+    {
+      "layer": 17,
+      "pass": 1,
+      "p_think_none": 0.0,
+      "p_think_medium": 0.0,
+      "margin_none": -5.196,
+      "margin_medium": -5.579,
+      "delta_margin_mode": -0.384,
+      "hidden_cos_dist": 0.00507,
+      "hidden_rel_l2": 0.0984
+    },
+    {
+      "layer": 17,
+      "pass": 2,
+      "p_think_none": 0.0,
+      "p_think_medium": 0.0,
+      "margin_none": 2.195,
+      "margin_medium": 1.782,
+      "delta_margin_mode": -0.413,
+      "hidden_cos_dist": 0.04339,
+      "hidden_rel_l2": 0.2675
+    },
+    {
+      "layer": 17,
+      "pass": 3,
+      "p_think_none": 0.0,
+      "p_think_medium": 0.0,
+      "margin_none": 0.397,
+      "margin_medium": 0.745,
+      "delta_margin_mode": 0.348,
+      "hidden_cos_dist": 0.11943,
+      "hidden_rel_l2": 0.4163
+    },
+    {
+      "layer": 18,
+      "pass": 1,
+      "p_think_none": 0.0,
+      "p_think_medium": 0.0,
+      "margin_none": 4.45,
+      "margin_medium": 3.91,
+      "delta_margin_mode": -0.541,
+      "hidden_cos_dist": 0.09794,
+      "hidden_rel_l2": 0.3789
+    },
+    {
+      "layer": 22,
+      "pass": 1,
+      "p_think_none": 0.365,
+      "p_think_medium": 0.3036,
+      "margin_none": 11.559,
+      "margin_medium": 11.551,
+      "delta_margin_mode": -0.008,
+      "hidden_cos_dist": 0.08908,
+      "hidden_rel_l2": 0.3685
+    }
+  ]
+}

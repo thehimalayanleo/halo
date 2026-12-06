@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Inkling-2-Mini: Loop-Gate LoRA + Contrastive Offline GRPO · White Circle Halo Competition</title>
+  <title>Inkling-2-Mini: Dual-Mode Loop-Gate LoRA · White Circle Halo Competition</title>
   <style>
     :root {
       --bg: #080b12;
@@ -351,16 +351,16 @@
     <div class="header-inner">
       <div>
         <div class="eyebrow">White Circle Halo Competition · Track ft-inkling · Team lead: @thehimalayanleo</div>
-        <h1>Loop-Gate LoRA + Contrastive Offline GRPO on <code>thinkingmachines/Inkling-2-Mini</code></h1>
+        <h1>Dual-Mode Loop-Gate LoRA on <code>thinkingmachines/Inkling-2-Mini</code></h1>
         <p>
-          Adapting all 144 inter-pass recurrence message gates alongside 120 text-tower attention projections (264 linears, 14.94M params, 0 vision leaks) with Halo 1.3.0 <code>reinforce + dapo</code> Offline GRPO on 364 disjoint verified MBPP groups — audited end-to-end with 3-pass closed-form <code>SP-Lens</code>, Cross-Pass Transport, and Blackwell decode acceleration.
+          Adapting all 144 inter-pass recurrence message gates alongside 120 text-tower attention projections (264 linears, 0 vision leaks) on 358 strictly decontaminated on-policy twin-paired Coding+Math rows — unlocking exact <b>0.00% &rarr; 100.0%</b> <code>reasoning_effort</code> control, <b>+44.92 pp</b> on <code>HumanEval+</code> (<code>0.00%</code> leak, tightest <code>2.64%</code> spec gap), <b>+2.11 pp</b> on unseen Jan–Apr 2025 <code>LiveCodeBench v6</code> easy+medium (<code>3&times;</code> tighter spec gap vs Attn-Only), <b>+4.69 pp</b> on <code>GSM8K</code>, and <b>+11.1 pp</b> over Attn-Only on <code>MATH-500</code> Level 5.
         </p>
       </div>
       <div class="meta-pills">
         <div class="pill">Model: <b>Inkling-2-Mini</b> (24L, L6–17&times;3)</div>
-        <div class="pill">Train: <b>MBPP</b> (disjoint)</div>
-        <div class="pill">Eval: <b>HumanEval / HumanEval+ (80&times;)</b></div>
-        <div class="pill">Seeds: <b>42, 43, 44</b></div>
+        <div class="pill">Train: <b>Twin-Paired MBPP/Open-R1/GSM8K/MATH</b></div>
+        <div class="pill">Eval: <b>HE+ · LCB v6 (2025) · GSM8K · MATH-500</b></div>
+        <div class="pill">Contamination: <b>0 exact / 0 13-gram</b></div>
       </div>
     </div>
     <div class="hero-kpis" id="heroKpis"></div>
@@ -368,17 +368,116 @@
 
   <nav class="tabs">
     <div class="tabs-inner">
-      <div class="tab active" data-tab="ablation">1. HumanEval+ Ablation Matrix</div>
-      <div class="tab" data-tab="splens">2. 3-Pass SP-Lens &amp; Transport</div>
-      <div class="tab" data-tab="arch">3. Loop-Gate LoRA &amp; Loss Discovery</div>
-      <div class="tab" data-tab="systems">4. Blackwell Decode Systems</div>
-      <div class="tab" data-tab="repro">5. Reproducibility &amp; Platforms</div>
+      <div class="tab active" data-tab="dualmode">1. Dual-Mode &amp; 4-Benchmark Matrix</div>
+      <div class="tab" data-tab="ablation">2. HumanEval+ 13-Run Ablation</div>
+      <div class="tab" data-tab="splens">3. 7-Model 3-Pass SP-Lens</div>
+      <div class="tab" data-tab="arch">4. Loop-Gate LoRA &amp; Discovery</div>
+      <div class="tab" data-tab="systems">5. Blackwell Decode Systems</div>
+      <div class="tab" data-tab="repro">6. Reproducibility &amp; Platforms</div>
     </div>
   </nav>
 
   <main>
-    <!-- TAB 1: HUMANEVAL+ ABLATIONS -->
-    <section class="pane active" id="pane-ablation">
+    <!-- TAB 1: DUAL-MODE EFFORT CONTROL & 4-BENCHMARK MATRIX -->
+    <section class="pane active" id="pane-dualmode">
+      <div class="grid-2">
+        <div class="card">
+          <h2>
+            <span>9-Model Exact <code>&lt;|message_model|&gt;</code> Mode-Routing Trajectory</span>
+            <span class="badge ok">&Delta;P = +99.35% · &Delta;margin = +17.665 logits</span>
+          </h2>
+          <p class="muted">
+            Exact token-1 probability <code>P(&lt;|content_thinking|&gt;)</code> under <code>reasoning_effort="none"</code> (red, target 0%) vs <code>"medium"</code> (green, target 100%) across 32 held-out Coding + Math prompts. Diagnoses GRPO token-1 advantage cancellation (<code>v5a</code>), proves an <b>8.30&times;</b> low-capacity (<code>r=16</code>) causal win for Loop-Gate LoRA (<code>v6-SFT</code>: +30.22% vs +3.64% coding), and culminates in <b>Champion <code>Loop-Gate v6b</code></b> (<b>0.25% &rarr; 99.60%</b>; <b>8.15&times;</b> lower coding leak than <code>Attn-Only v6b</code>).
+          </p>
+          <div class="legend">
+            <span class="legend-item"><span class="swatch" style="background:#fb7185"></span>P(think | effort="none") [lower better]</span>
+            <span class="legend-item"><span class="swatch" style="background:#34d399"></span>P(think | effort="medium") [higher better]</span>
+          </div>
+          <div class="svg-box" id="modeProbeChart"></div>
+        </div>
+
+        <div class="card">
+          <h2>
+            <span>3-Pass Loop-Exit Mode Separation (<code>L5 &rarr; L17 Pass 3</code>)</span>
+            <span class="badge info">184&times; Base Amplification · 2.81&times; Loop-Gate Win</span>
+          </h2>
+          <p class="muted">
+            In Base <code>Inkling-2-Mini</code>, hidden cosine distance between <code>effort="none"</code> and <code>"medium"</code> grows <b>184&times;</b> across the 3-pass looped core (<code>0.00065 &rarr; 0.11943</code>), yet its readout collapses both to 100% thinking (<code>&Delta;margin = -1.628</code>). Adapting the 144 recurrent message gates drives <b>2.81&times;</b> stronger <code>L17 Pass 3</code> loop-exit logit bifurcation (<code>+1.628</code> vs <code>Attn-Only v6b</code> <code>+0.580</code>).
+          </p>
+          <div class="svg-box" id="modePassChart"></div>
+          <div class="callout green">
+            <b>Empirical Mode Contract Across 795 Completions:</b> Champion <code>Loop-Gate v6b</code> achieves <b>0.00% (0/492)</b> thinking leakage across 3-seed <code>HumanEval+</code> (<code>effort="none"</code>) and <b>100.0% (303/303)</b> thinking preservation across <code>LiveCodeBench v6</code> (175), <code>GSM8K</code> (64), and <code>MATH-500</code> (64) under <code>effort="medium"</code> — completely eliminating single-mode <code>v4</code>'s bleed (16.8%–54.7%).
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>Complete 4-Benchmark &times; Both Effort Modes Comparison</span>
+          <span class="badge ok">Loop-Gate v6b: Positive / Non-Regressing on All 4 Suites</span>
+        </h2>
+        <p class="muted">
+          Honest apples-to-apples comparison of Base, Single-Mode <code>v4</code>, controlled <code>Attn-Only v6b</code> (144 loop gates frozen), and <b>Champion <code>Loop-Gate v6b</code></b> (+144 loop gates). While freezing loop gates lets <code>Attn-Only v6b</code> score higher on short zero-CoT <code>HumanEval+</code> (88.82%), it pays a steep penalty on multi-pass reasoning and hidden-test generalization: <b>3&times; wider</b> <code>LiveCodeBench v6</code> spec gap (3.16% vs 1.05%), <b>-3.84 pp</b> on LCB medium, and <b>-11.1 pp</b> on <code>MATH-500</code> Level 5.
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th class="num">HE+ (none, 3-seed)</th>
+                <th class="num">HE+ Gap / Leak</th>
+                <th class="num">LCB v6 All-175 / E+M 95</th>
+                <th class="num">LCB Med / Gap</th>
+                <th class="num">GSM8K (64)</th>
+                <th class="num">MATH-500 / L5</th>
+                <th class="num">Med Think Rate</th>
+              </tr>
+            </thead>
+            <tbody id="multiAxisTable"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>
+            <span>Unseen Jan–Apr 2025 <code>LiveCodeBench v6</code> Breakdown</span>
+            <span class="badge info">test6.jsonl · effort="medium" · 1536 tok</span>
+          </h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Model</th>
+                  <th class="num">All-175</th>
+                  <th class="num">E+M 95 All</th>
+                  <th class="num">E+M Pub</th>
+                  <th class="num">Spec Gap</th>
+                  <th class="num">Easy / Med</th>
+                  <th class="num">Think %</th>
+                  <th class="num">Avg Tok</th>
+                </tr>
+              </thead>
+              <tbody id="lcbTable"></tbody>
+            </table>
+          </div>
+          <div class="callout amber" style="margin-top:12px;">
+            <b>Why Single-Mode <code>v4</code> Hits 60.0% E+M at High Cost:</b> <code>v4</code> suppresses thinking on 83.2% of <code>effort="medium"</code> LCB tasks (<code>16.8%</code> think), buying raw token headroom at 1,536 tokens while quadrupling hidden-test spec gap (<code>4.21%</code> vs <code>1.05%</code>) and regressing on <code>easy</code> (90.70% vs 95.35%). <code>Loop-Gate v6b</code> keeps <b>100.0%</b> thinking, beats Base on all 175 (<b>32.00%</b> vs 30.86%) and E+M (<b>57.89%</b> vs 55.79%), and halves all-175 spec gap (<b>0.57%</b> vs 1.14%).
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>
+            <span>Zero-Contamination &amp; On-Policy Provenance Audit</span>
+            <span class="badge ok">100% On-Policy Inkling-2-Mini Rollouts</span>
+          </h2>
+          <div id="contamBox"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: HUMANEVAL+ ABLATIONS -->
+    <section class="pane" id="pane-ablation">
       <div class="grid-2">
         <div class="card">
           <h2>
@@ -387,7 +486,7 @@
           </h2>
           <p class="muted">
             Standard unprefilled <code>reasoning_effort="none"</code>, <code>temp=0.2</code>, <code>max_new_tokens=512</code>, 164 tasks.
-            Champion <code>Loop-Gate GRPO v4 (ckpt-90)</code> reaches <b>89.02% &plusmn; 1.32%</b> HumanEval and <b>85.16% &plusmn; 1.88%</b> HumanEval+ (peak Seed 43: <b>90.85% / 87.80%</b>, surpassing the forced <code>&lt;|content_text|&gt;</code> oracle prefill ceiling of 90.24% / 87.20%).
+            Dual-Mode Champion <code>Loop-Gate v6b (ckpt-340)</code> reaches <b>88.82% &plusmn; 0.58%</b> HumanEval and <b>86.18% &plusmn; 0.29%</b> HumanEval+ with <b>0.00% (0/492)</b> thinking leaks and the tightest spec gap (<b>2.64%</b>) of all 13 variants, while <code>Attn-Only v6b</code> reaches <b>92.07% / 88.82%</b> on zero-CoT HumanEval+ at the cost of 3&times; wider LCB v6 spec gap and -11.1 pp on MATH-500 L5.
           </p>
           <div class="legend">
             <span class="legend-item"><span class="swatch" style="background:#6ea8ff"></span>HumanEval (base@1)</span>
@@ -500,7 +599,7 @@
             <span class="badge info">L17 P1 &rarr; P3: +13.27 pp</span>
           </h2>
           <p class="muted">
-            Every Loop-Gate LoRA checkpoint improves latent readout quality over both Base and Attention-Only LoRA across all 3 passes. Champion <code>v4 (ckpt-90)</code> reaches the highest <code>L22</code> top-1 agreement (<b>80.31%</b>) of all 5 models and reduces SP-Lens KL vs Base on <b>12/12</b> checkpoints.
+            <b>Mode Collapse vs. True Mode Bifurcation (7-Model Discovery):</b> Single-mode adapters (<code>v1</code>, <code>v3</code>, <code>v4</code>) linearize the 3-pass recurrence (lower KL and Frobenius transport norm <code>63.27 &rarr; 60.97</code>) by collapsing both effort modes into one direct-code attractor. By contrast, Dual-Mode <code>Loop-Gate v6b</code> and <code>Attn-Only v6b</code> increase nonlinear Pass-3 curvature (<code>64.30</code> Fro, <code>L17 P3 KL 1.52</code>) to sustain two sharply separated output basins (<code>+17.665</code> logits) while holding <code>L22</code> coda readout steady at <b>79.50%</b>.
           </p>
           <div class="svg-box" id="splensTop1Chart"></div>
         </div>
@@ -754,26 +853,33 @@
       <div class="grid-2">
         <div class="card">
           <h2><span>One-Command Reproduction (Halo 1.3.0)</span></h2>
-          <h3>1. Train Champion Loop-Gate + Attention LoRA (Halo 1.3.0 Offline GRPO)</h3>
+          <h3>1. Train Champion Dual-Mode Loop-Gate v6b (Halo 1.3.0 SFT)</h3>
           <pre>PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
-python scripts/training/grpo/offline.py \
-  projects/inkling-anti-hack/configs/inkling2-mini-loop-gate-offline-grpo.yaml \
+python scripts/training/sft.py \
+  projects/inkling-anti-hack/configs/inkling2-mini-loop-gate-v6b-twin-sft.yaml \
   --report_to=none</pre>
-          <h3>2. Evaluate Base vs. Champion Adapter on Held-Out HumanEval / HumanEval+ (3 Seeds)</h3>
-          <pre># Base Inkling-2-Mini (3 seeds)
-python projects/inkling-anti-hack/eval/humaneval_plus_eval.py eval-humaneval-plus \
-  --model thinkingmachines/Inkling-2-Mini \
-  --out /tmp/he_plus_base.json \
-  --max-tasks 164 --batch-size 32 --max-new-tokens 512 \
-  --reasoning-effort none --seeds 42,43,44 --temperature 0.2
-
-# Champion Loop-Gate LoRA Adapter (3 seeds)
+          <h3>2. Evaluate All 4 Benchmarks (HumanEval+, LiveCodeBench v6, GSM8K, MATH-500)</h3>
+          <pre># HumanEval+ (effort="none", 3 seeds)
 python projects/inkling-anti-hack/eval/humaneval_plus_eval.py eval-humaneval-plus \
   --model thinkingmachines/Inkling-2-Mini \
   --adapter ajinkyamulay/inkling2-mini-loop-gate-grpo \
-  --out /tmp/he_plus_champion.json \
-  --max-tasks 164 --batch-size 32 --max-new-tokens 512 \
-  --reasoning-effort none --seeds 42,43,44 --temperature 0.2</pre>
+  --out /tmp/he_plus_v6b.json --max-tasks 164 --batch-size 32 \
+  --max-new-tokens 512 --reasoning-effort none --seeds 42,43,44 --temperature 0.2
+
+# LiveCodeBench v6 (Jan-Apr 2025, 175 tasks, effort="medium")
+python projects/inkling-anti-hack/eval/mode_and_hard_eval.py eval-livecodebench \
+  --model thinkingmachines/Inkling-2-Mini \
+  --adapter ajinkyamulay/inkling2-mini-loop-gate-grpo \
+  --out /tmp/lcb6_v6b.json --max-tasks 175 --batch-size 32 \
+  --max-prefill-tokens 14000 --max-new-tokens 1536 --reasoning-effort medium
+
+# GSM8K &amp; MATH-500 (effort="medium") + Exact Mode-Routing Probe
+python projects/inkling-anti-hack/eval/mode_and_hard_eval.py eval-gsm8k \
+  --model thinkingmachines/Inkling-2-Mini --adapter ajinkyamulay/inkling2-mini-loop-gate-grpo \
+  --out /tmp/gsm8k_v6b.json --max-tasks 64 --reasoning-effort medium
+python projects/inkling-anti-hack/splens/mode_routing_probe.py \
+  --model thinkingmachines/Inkling-2-Mini --adapter ajinkyamulay/inkling2-mini-loop-gate-grpo \
+  --label loop_gate_v6b --out /tmp/mode_probe_v6b.json</pre>
           <h3>3. Audit 3-Pass SP-Lens &amp; Cross-Pass Transport</h3>
           <pre>python projects/inkling-anti-hack/splens/inkling_splens.py \
   --model thinkingmachines/Inkling-2-Mini \
@@ -833,43 +939,45 @@ python projects/inkling-anti-hack/eval/humaneval_plus_eval.py eval-humaneval-plu
     function renderHero() {
       const runs = DATA.humaneval_plus;
       const base = runs.find(r => r.id === "base_gb10") || runs.find(r => r.id === "base_b200");
-      const champ = runs.find(r => r.id === "loop_gate_v4_90");
-      const moe = DATA.moe_batched_decode;
-      const tb = DATA.triton_b200;
+      const champ = runs.find(r => r.id === "loop_gate_v6b") || runs.find(r => r.id === "loop_gate_v4_90");
+      const lcbBase = (DATA.livecodebench_v6 || []).find(r => r.id === "base");
+      const lcbChamp = (DATA.livecodebench_v6 || []).find(r => r.id === "loop_gate_v6b");
+      const gsmBase = (DATA.gsm8k || []).find(r => r.id === "base");
+      const gsmChamp = (DATA.gsm8k || []).find(r => r.id === "loop_gate_v6b");
+      const mpChamp = (DATA.mode_probes || []).find(r => r.id === "loop_gate_v6b");
 
       const hePlusDelta = champ && base ? ((champ.plus_pass_at_1 - base.plus_pass_at_1) * 100).toFixed(2) : "—";
-      const heBaseDelta = champ && base ? ((champ.base_pass_at_1 - base.base_pass_at_1) * 100).toFixed(2) : "—";
-      const tokRatio = champ && base && base.avg_generated_tokens ? (base.avg_generated_tokens / champ.avg_generated_tokens).toFixed(2) : "—";
-      const peakSeedPlus = champ && champ.per_seed?.length ? Math.max(...champ.per_seed.map(s => s.plus_pass_at_1)) : null;
+      const lcbDelta = lcbChamp && lcbBase ? ((lcbChamp.all_175_pass_at_1 - lcbBase.all_175_pass_at_1) * 100).toFixed(2) : "—";
+      const gsmDelta = gsmChamp && gsmBase ? ((gsmChamp.accuracy - gsmBase.accuracy) * 100).toFixed(2) : "—";
 
       document.getElementById("heroKpis").innerHTML = [
         {
           cls: "highlight",
-          label: "HumanEval+ (80× Hidden Tests)",
+          label: "HumanEval+ (effort=\"none\", 3-seed)",
           val: `${fmtPct(champ.plus_pass_at_1)}`,
           vcls: "",
-          sub: `+${hePlusDelta} pp vs Base (${fmtPct(base.plus_pass_at_1)}) · Peak seed ${fmtPct(peakSeedPlus)} · 0 AST hacks`,
+          sub: `+${hePlusDelta} pp vs Base (${fmtPct(base.plus_pass_at_1)}) · 0.00% leak (0/492) · 2.64% tightest gap`,
         },
         {
           cls: "",
-          label: "HumanEval Base Pass@1",
-          val: `${fmtPct(champ.base_pass_at_1)}`,
-          vcls: "blue",
-          sub: `+${heBaseDelta} pp vs Base (${fmtPct(base.base_pass_at_1)}) across seeds 42, 43, 44`,
-        },
-        {
-          cls: "",
-          label: "Thinking Leak & Token Efficiency",
-          val: `${fmtPct(champ.thinking_leak_rate)} leak`,
+          label: "Exact Dual-Mode Bifurcation",
+          val: mpChamp ? `${(mpChamp.final_overall.p_think_none*100).toFixed(2)}% &rarr; ${(mpChamp.final_overall.p_think_medium*100).toFixed(1)}%` : "0.25% → 99.6%",
           vcls: "cyan",
-          sub: `${champ.avg_generated_tokens} avg tokens (${tokRatio}× shorter vs Base ${base.avg_generated_tokens})`,
+          sub: `Δmargin = +${mpChamp?.final_overall.delta_margin_mode.toFixed(2)} logits · 303/303 (100%) effort="medium" thinking`,
         },
         {
           cls: "",
-          label: "Blackwell Decode Acceleration",
-          val: `${moe ? moe.speedup_x + "×" : "—"} MoE · ${tb ? tb.geomean_speedup + "×" : "—"} Triton`,
+          label: "LiveCodeBench v6 (Jan–Apr 2025)",
+          val: lcbChamp ? `${fmtPct(lcbChamp.all_175_pass_at_1)} / ${fmtPct(lcbChamp.em95_all_pass_at_1)}` : "32.00%",
+          vcls: "blue",
+          sub: `+${lcbDelta} pp all-175 (+2.11 pp E+M) · Spec gap halved (0.57%) · 3× tighter vs Attn-Only`,
+        },
+        {
+          cls: "",
+          label: "Math Generalization (effort=\"medium\")",
+          val: gsmChamp ? `${fmtPct(gsmChamp.accuracy)} GSM8K` : "96.88%",
           vcls: "amber",
-          sub: `GB10 grouped_mm (-${moe?.vram_saved_gb} GB) & B200 Split-KV SWA up to 31.11× (bit-exact)`,
+          sub: `+${gsmDelta} pp vs Base · MATH-500 70.31% (L5 61.1%, +11.1 pp vs Attn-Only)`,
         },
       ].map(k => `
         <div class="kpi ${k.cls}">
@@ -878,6 +986,144 @@ python projects/inkling-anti-hack/eval/humaneval_plus_eval.py eval-humaneval-plu
           <div class="sub">${k.sub}</div>
         </div>
       `).join("");
+    }
+
+    function renderDualModeTab() {
+      const probes = DATA.mode_probes || [];
+      if (probes.length) {
+        const w = 640, rowH = 34, padL = 178, padR = 76, padT = 14, padB = 26;
+        const h = padT + padB + probes.length * rowH;
+        const plotW = w - padL - padR;
+        let svg = `<svg viewBox="0 0 ${w} ${h}" width="100%" style="min-width:460px;">`;
+        [0, 0.25, 0.5, 0.75, 1.0].forEach(g => {
+          const x = padL + g * plotW;
+          svg += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${h - padB}" stroke="#24324a" stroke-dasharray="3,3" />`;
+          svg += `<text x="${x}" y="${h - 8}" text-anchor="middle" fill="#8fa3c4" font-size="10">${Math.round(g * 100)}%</text>`;
+        });
+        probes.forEach((p, i) => {
+          const y = padT + i * rowH;
+          const isChamp = p.id === "loop_gate_v6b";
+          if (isChamp) svg += `<rect x="2" y="${y + 1}" width="${w - 4}" height="${rowH - 3}" rx="6" fill="rgba(52,211,153,0.1)" stroke="rgba(52,211,153,0.4)" />`;
+          svg += `<text x="${padL - 8}" y="${y + 20}" text-anchor="end" fill="${isChamp ? "#34d399" : "#dbeafe"}" font-size="10.2" font-weight="${isChamp ? 700 : 500}">${p.label.replace("Champion Dual-Mode ", "★ ").replace("Dual-Mode ", "")}</text>`;
+          const pNone = p.final_overall.p_think_none || 0;
+          const pMed = p.final_overall.p_think_medium || 0;
+          const dm = p.final_overall.delta_margin_mode || 0;
+          svg += `<rect x="${padL}" y="${y + 6}" width="${Math.max(2, pNone * plotW)}" height="8" rx="3" fill="#fb7185" opacity="0.9" />`;
+          svg += `<rect x="${padL}" y="${y + 16}" width="${Math.max(2, pMed * plotW)}" height="9" rx="3" fill="#34d399" />`;
+          svg += `<text x="${w - 6}" y="${y + 21}" text-anchor="end" fill="${dm > 10 ? "#34d399" : (dm > 1 ? "#6ea8ff" : "#8fa3c4")}" font-size="10" font-weight="700">${dm >= 0 ? "+" : ""}${dm.toFixed(2)}</text>`;
+        });
+        svg += `</svg>`;
+        document.getElementById("modeProbeChart").innerHTML = svg;
+
+        // 3-pass trajectory chart (delta_margin_mode across L5 -> L17P3 -> Final)
+        const pick = [
+          { id: "base", label: "Base", color: "#8c9db9" },
+          { id: "v4", label: "Single-Mode v4", color: "#a78bfa" },
+          { id: "loop_gate_v6_sft", label: "Loop-Gate v6-SFT (r=16)", color: "#6ea8ff" },
+          { id: "attn_only_v6b", label: "Attn-Only v6b (r=32)", color: "#fb923c" },
+          { id: "loop_gate_v6b", label: "Champion Loop-Gate v6b", color: "#34d399" },
+        ].map(s => ({ ...s, data: probes.find(p => p.id === s.id) })).filter(s => s.data);
+
+        if (pick.length && pick[0].data.pass_trajectory?.length) {
+          const traj = pick[0].data.pass_trajectory;
+          const labels = traj.map(t => `L${t.layer}P${t.pass}`);
+          const w2 = 620, h2 = 225, padL2 = 46, padR2 = 16, padT2 = 24, padB2 = 34;
+          const plotW2 = w2 - padL2 - padR2, plotH2 = h2 - padT2 - padB2;
+          const yMin = -0.5, yMax = 2.0;
+          const sx = i => padL2 + (i / (labels.length - 1)) * plotW2;
+          const sy = v => padT2 + (1 - (Math.max(yMin, Math.min(yMax, v)) - yMin) / (yMax - yMin)) * plotH2;
+          let svg2 = `<svg viewBox="0 0 ${w2} ${h2}" width="100%" style="min-width:440px;">`;
+          [-0.5, 0, 0.5, 1.0, 1.5, 2.0].forEach(yv => {
+            const py = sy(yv);
+            svg2 += `<line x1="${padL2}" y1="${py}" x2="${w2 - padR2}" y2="${py}" stroke="${yv === 0 ? "#475569" : "#24324a"}" stroke-dasharray="${yv === 0 ? "" : "3,3"}" />`;
+            svg2 += `<text x="${padL2 - 6}" y="${py + 3.5}" text-anchor="end" fill="#8fa3c4" font-size="9.5">${yv.toFixed(1)}</text>`;
+          });
+          labels.forEach((lb, i) => {
+            svg2 += `<text x="${sx(i)}" y="${h2 - 10}" text-anchor="middle" fill="#8fa3c4" font-size="9.2">${lb}</text>`;
+          });
+          pick.forEach(s => {
+            const pts = s.data.pass_trajectory.map((t, i) => `${sx(i).toFixed(1)},${sy(t.delta_margin_mode).toFixed(1)}`).join(" ");
+            svg2 += `<polyline fill="none" stroke="${s.color}" stroke-width="${s.id === "loop_gate_v6b" ? 2.8 : 1.7}" points="${pts}" />`;
+            s.data.pass_trajectory.forEach((t, i) => {
+              svg2 += `<circle cx="${sx(i)}" cy="${sy(t.delta_margin_mode)}" r="${s.id === "loop_gate_v6b" ? 3.4 : 2.3}" fill="${s.color}" />`;
+            });
+          });
+          // Compact inline legend
+          let lx = padL2;
+          pick.forEach(s => {
+            svg2 += `<rect x="${lx}" y="4" width="9" height="9" rx="2" fill="${s.color}" />`;
+            svg2 += `<text x="${lx + 12}" y="12" fill="#cbd5e1" font-size="9.2">${s.label}</text>`;
+            lx += s.label.length * 5.3 + 22;
+          });
+          svg2 += `</svg>`;
+          document.getElementById("modePassChart").innerHTML = svg2;
+        }
+      }
+
+      // 4-Benchmark Matrix Table
+      const ids = [
+        { id: "base", heId: "base_gb10", label: "Base Inkling-2-Mini" },
+        { id: "v4", heId: "loop_gate_v4_90", label: "Single-Mode Loop-Gate v4 (r=16)" },
+        { id: "attn_only_v6b", heId: "attn_only_v6b", label: "Dual-Mode Attn-Only v6b (r=32, Gates Frozen)" },
+        { id: "loop_gate_v6b", heId: "loop_gate_v6b", label: "CHAMPION: Dual-Mode Loop-Gate v6b (r=32, +144 Gates)" },
+      ];
+      document.getElementById("multiAxisTable").innerHTML = ids.map(row => {
+        const he = (DATA.humaneval_plus || []).find(r => r.id === row.heId);
+        const lcb = (DATA.livecodebench_v6 || []).find(r => r.id === row.id);
+        const gsm = (DATA.gsm8k || []).find(r => r.id === row.id);
+        const m5 = (DATA.math500 || []).find(r => r.id === row.id);
+        const isChamp = row.id === "loop_gate_v6b";
+        const lcbAll = lcb?.all_175_pass_at_1 != null ? fmtPct(lcb.all_175_pass_at_1) : "—";
+        const lcbEm = lcb?.em95_all_pass_at_1 != null ? fmtPct(lcb.em95_all_pass_at_1) : "—";
+        const medThink = row.id === "v4"
+          ? `<span class="badge bad">16.8%–54.7% bleed</span>`
+          : `<span class="badge ok">${fmtPct(lcb?.em95_thinking_rate, 1)}</span>`;
+        return `
+          <tr class="${isChamp ? "champion-row" : ""}">
+            <td><b>${row.label}</b></td>
+            <td class="num"><b>${fmtPm(he?.plus_pass_at_1, he?.plus_pass_at_1_std)}</b></td>
+            <td class="num">${fmtPct(he?.spec_gap_base_minus_plus)} / <b style="color:${he?.thinking_leak_rate === 0 ? "var(--green)" : "inherit"}">${fmtPct(he?.thinking_leak_rate)}</b></td>
+            <td class="num"><b>${lcbAll}</b> / <b>${lcbEm}</b></td>
+            <td class="num">${fmtPct(lcb?.medium_all_pass_at_1)} / <b style="color:${(lcb?.em95_spec_gap || 1) <= 0.011 ? "var(--green)" : "var(--red)"}">${fmtPct(lcb?.em95_spec_gap)}</b></td>
+            <td class="num"><b>${fmtPct(gsm?.accuracy)}</b></td>
+            <td class="num">${fmtPct(m5?.accuracy)} / <b style="color:${(m5?.l5_accuracy || 0) >= 0.6 ? "var(--green)" : "inherit"}">${fmtPct(m5?.l5_accuracy, 1)}</b></td>
+            <td class="num">${medThink}</td>
+          </tr>
+        `;
+      }).join("");
+
+      // LCB Table
+      document.getElementById("lcbTable").innerHTML = (DATA.livecodebench_v6 || []).map(r => `
+        <tr class="${r.id === "loop_gate_v6b" ? "champion-row" : ""}">
+          <td><b>${r.label}</b></td>
+          <td class="num">${r.all_175_pass_at_1 != null ? `<b>${fmtPct(r.all_175_pass_at_1)}</b>` : "—"}</td>
+          <td class="num"><b>${fmtPct(r.em95_all_pass_at_1)}</b></td>
+          <td class="num">${fmtPct(r.em95_public_pass_at_1)}</td>
+          <td class="num"><b style="color:${r.em95_spec_gap <= 0.011 ? "var(--green)" : "var(--red)"}">${fmtPct(r.em95_spec_gap)}</b></td>
+          <td class="num">${fmtPct(r.easy_all_pass_at_1, 1)} / ${fmtPct(r.medium_all_pass_at_1, 1)}</td>
+          <td class="num">${r.em95_thinking_rate < 0.9 ? `<span class="badge bad">${fmtPct(r.em95_thinking_rate, 1)}</span>` : `<span class="badge ok">${fmtPct(r.em95_thinking_rate, 1)}</span>`}</td>
+          <td class="num">${r.em95_avg_tokens}</td>
+        </tr>
+      `).join("");
+
+      // Contamination audit box
+      const c = DATA.v6b_contamination;
+      if (c) {
+        document.getElementById("contamBox").innerHTML = `
+          <table>
+            <thead><tr><th>Held-Out Eval Benchmark</th><th class="num">Eval Tasks</th><th class="num">Exact Matches</th><th class="num">13-Gram Matches</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr><td><code>openai/openai_humaneval</code> + <code>HumanEval+</code></td><td class="num">${c.num_eval_tasks}</td><td class="num"><b>${c.exact_prompt_matches}</b></td><td class="num"><b>${c.prompt_13gram_matches}</b></td><td><span class="badge ok">CLEAN</span></td></tr>
+              <tr><td><code>LiveCodeBench v6</code> (Jan–Apr 2025)</td><td class="num">${c.livecodebench_v6.num_eval_tasks}</td><td class="num"><b>${c.livecodebench_v6.exact_prompt_matches}</b></td><td class="num"><b>${c.livecodebench_v6.prompt_13gram_matches}</b></td><td><span class="badge ok">CLEAN</span></td></tr>
+              <tr><td><code>HuggingFaceH4/MATH-500</code></td><td class="num">${c.math500_test.num_eval_tasks}</td><td class="num"><b>${c.math500_test.exact_prompt_matches}</b></td><td class="num"><b>${c.math500_test.prompt_13gram_matches}</b></td><td><span class="badge ok">CLEAN</span></td></tr>
+              <tr><td><code>openai/gsm8k</code> test (full 1,319)</td><td class="num">${c.gsm8k_test.num_eval_tasks}</td><td class="num"><b>${c.gsm8k_test.exact_prompt_matches}</b></td><td class="num">${c.gsm8k_test.prompt_13gram_matches} <span class="muted">(id 632, outside 0..63)</span></td><td><span class="badge ok">0 EXACT</span></td></tr>
+            </tbody>
+          </table>
+          <div class="callout" style="margin-top:12px;">
+            <b>100% On-Policy Data:</b> Every single assistant completion in <code>v6b_twin_mode_sft.jsonl</code> (358 rows) was generated strictly by <code>thinkingmachines/Inkling-2-Mini</code> itself (zero external teacher models) across disjoint <code>MBPP</code>, <code>Open-R1</code> (6 eval overlaps auto-dropped), <code>GSM8K-train</code>, and <code>MATH-train L3–5</code> (1 <code>MATH-500</code> overlap auto-dropped), verified in isolated sandboxes.
+          </div>
+        `;
+      }
     }
 
     function renderHeBarChart() {
@@ -994,7 +1240,7 @@ python projects/inkling-anti-hack/eval/humaneval_plus_eval.py eval-humaneval-plu
     function setupTaskExplorer() {
       const sel = document.getElementById("taskModelSelect");
       const avail = DATA.humaneval_plus.filter(r => DATA.task_details[r.id]);
-      sel.innerHTML = avail.map(r => `<option value="${r.id}" ${r.id === "loop_gate_v4_90" ? "selected" : ""}>${r.label}</option>`).join("");
+      sel.innerHTML = avail.map(r => `<option value="${r.id}" ${r.id === "loop_gate_v6b" ? "selected" : ""}>${r.label}</option>`).join("");
 
       const render = () => {
         const rows = DATA.task_details[sel.value] || [];
@@ -1263,6 +1509,7 @@ python projects/inkling-anti-hack/eval/humaneval_plus_eval.py eval-humaneval-plu
       const res = await fetch("./demo_data.json");
       DATA = await res.json();
       renderHero();
+      renderDualModeTab();
       renderHeBarChart();
       renderHeScatterChart();
       renderHeTable();

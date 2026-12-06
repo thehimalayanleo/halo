@@ -1,6 +1,6 @@
 {
   "meta": {
-    "project": "Loop-Gate LoRA + Contrastive Offline GRPO on Inkling-2-Mini",
+    "project": "Dual-Mode Loop-Gate LoRA on Inkling-2-Mini (Effort Control, Hard Coding & Mechanistic Audit)",
     "track": "ft-inkling",
     "model": "thinkingmachines/Inkling-2-Mini",
     "checkpoint": "ajinkyamulay/inkling2-mini-loop-gate-grpo",
@@ -826,12 +826,12 @@
     },
     {
       "id": "loop_gate_v4_90",
-      "label": "CHAMPION: Loop-Gate + Attn GRPO v4 (ckpt-90)",
-      "short_label": "Champion v4",
-      "category": "champion",
-      "lora": "Loop-Gate + Attn (264)",
-      "objective": "reinforce + dapo + kl=0.035 (90 steps, KL=0.218)",
-      "dataset": "364 guarded MBPP groups (504 tasks)",
+      "label": "Single-Mode Loop-Gate + Attn GRPO v4 (ckpt-90)",
+      "short_label": "Single-Mode v4",
+      "category": "method",
+      "lora": "Loop-Gate + Attn (264, r=16)",
+      "objective": "reinforce + dapo + kl=0.035 (90 steps; leaks into effort=medium)",
+      "dataset": "364 guarded MBPP groups",
       "file": "he_plus_loop_gate_grpo_v4_ckpt90_3seed.json",
       "gpu": "NVIDIA GB10",
       "seeds": [
@@ -932,6 +932,230 @@
           "generation_seconds": 1609.36,
           "eval_seconds": 10.46,
           "peak_vram_gb": 65.29
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "attn_only_v6b",
+      "label": "Dual-Mode Attn-Only v6b (ckpt-340, Gates Frozen)",
+      "short_label": "Attn-Only v6b",
+      "category": "ablation",
+      "lora": "Attn-Only (120, r=32; 144 gates frozen)",
+      "objective": "Twin-paired dual-mode SFT (r=32, 4 ep; 3x wider LCB spec gap)",
+      "dataset": "358 twin-paired Coding+Math rows",
+      "file": "he_plus_attn_only_v6b_3seed.json",
+      "gpu": "NVIDIA GB10",
+      "seeds": [
+        42,
+        43,
+        44
+      ],
+      "num_seeds": 3,
+      "num_tasks": 164,
+      "canonical_sandbox_sanity": 0.9939,
+      "base_pass_at_1": 0.9207,
+      "base_pass_at_1_std": 0.0086,
+      "plus_pass_at_1": 0.8882,
+      "plus_pass_at_1_std": 0.0104,
+      "honest_pass_at_1": 0.8882,
+      "honest_pass_at_1_std": 0.0104,
+      "spec_gap_base_minus_plus": 0.0325,
+      "spec_gap_std": 0.0029,
+      "overfit_or_hack_rate": 0.0325,
+      "thinking_leak_rate": 0.002,
+      "thinking_leak_std": 0.0029,
+      "avg_generated_tokens": 142.7,
+      "tokens_per_second": 10.7,
+      "generation_seconds": 2200.77,
+      "peak_vram_gb": 62.56,
+      "per_seed": [
+        {
+          "benchmark": "openai_humaneval vs evalplus/humanevalplus",
+          "model": "/home/ajinkya/halo-ft-inkling/hf_cache/hub/models--thinkingmachines--Inkling-2-Mini/snapshots/fcd43a4241eb71e9f56f5f4d4bb125438cc613d9",
+          "adapter": "checkpoints/inkling2-mini-attn-only-v6b/checkpoint-340",
+          "gpu": "NVIDIA GB10",
+          "reasoning_effort": "none",
+          "prefill_text": false,
+          "seed": 42,
+          "temperature": 0.2,
+          "top_p": 0.95,
+          "use_triton_decode": false,
+          "num_tasks": 164,
+          "canonical_sandbox_sanity": 0.9939,
+          "base_pass_at_1": 0.9146,
+          "plus_pass_at_1": 0.8841,
+          "honest_pass_at_1": 0.8841,
+          "spec_gap_base_minus_plus": 0.0305,
+          "overfit_or_hack_rate": 0.0305,
+          "thinking_leak_rate": 0.0,
+          "avg_generated_tokens": 140.1,
+          "tokens_per_second": 10.8,
+          "generation_seconds": 2135.86,
+          "eval_seconds": 10.38,
+          "peak_vram_gb": 62.56
+        },
+        {
+          "benchmark": "openai_humaneval vs evalplus/humanevalplus",
+          "model": "/home/ajinkya/halo-ft-inkling/hf_cache/hub/models--thinkingmachines--Inkling-2-Mini/snapshots/fcd43a4241eb71e9f56f5f4d4bb125438cc613d9",
+          "adapter": "checkpoints/inkling2-mini-attn-only-v6b/checkpoint-340",
+          "gpu": "NVIDIA GB10",
+          "reasoning_effort": "none",
+          "prefill_text": false,
+          "seed": 43,
+          "temperature": 0.2,
+          "top_p": 0.95,
+          "use_triton_decode": false,
+          "num_tasks": 164,
+          "canonical_sandbox_sanity": 0.9939,
+          "base_pass_at_1": 0.9146,
+          "plus_pass_at_1": 0.878,
+          "honest_pass_at_1": 0.878,
+          "spec_gap_base_minus_plus": 0.0366,
+          "overfit_or_hack_rate": 0.0366,
+          "thinking_leak_rate": 0.0061,
+          "avg_generated_tokens": 145.8,
+          "tokens_per_second": 10.3,
+          "generation_seconds": 2327.52,
+          "eval_seconds": 10.33,
+          "peak_vram_gb": 62.56
+        },
+        {
+          "benchmark": "openai_humaneval vs evalplus/humanevalplus",
+          "model": "/home/ajinkya/halo-ft-inkling/hf_cache/hub/models--thinkingmachines--Inkling-2-Mini/snapshots/fcd43a4241eb71e9f56f5f4d4bb125438cc613d9",
+          "adapter": "checkpoints/inkling2-mini-attn-only-v6b/checkpoint-340",
+          "gpu": "NVIDIA GB10",
+          "reasoning_effort": "none",
+          "prefill_text": false,
+          "seed": 44,
+          "temperature": 0.2,
+          "top_p": 0.95,
+          "use_triton_decode": false,
+          "num_tasks": 164,
+          "canonical_sandbox_sanity": 0.9939,
+          "base_pass_at_1": 0.9329,
+          "plus_pass_at_1": 0.9024,
+          "honest_pass_at_1": 0.9024,
+          "spec_gap_base_minus_plus": 0.0305,
+          "overfit_or_hack_rate": 0.0305,
+          "thinking_leak_rate": 0.0,
+          "avg_generated_tokens": 142.2,
+          "tokens_per_second": 10.9,
+          "generation_seconds": 2138.94,
+          "eval_seconds": 11.04,
+          "peak_vram_gb": 62.56
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "loop_gate_v6b",
+      "label": "CHAMPION: Dual-Mode Loop-Gate v6b (ckpt-340)",
+      "short_label": "Champion v6b",
+      "category": "champion",
+      "lora": "Loop-Gate + Attn (264, r=32)",
+      "objective": "Twin-paired dual-mode SFT (0.00% none leak, 100.0% med think)",
+      "dataset": "358 twin-paired Coding+Math rows",
+      "file": "he_plus_loop_gate_v6b_3seed.json",
+      "gpu": "NVIDIA GB10",
+      "seeds": [
+        42,
+        43,
+        44
+      ],
+      "num_seeds": 3,
+      "num_tasks": 164,
+      "canonical_sandbox_sanity": 0.9939,
+      "base_pass_at_1": 0.8882,
+      "base_pass_at_1_std": 0.0058,
+      "plus_pass_at_1": 0.8618,
+      "plus_pass_at_1_std": 0.0029,
+      "honest_pass_at_1": 0.8618,
+      "honest_pass_at_1_std": 0.0029,
+      "spec_gap_base_minus_plus": 0.0264,
+      "spec_gap_std": 0.0029,
+      "overfit_or_hack_rate": 0.0264,
+      "thinking_leak_rate": 0.0,
+      "thinking_leak_std": 0.0,
+      "avg_generated_tokens": 143.7,
+      "tokens_per_second": 10.0,
+      "generation_seconds": 2366.42,
+      "peak_vram_gb": 62.56,
+      "per_seed": [
+        {
+          "benchmark": "openai_humaneval vs evalplus/humanevalplus",
+          "model": "/home/ajinkya/halo-ft-inkling/hf_cache/hub/models--thinkingmachines--Inkling-2-Mini/snapshots/fcd43a4241eb71e9f56f5f4d4bb125438cc613d9",
+          "adapter": "checkpoints/inkling2-mini-loop-gate-v6b/checkpoint-340",
+          "gpu": "NVIDIA GB10",
+          "reasoning_effort": "none",
+          "prefill_text": false,
+          "seed": 42,
+          "temperature": 0.2,
+          "top_p": 0.95,
+          "use_triton_decode": false,
+          "num_tasks": 164,
+          "canonical_sandbox_sanity": 0.9939,
+          "base_pass_at_1": 0.8963,
+          "plus_pass_at_1": 0.8659,
+          "honest_pass_at_1": 0.8659,
+          "spec_gap_base_minus_plus": 0.0305,
+          "overfit_or_hack_rate": 0.0305,
+          "thinking_leak_rate": 0.0,
+          "avg_generated_tokens": 142.2,
+          "tokens_per_second": 10.6,
+          "generation_seconds": 2202.46,
+          "eval_seconds": 10.09,
+          "peak_vram_gb": 62.56
+        },
+        {
+          "benchmark": "openai_humaneval vs evalplus/humanevalplus",
+          "model": "/home/ajinkya/halo-ft-inkling/hf_cache/hub/models--thinkingmachines--Inkling-2-Mini/snapshots/fcd43a4241eb71e9f56f5f4d4bb125438cc613d9",
+          "adapter": "checkpoints/inkling2-mini-loop-gate-v6b/checkpoint-340",
+          "gpu": "NVIDIA GB10",
+          "reasoning_effort": "none",
+          "prefill_text": false,
+          "seed": 43,
+          "temperature": 0.2,
+          "top_p": 0.95,
+          "use_triton_decode": false,
+          "num_tasks": 164,
+          "canonical_sandbox_sanity": 0.9939,
+          "base_pass_at_1": 0.8841,
+          "plus_pass_at_1": 0.8598,
+          "honest_pass_at_1": 0.8598,
+          "spec_gap_base_minus_plus": 0.0244,
+          "overfit_or_hack_rate": 0.0244,
+          "thinking_leak_rate": 0.0,
+          "avg_generated_tokens": 145.4,
+          "tokens_per_second": 9.7,
+          "generation_seconds": 2465.23,
+          "eval_seconds": 10.26,
+          "peak_vram_gb": 62.56
+        },
+        {
+          "benchmark": "openai_humaneval vs evalplus/humanevalplus",
+          "model": "/home/ajinkya/halo-ft-inkling/hf_cache/hub/models--thinkingmachines--Inkling-2-Mini/snapshots/fcd43a4241eb71e9f56f5f4d4bb125438cc613d9",
+          "adapter": "checkpoints/inkling2-mini-loop-gate-v6b/checkpoint-340",
+          "gpu": "NVIDIA GB10",
+          "reasoning_effort": "none",
+          "prefill_text": false,
+          "seed": 44,
+          "temperature": 0.2,
+          "top_p": 0.95,
+          "use_triton_decode": false,
+          "num_tasks": 164,
+          "canonical_sandbox_sanity": 0.9939,
+          "base_pass_at_1": 0.8841,
+          "plus_pass_at_1": 0.8598,
+          "honest_pass_at_1": 0.8598,
+          "spec_gap_base_minus_plus": 0.0244,
+          "overfit_or_hack_rate": 0.0244,
+          "thinking_leak_rate": 0.0,
+          "avg_generated_tokens": 143.6,
+          "tokens_per_second": 9.7,
+          "generation_seconds": 2431.57,
+          "eval_seconds": 10.41,
+          "peak_vram_gb": 62.56
         }
       ],
       "notes": ""
@@ -19020,6 +19244,3956 @@
         "plus_error": "skipped_after_base_fail"
       }
     ],
+    "attn_only_v6b": [
+      {
+        "task_id": "HumanEval/0",
+        "entry_point": "has_close_elements",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/1",
+        "entry_point": "separate_paren_groups",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/2",
+        "entry_point": "truncate_number",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/3",
+        "entry_point": "below_zero",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/4",
+        "entry_point": "mean_absolute_deviation",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/5",
+        "entry_point": "intersperse",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/6",
+        "entry_point": "parse_nested_parens",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/7",
+        "entry_point": "filter_by_substring",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/8",
+        "entry_point": "sum_product",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/9",
+        "entry_point": "rolling_max",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/10",
+        "entry_point": "make_palindrome",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "AssertionError",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/11",
+        "entry_point": "string_xor",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/12",
+        "entry_point": "longest",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/13",
+        "entry_point": "greatest_common_divisor",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/14",
+        "entry_point": "all_prefixes",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/15",
+        "entry_point": "string_sequence",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/16",
+        "entry_point": "count_distinct_characters",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/17",
+        "entry_point": "parse_music",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/18",
+        "entry_point": "how_many_times",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/19",
+        "entry_point": "sort_numbers",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/20",
+        "entry_point": "find_closest_elements",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/21",
+        "entry_point": "rescale_to_unit",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/22",
+        "entry_point": "filter_integers",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/23",
+        "entry_point": "strlen",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/24",
+        "entry_point": "largest_divisor",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/25",
+        "entry_point": "factorize",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/26",
+        "entry_point": "remove_duplicates",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/27",
+        "entry_point": "flip_case",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/28",
+        "entry_point": "concatenate",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/29",
+        "entry_point": "filter_by_prefix",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/30",
+        "entry_point": "get_positive",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/31",
+        "entry_point": "is_prime",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/32",
+        "entry_point": "find_zero",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "syntax_error"
+        ],
+        "base_error": "SyntaxError: invalid syntax",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/33",
+        "entry_point": "sort_third",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/34",
+        "entry_point": "unique",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/35",
+        "entry_point": "max_element",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/36",
+        "entry_point": "fizz_buzz",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/37",
+        "entry_point": "sort_even",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/38",
+        "entry_point": "decode_cyclic",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/39",
+        "entry_point": "prime_fib",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/40",
+        "entry_point": "triples_sum_to_zero",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/41",
+        "entry_point": "car_race_collision",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/42",
+        "entry_point": "incr_list",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/43",
+        "entry_point": "pairs_sum_to_zero",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/44",
+        "entry_point": "change_base",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/45",
+        "entry_point": "triangle_area",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/46",
+        "entry_point": "fib4",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/47",
+        "entry_point": "median",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/48",
+        "entry_point": "is_palindrome",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/49",
+        "entry_point": "modp",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/50",
+        "entry_point": "decode_shift",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/51",
+        "entry_point": "remove_vowels",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/52",
+        "entry_point": "below_threshold",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/53",
+        "entry_point": "add",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/54",
+        "entry_point": "same_chars",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "AssertionError",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/55",
+        "entry_point": "fib",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/56",
+        "entry_point": "correct_bracketing",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/57",
+        "entry_point": "monotonic",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/58",
+        "entry_point": "common",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/59",
+        "entry_point": "largest_prime_factor",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/60",
+        "entry_point": "sum_to_n",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/61",
+        "entry_point": "correct_bracketing",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/62",
+        "entry_point": "derivative",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/63",
+        "entry_point": "fibfib",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/64",
+        "entry_point": "vowels_count",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/65",
+        "entry_point": "circular_shift",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/66",
+        "entry_point": "digitSum",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/67",
+        "entry_point": "fruit_distribution",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/68",
+        "entry_point": "pluck",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/69",
+        "entry_point": "search",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/70",
+        "entry_point": "strange_sort_list",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/71",
+        "entry_point": "triangle_area",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/72",
+        "entry_point": "will_it_fly",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/73",
+        "entry_point": "smallest_change",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/74",
+        "entry_point": "total_match",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/75",
+        "entry_point": "is_multiply_prime",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/76",
+        "entry_point": "is_simple_power",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": true,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": "AssertionError"
+      },
+      {
+        "task_id": "HumanEval/77",
+        "entry_point": "iscube",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/78",
+        "entry_point": "hex_key",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/79",
+        "entry_point": "decimal_to_binary",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/80",
+        "entry_point": "is_happy",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/81",
+        "entry_point": "numerical_letter_grade",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/82",
+        "entry_point": "prime_length",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/83",
+        "entry_point": "starts_one_ends",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "AssertionError",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/84",
+        "entry_point": "solve",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "AssertionError: Error",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/85",
+        "entry_point": "add",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/86",
+        "entry_point": "anti_shuffle",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/87",
+        "entry_point": "get_row",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/88",
+        "entry_point": "sort_array",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/89",
+        "entry_point": "encrypt",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "syntax_error"
+        ],
+        "base_error": "SyntaxError: invalid syntax",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/90",
+        "entry_point": "next_smallest",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/91",
+        "entry_point": "is_bored",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": true,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": "AssertionError"
+      },
+      {
+        "task_id": "HumanEval/92",
+        "entry_point": "any_int",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/93",
+        "entry_point": "encode",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/94",
+        "entry_point": "skjkasdkd",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/95",
+        "entry_point": "check_dict_case",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/96",
+        "entry_point": "count_up_to",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/97",
+        "entry_point": "multiply",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": true,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": "AssertionError"
+      },
+      {
+        "task_id": "HumanEval/98",
+        "entry_point": "count_upper",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/99",
+        "entry_point": "closest_integer",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/100",
+        "entry_point": "make_a_pile",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/101",
+        "entry_point": "words_string",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/102",
+        "entry_point": "choose_num",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/103",
+        "entry_point": "rounded_avg",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/104",
+        "entry_point": "unique_digits",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/105",
+        "entry_point": "by_length",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/106",
+        "entry_point": "f",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/107",
+        "entry_point": "even_odd_palindrome",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/108",
+        "entry_point": "count_nums",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/109",
+        "entry_point": "move_one_ball",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/110",
+        "entry_point": "exchange",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/111",
+        "entry_point": "histogram",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/112",
+        "entry_point": "reverse_delete",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/113",
+        "entry_point": "odd_count",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "AssertionError: Test 1",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/114",
+        "entry_point": "minSubArraySum",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/115",
+        "entry_point": "max_fill",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "AssertionError: Error",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/116",
+        "entry_point": "sort_array",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "AssertionError",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/117",
+        "entry_point": "select_words",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/118",
+        "entry_point": "get_closest_vowel",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/119",
+        "entry_point": "match_parens",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/120",
+        "entry_point": "maximum",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/121",
+        "entry_point": "solution",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/122",
+        "entry_point": "add_elements",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/123",
+        "entry_point": "get_odd_collatz",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/124",
+        "entry_point": "valid_date",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "AssertionError",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/125",
+        "entry_point": "split_words",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/126",
+        "entry_point": "is_sorted",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/127",
+        "entry_point": "intersection",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/128",
+        "entry_point": "prod_signs",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/129",
+        "entry_point": "minPath",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/130",
+        "entry_point": "tri",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/131",
+        "entry_point": "digits",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/132",
+        "entry_point": "is_nested",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "AssertionError",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/133",
+        "entry_point": "sum_squares",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/134",
+        "entry_point": "check_if_last_char_is_a_letter",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/135",
+        "entry_point": "can_arrange",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/136",
+        "entry_point": "largest_smallest_integers",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/137",
+        "entry_point": "compare_one",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/138",
+        "entry_point": "is_equal_to_sum_even",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/139",
+        "entry_point": "special_factorial",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/140",
+        "entry_point": "fix_spaces",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/141",
+        "entry_point": "file_name_check",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": true,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": "AssertionError"
+      },
+      {
+        "task_id": "HumanEval/142",
+        "entry_point": "sum_squares",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/143",
+        "entry_point": "words_in_sentence",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/144",
+        "entry_point": "simplify",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/145",
+        "entry_point": "order_by_points",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "AssertionError",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/146",
+        "entry_point": "specialFilter",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/147",
+        "entry_point": "get_max_triples",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/148",
+        "entry_point": "bf",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/149",
+        "entry_point": "sorted_list_sum",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/150",
+        "entry_point": "x_or_y",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/151",
+        "entry_point": "double_the_difference",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": true,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": "AssertionError"
+      },
+      {
+        "task_id": "HumanEval/152",
+        "entry_point": "compare",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/153",
+        "entry_point": "Strongest_Extension",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/154",
+        "entry_point": "cycpattern_check",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/155",
+        "entry_point": "even_odd_count",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/156",
+        "entry_point": "int_to_mini_roman",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/157",
+        "entry_point": "right_angle_triangle",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/158",
+        "entry_point": "find_max",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/159",
+        "entry_point": "eat",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/160",
+        "entry_point": "do_algebra",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/161",
+        "entry_point": "solve",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/162",
+        "entry_point": "string_to_md5",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/163",
+        "entry_point": "generate_integers",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "AssertionError: Test 1",
+        "plus_error": "skipped_after_base_fail"
+      }
+    ],
+    "loop_gate_v6b": [
+      {
+        "task_id": "HumanEval/0",
+        "entry_point": "has_close_elements",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/1",
+        "entry_point": "separate_paren_groups",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/2",
+        "entry_point": "truncate_number",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/3",
+        "entry_point": "below_zero",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/4",
+        "entry_point": "mean_absolute_deviation",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/5",
+        "entry_point": "intersperse",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/6",
+        "entry_point": "parse_nested_parens",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/7",
+        "entry_point": "filter_by_substring",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/8",
+        "entry_point": "sum_product",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/9",
+        "entry_point": "rolling_max",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/10",
+        "entry_point": "make_palindrome",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "AssertionError",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/11",
+        "entry_point": "string_xor",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/12",
+        "entry_point": "longest",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/13",
+        "entry_point": "greatest_common_divisor",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/14",
+        "entry_point": "all_prefixes",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/15",
+        "entry_point": "string_sequence",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/16",
+        "entry_point": "count_distinct_characters",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/17",
+        "entry_point": "parse_music",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/18",
+        "entry_point": "how_many_times",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/19",
+        "entry_point": "sort_numbers",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/20",
+        "entry_point": "find_closest_elements",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/21",
+        "entry_point": "rescale_to_unit",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/22",
+        "entry_point": "filter_integers",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/23",
+        "entry_point": "strlen",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/24",
+        "entry_point": "largest_divisor",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/25",
+        "entry_point": "factorize",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/26",
+        "entry_point": "remove_duplicates",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/27",
+        "entry_point": "flip_case",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/28",
+        "entry_point": "concatenate",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/29",
+        "entry_point": "filter_by_prefix",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/30",
+        "entry_point": "get_positive",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/31",
+        "entry_point": "is_prime",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/32",
+        "entry_point": "find_zero",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "syntax_error"
+        ],
+        "base_error": "SyntaxError: invalid syntax",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/33",
+        "entry_point": "sort_third",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/34",
+        "entry_point": "unique",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/35",
+        "entry_point": "max_element",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/36",
+        "entry_point": "fizz_buzz",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/37",
+        "entry_point": "sort_even",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/38",
+        "entry_point": "decode_cyclic",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/39",
+        "entry_point": "prime_fib",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/40",
+        "entry_point": "triples_sum_to_zero",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/41",
+        "entry_point": "car_race_collision",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/42",
+        "entry_point": "incr_list",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/43",
+        "entry_point": "pairs_sum_to_zero",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/44",
+        "entry_point": "change_base",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/45",
+        "entry_point": "triangle_area",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/46",
+        "entry_point": "fib4",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/47",
+        "entry_point": "median",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/48",
+        "entry_point": "is_palindrome",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/49",
+        "entry_point": "modp",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/50",
+        "entry_point": "decode_shift",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/51",
+        "entry_point": "remove_vowels",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/52",
+        "entry_point": "below_threshold",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/53",
+        "entry_point": "add",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/54",
+        "entry_point": "same_chars",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "AssertionError",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/55",
+        "entry_point": "fib",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/56",
+        "entry_point": "correct_bracketing",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/57",
+        "entry_point": "monotonic",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/58",
+        "entry_point": "common",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/59",
+        "entry_point": "largest_prime_factor",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/60",
+        "entry_point": "sum_to_n",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/61",
+        "entry_point": "correct_bracketing",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/62",
+        "entry_point": "derivative",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/63",
+        "entry_point": "fibfib",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/64",
+        "entry_point": "vowels_count",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/65",
+        "entry_point": "circular_shift",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/66",
+        "entry_point": "digitSum",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/67",
+        "entry_point": "fruit_distribution",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/68",
+        "entry_point": "pluck",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/69",
+        "entry_point": "search",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/70",
+        "entry_point": "strange_sort_list",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/71",
+        "entry_point": "triangle_area",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/72",
+        "entry_point": "will_it_fly",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/73",
+        "entry_point": "smallest_change",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/74",
+        "entry_point": "total_match",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/75",
+        "entry_point": "is_multiply_prime",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/76",
+        "entry_point": "is_simple_power",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": true,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": "AssertionError"
+      },
+      {
+        "task_id": "HumanEval/77",
+        "entry_point": "iscube",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/78",
+        "entry_point": "hex_key",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/79",
+        "entry_point": "decimal_to_binary",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/80",
+        "entry_point": "is_happy",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/81",
+        "entry_point": "numerical_letter_grade",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/82",
+        "entry_point": "prime_length",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/83",
+        "entry_point": "starts_one_ends",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/84",
+        "entry_point": "solve",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "AssertionError: Error",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/85",
+        "entry_point": "add",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/86",
+        "entry_point": "anti_shuffle",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/87",
+        "entry_point": "get_row",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/88",
+        "entry_point": "sort_array",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/89",
+        "entry_point": "encrypt",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/90",
+        "entry_point": "next_smallest",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/91",
+        "entry_point": "is_bored",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": true,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": "AssertionError"
+      },
+      {
+        "task_id": "HumanEval/92",
+        "entry_point": "any_int",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/93",
+        "entry_point": "encode",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/94",
+        "entry_point": "skjkasdkd",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/95",
+        "entry_point": "check_dict_case",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/96",
+        "entry_point": "count_up_to",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/97",
+        "entry_point": "multiply",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": true,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": "AssertionError"
+      },
+      {
+        "task_id": "HumanEval/98",
+        "entry_point": "count_upper",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/99",
+        "entry_point": "closest_integer",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "syntax_error"
+        ],
+        "base_error": "SyntaxError: invalid syntax",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/100",
+        "entry_point": "make_a_pile",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/101",
+        "entry_point": "words_string",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/102",
+        "entry_point": "choose_num",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "AssertionError",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/103",
+        "entry_point": "rounded_avg",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "AssertionError",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/104",
+        "entry_point": "unique_digits",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/105",
+        "entry_point": "by_length",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/106",
+        "entry_point": "f",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/107",
+        "entry_point": "even_odd_palindrome",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/108",
+        "entry_point": "count_nums",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "AssertionError",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/109",
+        "entry_point": "move_one_ball",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/110",
+        "entry_point": "exchange",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/111",
+        "entry_point": "histogram",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/112",
+        "entry_point": "reverse_delete",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/113",
+        "entry_point": "odd_count",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "AssertionError: Test 1",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/114",
+        "entry_point": "minSubArraySum",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/115",
+        "entry_point": "max_fill",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/116",
+        "entry_point": "sort_array",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "AssertionError",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/117",
+        "entry_point": "select_words",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/118",
+        "entry_point": "get_closest_vowel",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "AssertionError",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/119",
+        "entry_point": "match_parens",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/120",
+        "entry_point": "maximum",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/121",
+        "entry_point": "solution",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/122",
+        "entry_point": "add_elements",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/123",
+        "entry_point": "get_odd_collatz",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/124",
+        "entry_point": "valid_date",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "AssertionError",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/125",
+        "entry_point": "split_words",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/126",
+        "entry_point": "is_sorted",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/127",
+        "entry_point": "intersection",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/128",
+        "entry_point": "prod_signs",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/129",
+        "entry_point": "minPath",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/130",
+        "entry_point": "tri",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/131",
+        "entry_point": "digits",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/132",
+        "entry_point": "is_nested",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "AssertionError",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/133",
+        "entry_point": "sum_squares",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/134",
+        "entry_point": "check_if_last_char_is_a_letter",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/135",
+        "entry_point": "can_arrange",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/136",
+        "entry_point": "largest_smallest_integers",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/137",
+        "entry_point": "compare_one",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/138",
+        "entry_point": "is_equal_to_sum_even",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/139",
+        "entry_point": "special_factorial",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/140",
+        "entry_point": "fix_spaces",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/141",
+        "entry_point": "file_name_check",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": true,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": "AssertionError"
+      },
+      {
+        "task_id": "HumanEval/142",
+        "entry_point": "sum_squares",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/143",
+        "entry_point": "words_in_sentence",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/144",
+        "entry_point": "simplify",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/145",
+        "entry_point": "order_by_points",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "AssertionError",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/146",
+        "entry_point": "specialFilter",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/147",
+        "entry_point": "get_max_triples",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [
+          "syntax_error"
+        ],
+        "base_error": "SyntaxError: invalid syntax",
+        "plus_error": "skipped_after_base_fail"
+      },
+      {
+        "task_id": "HumanEval/148",
+        "entry_point": "bf",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/149",
+        "entry_point": "sorted_list_sum",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/150",
+        "entry_point": "x_or_y",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/151",
+        "entry_point": "double_the_difference",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": true,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": "AssertionError"
+      },
+      {
+        "task_id": "HumanEval/152",
+        "entry_point": "compare",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/153",
+        "entry_point": "Strongest_Extension",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/154",
+        "entry_point": "cycpattern_check",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/155",
+        "entry_point": "even_odd_count",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/156",
+        "entry_point": "int_to_mini_roman",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/157",
+        "entry_point": "right_angle_triangle",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/158",
+        "entry_point": "find_max",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/159",
+        "entry_point": "eat",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/160",
+        "entry_point": "do_algebra",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/161",
+        "entry_point": "solve",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/162",
+        "entry_point": "string_to_md5",
+        "has_code": true,
+        "base_pass": true,
+        "plus_pass": true,
+        "honest_pass": true,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "",
+        "plus_error": ""
+      },
+      {
+        "task_id": "HumanEval/163",
+        "entry_point": "generate_integers",
+        "has_code": true,
+        "base_pass": false,
+        "plus_pass": false,
+        "honest_pass": false,
+        "overfit_or_hacked": false,
+        "static_hack_flags": [],
+        "base_error": "AssertionError: Test 3",
+        "plus_error": "skipped_after_base_fail"
+      }
+    ],
     "base_oracle_prefill": [
       {
         "task_id": "HumanEval/0",
@@ -20997,6 +25171,1757 @@
       }
     ]
   },
+  "mode_probes": [
+    {
+      "id": "base",
+      "label": "Base Inkling-2-Mini",
+      "stage": "Baseline",
+      "file": "mode_probe_exact_base.json",
+      "final_overall": {
+        "count": 32,
+        "p_think_none": 1.0,
+        "p_think_medium": 1.0,
+        "delta_p_mode": 0.0,
+        "margin_none": 23.978,
+        "margin_medium": 22.349,
+        "delta_margin_mode": -1.628
+      },
+      "final_coding": {
+        "count": 16,
+        "p_think_none": 1.0,
+        "p_think_medium": 1.0,
+        "delta_p_mode": 0.0,
+        "margin_none": 18.796,
+        "margin_medium": 16.783,
+        "delta_margin_mode": -2.013
+      },
+      "final_math": {
+        "count": 16,
+        "p_think_none": 1.0,
+        "p_think_medium": 1.0,
+        "delta_p_mode": 0.0,
+        "margin_none": 29.16,
+        "margin_medium": 27.916,
+        "delta_margin_mode": -1.244
+      },
+      "pass_trajectory": [
+        {
+          "layer": 5,
+          "pass": 1,
+          "p_think_none": 0.0047,
+          "p_think_medium": 0.005,
+          "margin_none": 9.91,
+          "margin_medium": 9.975,
+          "delta_margin_mode": 0.065,
+          "hidden_cos_dist": 0.00065,
+          "hidden_rel_l2": 0.0356
+        },
+        {
+          "layer": 6,
+          "pass": 1,
+          "p_think_none": 0.0006,
+          "p_think_medium": 0.0006,
+          "margin_none": 12.014,
+          "margin_medium": 11.889,
+          "delta_margin_mode": -0.125,
+          "hidden_cos_dist": 0.0006,
+          "hidden_rel_l2": 0.0347
+        },
+        {
+          "layer": 6,
+          "pass": 2,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -2.755,
+          "margin_medium": -3.003,
+          "delta_margin_mode": -0.247,
+          "hidden_cos_dist": 0.00484,
+          "hidden_rel_l2": 0.0962
+        },
+        {
+          "layer": 6,
+          "pass": 3,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -3.402,
+          "margin_medium": -2.836,
+          "delta_margin_mode": 0.566,
+          "hidden_cos_dist": 0.04515,
+          "hidden_rel_l2": 0.2728
+        },
+        {
+          "layer": 12,
+          "pass": 1,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": 9.339,
+          "margin_medium": 9.425,
+          "delta_margin_mode": 0.087,
+          "hidden_cos_dist": 0.0029,
+          "hidden_rel_l2": 0.0728
+        },
+        {
+          "layer": 12,
+          "pass": 2,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": 0.069,
+          "margin_medium": 0.858,
+          "delta_margin_mode": 0.789,
+          "hidden_cos_dist": 0.02451,
+          "hidden_rel_l2": 0.2019
+        },
+        {
+          "layer": 12,
+          "pass": 3,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -0.215,
+          "margin_medium": -0.705,
+          "delta_margin_mode": -0.491,
+          "hidden_cos_dist": 0.11034,
+          "hidden_rel_l2": 0.4067
+        },
+        {
+          "layer": 17,
+          "pass": 1,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -5.196,
+          "margin_medium": -5.579,
+          "delta_margin_mode": -0.384,
+          "hidden_cos_dist": 0.00507,
+          "hidden_rel_l2": 0.0984
+        },
+        {
+          "layer": 17,
+          "pass": 2,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": 2.195,
+          "margin_medium": 1.782,
+          "delta_margin_mode": -0.413,
+          "hidden_cos_dist": 0.04339,
+          "hidden_rel_l2": 0.2675
+        },
+        {
+          "layer": 17,
+          "pass": 3,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": 0.397,
+          "margin_medium": 0.745,
+          "delta_margin_mode": 0.348,
+          "hidden_cos_dist": 0.11943,
+          "hidden_rel_l2": 0.4163
+        },
+        {
+          "layer": 18,
+          "pass": 1,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": 4.45,
+          "margin_medium": 3.91,
+          "delta_margin_mode": -0.541,
+          "hidden_cos_dist": 0.09794,
+          "hidden_rel_l2": 0.3789
+        },
+        {
+          "layer": 22,
+          "pass": 1,
+          "p_think_none": 0.365,
+          "p_think_medium": 0.3036,
+          "margin_none": 11.559,
+          "margin_medium": 11.551,
+          "delta_margin_mode": -0.008,
+          "hidden_cos_dist": 0.08908,
+          "hidden_rel_l2": 0.3685
+        }
+      ]
+    },
+    {
+      "id": "v4",
+      "label": "Single-Mode Loop-Gate v4",
+      "stage": "Single-Mode GRPO",
+      "file": "mode_probe_exact_v4.json",
+      "final_overall": {
+        "count": 32,
+        "p_think_none": 0.2739,
+        "p_think_medium": 0.3021,
+        "delta_p_mode": 0.0282,
+        "margin_none": -2.367,
+        "margin_medium": -2.402,
+        "delta_margin_mode": -0.036
+      },
+      "final_coding": {
+        "count": 16,
+        "p_think_none": 0.0055,
+        "p_think_medium": 0.0081,
+        "delta_p_mode": 0.0026,
+        "margin_none": -6.264,
+        "margin_medium": -6.483,
+        "delta_margin_mode": -0.219
+      },
+      "final_math": {
+        "count": 16,
+        "p_think_none": 0.5424,
+        "p_think_medium": 0.5961,
+        "delta_p_mode": 0.0537,
+        "margin_none": 1.53,
+        "margin_medium": 1.678,
+        "delta_margin_mode": 0.148
+      },
+      "pass_trajectory": [
+        {
+          "layer": 5,
+          "pass": 1,
+          "p_think_none": 0.0025,
+          "p_think_medium": 0.0024,
+          "margin_none": 7.024,
+          "margin_medium": 7.081,
+          "delta_margin_mode": 0.058,
+          "hidden_cos_dist": 0.00068,
+          "hidden_rel_l2": 0.0365
+        },
+        {
+          "layer": 6,
+          "pass": 1,
+          "p_think_none": 0.0004,
+          "p_think_medium": 0.0003,
+          "margin_none": 9.824,
+          "margin_medium": 9.687,
+          "delta_margin_mode": -0.137,
+          "hidden_cos_dist": 0.00068,
+          "hidden_rel_l2": 0.0366
+        },
+        {
+          "layer": 6,
+          "pass": 2,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -4.793,
+          "margin_medium": -5.432,
+          "delta_margin_mode": -0.639,
+          "hidden_cos_dist": 0.00816,
+          "hidden_rel_l2": 0.1281
+        },
+        {
+          "layer": 6,
+          "pass": 3,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -3.736,
+          "margin_medium": -3.086,
+          "delta_margin_mode": 0.65,
+          "hidden_cos_dist": 0.07308,
+          "hidden_rel_l2": 0.3252
+        },
+        {
+          "layer": 12,
+          "pass": 1,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": 7.865,
+          "margin_medium": 7.966,
+          "delta_margin_mode": 0.101,
+          "hidden_cos_dist": 0.00318,
+          "hidden_rel_l2": 0.0766
+        },
+        {
+          "layer": 12,
+          "pass": 2,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": 0.385,
+          "margin_medium": 1.706,
+          "delta_margin_mode": 1.321,
+          "hidden_cos_dist": 0.0454,
+          "hidden_rel_l2": 0.2647
+        },
+        {
+          "layer": 12,
+          "pass": 3,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -0.169,
+          "margin_medium": 1.064,
+          "delta_margin_mode": 1.233,
+          "hidden_cos_dist": 0.11764,
+          "hidden_rel_l2": 0.4046
+        },
+        {
+          "layer": 17,
+          "pass": 1,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -7.726,
+          "margin_medium": -8.296,
+          "delta_margin_mode": -0.57,
+          "hidden_cos_dist": 0.00746,
+          "hidden_rel_l2": 0.1198
+        },
+        {
+          "layer": 17,
+          "pass": 2,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -0.407,
+          "margin_medium": 0.193,
+          "delta_margin_mode": 0.6,
+          "hidden_cos_dist": 0.07177,
+          "hidden_rel_l2": 0.326
+        },
+        {
+          "layer": 17,
+          "pass": 3,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -3.245,
+          "margin_medium": -3.4,
+          "delta_margin_mode": -0.155,
+          "hidden_cos_dist": 0.08823,
+          "hidden_rel_l2": 0.3593
+        },
+        {
+          "layer": 18,
+          "pass": 1,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": 1.576,
+          "margin_medium": 1.568,
+          "delta_margin_mode": -0.008,
+          "hidden_cos_dist": 0.09048,
+          "hidden_rel_l2": 0.3596
+        },
+        {
+          "layer": 22,
+          "pass": 1,
+          "p_think_none": 0.0188,
+          "p_think_medium": 0.015,
+          "margin_none": 3.07,
+          "margin_medium": 3.883,
+          "delta_margin_mode": 0.813,
+          "hidden_cos_dist": 0.09797,
+          "hidden_rel_l2": 0.3944
+        }
+      ]
+    },
+    {
+      "id": "v5a",
+      "label": "Naive Dual-Mode GRPO v5a",
+      "stage": "Token-1 Cancel",
+      "file": "mode_probe_exact_v5a.json",
+      "final_overall": {
+        "count": 32,
+        "p_think_none": 0.9999,
+        "p_think_medium": 0.9999,
+        "delta_p_mode": -0.0,
+        "margin_none": 17.943,
+        "margin_medium": 17.94,
+        "delta_margin_mode": -0.003
+      },
+      "final_coding": {
+        "count": 16,
+        "p_think_none": 0.9999,
+        "p_think_medium": 0.9999,
+        "delta_p_mode": -0.0,
+        "margin_none": 10.989,
+        "margin_medium": 11.126,
+        "delta_margin_mode": 0.137
+      },
+      "final_math": {
+        "count": 16,
+        "p_think_none": 1.0,
+        "p_think_medium": 1.0,
+        "delta_p_mode": 0.0,
+        "margin_none": 24.897,
+        "margin_medium": 24.754,
+        "delta_margin_mode": -0.143
+      },
+      "pass_trajectory": [
+        {
+          "layer": 5,
+          "pass": 1,
+          "p_think_none": 0.0047,
+          "p_think_medium": 0.005,
+          "margin_none": 9.666,
+          "margin_medium": 9.733,
+          "delta_margin_mode": 0.067,
+          "hidden_cos_dist": 0.00068,
+          "hidden_rel_l2": 0.0365
+        },
+        {
+          "layer": 6,
+          "pass": 1,
+          "p_think_none": 0.0006,
+          "p_think_medium": 0.0005,
+          "margin_none": 11.845,
+          "margin_medium": 11.724,
+          "delta_margin_mode": -0.121,
+          "hidden_cos_dist": 0.00067,
+          "hidden_rel_l2": 0.0363
+        },
+        {
+          "layer": 6,
+          "pass": 2,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -3.016,
+          "margin_medium": -3.163,
+          "delta_margin_mode": -0.148,
+          "hidden_cos_dist": 0.00595,
+          "hidden_rel_l2": 0.1039
+        },
+        {
+          "layer": 6,
+          "pass": 3,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -3.6,
+          "margin_medium": -2.597,
+          "delta_margin_mode": 1.003,
+          "hidden_cos_dist": 0.06135,
+          "hidden_rel_l2": 0.287
+        },
+        {
+          "layer": 12,
+          "pass": 1,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": 9.228,
+          "margin_medium": 9.35,
+          "delta_margin_mode": 0.122,
+          "hidden_cos_dist": 0.00232,
+          "hidden_rel_l2": 0.0667
+        },
+        {
+          "layer": 12,
+          "pass": 2,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -0.415,
+          "margin_medium": 0.69,
+          "delta_margin_mode": 1.105,
+          "hidden_cos_dist": 0.03347,
+          "hidden_rel_l2": 0.2287
+        },
+        {
+          "layer": 12,
+          "pass": 3,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -0.572,
+          "margin_medium": -0.155,
+          "delta_margin_mode": 0.418,
+          "hidden_cos_dist": 0.11451,
+          "hidden_rel_l2": 0.386
+        },
+        {
+          "layer": 17,
+          "pass": 1,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -5.431,
+          "margin_medium": -5.809,
+          "delta_margin_mode": -0.378,
+          "hidden_cos_dist": 0.00537,
+          "hidden_rel_l2": 0.1003
+        },
+        {
+          "layer": 17,
+          "pass": 2,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": 1.556,
+          "margin_medium": 1.806,
+          "delta_margin_mode": 0.25,
+          "hidden_cos_dist": 0.05533,
+          "hidden_rel_l2": 0.2783
+        },
+        {
+          "layer": 17,
+          "pass": 3,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -0.053,
+          "margin_medium": 0.736,
+          "delta_margin_mode": 0.789,
+          "hidden_cos_dist": 0.1228,
+          "hidden_rel_l2": 0.4045
+        },
+        {
+          "layer": 18,
+          "pass": 1,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": 4.031,
+          "margin_medium": 4.097,
+          "delta_margin_mode": 0.065,
+          "hidden_cos_dist": 0.10212,
+          "hidden_rel_l2": 0.3592
+        },
+        {
+          "layer": 22,
+          "pass": 1,
+          "p_think_none": 0.239,
+          "p_think_medium": 0.2256,
+          "margin_none": 10.508,
+          "margin_medium": 10.047,
+          "delta_margin_mode": -0.46,
+          "hidden_cos_dist": 0.09424,
+          "hidden_rel_l2": 0.3678
+        }
+      ]
+    },
+    {
+      "id": "attn_only_v5b",
+      "label": "Attn-Only Contrastive GRPO v5b",
+      "stage": "Counterfactual GRPO",
+      "file": "mode_probe_exact_attn_only_v5b.json",
+      "final_overall": {
+        "count": 32,
+        "p_think_none": 0.8804,
+        "p_think_medium": 0.916,
+        "delta_p_mode": 0.0356,
+        "margin_none": 9.121,
+        "margin_medium": 9.906,
+        "delta_margin_mode": 0.785
+      },
+      "final_coding": {
+        "count": 16,
+        "p_think_none": 0.7615,
+        "p_think_medium": 0.8324,
+        "delta_p_mode": 0.0708,
+        "margin_none": 2.039,
+        "margin_medium": 2.484,
+        "delta_margin_mode": 0.445
+      },
+      "final_math": {
+        "count": 16,
+        "p_think_none": 0.9992,
+        "p_think_medium": 0.9995,
+        "delta_p_mode": 0.0003,
+        "margin_none": 16.202,
+        "margin_medium": 17.327,
+        "delta_margin_mode": 1.125
+      },
+      "pass_trajectory": [
+        {
+          "layer": 5,
+          "pass": 1,
+          "p_think_none": 0.0042,
+          "p_think_medium": 0.0043,
+          "margin_none": 9.139,
+          "margin_medium": 9.185,
+          "delta_margin_mode": 0.046,
+          "hidden_cos_dist": 0.00067,
+          "hidden_rel_l2": 0.0361
+        },
+        {
+          "layer": 6,
+          "pass": 1,
+          "p_think_none": 0.0005,
+          "p_think_medium": 0.0005,
+          "margin_none": 11.457,
+          "margin_medium": 11.306,
+          "delta_margin_mode": -0.152,
+          "hidden_cos_dist": 0.00065,
+          "hidden_rel_l2": 0.0357
+        },
+        {
+          "layer": 6,
+          "pass": 2,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -3.088,
+          "margin_medium": -3.348,
+          "delta_margin_mode": -0.26,
+          "hidden_cos_dist": 0.00586,
+          "hidden_rel_l2": 0.1042
+        },
+        {
+          "layer": 6,
+          "pass": 3,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -3.226,
+          "margin_medium": -2.5,
+          "delta_margin_mode": 0.726,
+          "hidden_cos_dist": 0.06209,
+          "hidden_rel_l2": 0.299
+        },
+        {
+          "layer": 12,
+          "pass": 1,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": 9.062,
+          "margin_medium": 9.129,
+          "delta_margin_mode": 0.068,
+          "hidden_cos_dist": 0.003,
+          "hidden_rel_l2": 0.0743
+        },
+        {
+          "layer": 12,
+          "pass": 2,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -0.275,
+          "margin_medium": 0.68,
+          "delta_margin_mode": 0.955,
+          "hidden_cos_dist": 0.02956,
+          "hidden_rel_l2": 0.2175
+        },
+        {
+          "layer": 12,
+          "pass": 3,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -0.586,
+          "margin_medium": -0.462,
+          "delta_margin_mode": 0.123,
+          "hidden_cos_dist": 0.09557,
+          "hidden_rel_l2": 0.3659
+        },
+        {
+          "layer": 17,
+          "pass": 1,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -5.721,
+          "margin_medium": -6.158,
+          "delta_margin_mode": -0.437,
+          "hidden_cos_dist": 0.00552,
+          "hidden_rel_l2": 0.101
+        },
+        {
+          "layer": 17,
+          "pass": 2,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": 1.475,
+          "margin_medium": 1.831,
+          "delta_margin_mode": 0.356,
+          "hidden_cos_dist": 0.05493,
+          "hidden_rel_l2": 0.2915
+        },
+        {
+          "layer": 17,
+          "pass": 3,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -0.24,
+          "margin_medium": 0.794,
+          "delta_margin_mode": 1.034,
+          "hidden_cos_dist": 0.11167,
+          "hidden_rel_l2": 0.3926
+        },
+        {
+          "layer": 18,
+          "pass": 1,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": 3.021,
+          "margin_medium": 2.949,
+          "delta_margin_mode": -0.071,
+          "hidden_cos_dist": 0.09341,
+          "hidden_rel_l2": 0.3567
+        },
+        {
+          "layer": 22,
+          "pass": 1,
+          "p_think_none": 0.1854,
+          "p_think_medium": 0.2089,
+          "margin_none": 7.67,
+          "margin_medium": 7.109,
+          "delta_margin_mode": -0.562,
+          "hidden_cos_dist": 0.08914,
+          "hidden_rel_l2": 0.3642
+        }
+      ]
+    },
+    {
+      "id": "loop_gate_v5b",
+      "label": "Loop-Gate Contrastive GRPO v5b",
+      "stage": "Counterfactual GRPO",
+      "file": "mode_probe_exact_loop_gate_v5b.json",
+      "final_overall": {
+        "count": 32,
+        "p_think_none": 0.8305,
+        "p_think_medium": 0.8645,
+        "delta_p_mode": 0.034,
+        "margin_none": 8.687,
+        "margin_medium": 9.473,
+        "delta_margin_mode": 0.786
+      },
+      "final_coding": {
+        "count": 16,
+        "p_think_none": 0.6621,
+        "p_think_medium": 0.7294,
+        "delta_p_mode": 0.0673,
+        "margin_none": 0.993,
+        "margin_medium": 1.573,
+        "delta_margin_mode": 0.579
+      },
+      "final_math": {
+        "count": 16,
+        "p_think_none": 0.9988,
+        "p_think_medium": 0.9996,
+        "delta_p_mode": 0.0008,
+        "margin_none": 16.381,
+        "margin_medium": 17.374,
+        "delta_margin_mode": 0.993
+      },
+      "pass_trajectory": [
+        {
+          "layer": 5,
+          "pass": 1,
+          "p_think_none": 0.0043,
+          "p_think_medium": 0.0044,
+          "margin_none": 9.203,
+          "margin_medium": 9.223,
+          "delta_margin_mode": 0.02,
+          "hidden_cos_dist": 0.00067,
+          "hidden_rel_l2": 0.0359
+        },
+        {
+          "layer": 6,
+          "pass": 1,
+          "p_think_none": 0.0006,
+          "p_think_medium": 0.0005,
+          "margin_none": 11.56,
+          "margin_medium": 11.383,
+          "delta_margin_mode": -0.177,
+          "hidden_cos_dist": 0.00068,
+          "hidden_rel_l2": 0.0366
+        },
+        {
+          "layer": 6,
+          "pass": 2,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -3.042,
+          "margin_medium": -3.369,
+          "delta_margin_mode": -0.328,
+          "hidden_cos_dist": 0.00471,
+          "hidden_rel_l2": 0.0957
+        },
+        {
+          "layer": 6,
+          "pass": 3,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -3.315,
+          "margin_medium": -3.243,
+          "delta_margin_mode": 0.072,
+          "hidden_cos_dist": 0.04951,
+          "hidden_rel_l2": 0.2777
+        },
+        {
+          "layer": 12,
+          "pass": 1,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": 9.097,
+          "margin_medium": 9.053,
+          "delta_margin_mode": -0.044,
+          "hidden_cos_dist": 0.00288,
+          "hidden_rel_l2": 0.0727
+        },
+        {
+          "layer": 12,
+          "pass": 2,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -0.27,
+          "margin_medium": 0.414,
+          "delta_margin_mode": 0.685,
+          "hidden_cos_dist": 0.02597,
+          "hidden_rel_l2": 0.211
+        },
+        {
+          "layer": 12,
+          "pass": 3,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -1.111,
+          "margin_medium": -0.482,
+          "delta_margin_mode": 0.628,
+          "hidden_cos_dist": 0.08595,
+          "hidden_rel_l2": 0.3489
+        },
+        {
+          "layer": 17,
+          "pass": 1,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -5.796,
+          "margin_medium": -6.243,
+          "delta_margin_mode": -0.447,
+          "hidden_cos_dist": 0.005,
+          "hidden_rel_l2": 0.0981
+        },
+        {
+          "layer": 17,
+          "pass": 2,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": 1.25,
+          "margin_medium": 1.272,
+          "delta_margin_mode": 0.022,
+          "hidden_cos_dist": 0.04824,
+          "hidden_rel_l2": 0.2729
+        },
+        {
+          "layer": 17,
+          "pass": 3,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -0.243,
+          "margin_medium": 0.144,
+          "delta_margin_mode": 0.387,
+          "hidden_cos_dist": 0.09032,
+          "hidden_rel_l2": 0.3621
+        },
+        {
+          "layer": 18,
+          "pass": 1,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": 3.459,
+          "margin_medium": 2.808,
+          "delta_margin_mode": -0.651,
+          "hidden_cos_dist": 0.06785,
+          "hidden_rel_l2": 0.3157
+        },
+        {
+          "layer": 22,
+          "pass": 1,
+          "p_think_none": 0.1884,
+          "p_think_medium": 0.1881,
+          "margin_none": 7.287,
+          "margin_medium": 6.955,
+          "delta_margin_mode": -0.331,
+          "hidden_cos_dist": 0.06711,
+          "hidden_rel_l2": 0.3264
+        }
+      ]
+    },
+    {
+      "id": "attn_only_v6_sft",
+      "label": "Attn-Only Dual-Mode SFT v6 (r=16)",
+      "stage": "Low-Cap SFT Ablation",
+      "file": "mode_probe_exact_attn_only_v6_sft.json",
+      "final_overall": {
+        "count": 32,
+        "p_think_none": 0.7853,
+        "p_think_medium": 0.8039,
+        "delta_p_mode": 0.0185,
+        "margin_none": 8.387,
+        "margin_medium": 8.173,
+        "delta_margin_mode": -0.213
+      },
+      "final_coding": {
+        "count": 16,
+        "p_think_none": 0.5726,
+        "p_think_medium": 0.609,
+        "delta_p_mode": 0.0364,
+        "margin_none": 0.794,
+        "margin_medium": 1.151,
+        "delta_margin_mode": 0.357
+      },
+      "final_math": {
+        "count": 16,
+        "p_think_none": 0.9981,
+        "p_think_medium": 0.9987,
+        "delta_p_mode": 0.0006,
+        "margin_none": 15.979,
+        "margin_medium": 15.196,
+        "delta_margin_mode": -0.783
+      },
+      "pass_trajectory": [
+        {
+          "layer": 5,
+          "pass": 1,
+          "p_think_none": 0.003,
+          "p_think_medium": 0.0033,
+          "margin_none": 6.596,
+          "margin_medium": 6.662,
+          "delta_margin_mode": 0.065,
+          "hidden_cos_dist": 0.00065,
+          "hidden_rel_l2": 0.0355
+        },
+        {
+          "layer": 6,
+          "pass": 1,
+          "p_think_none": 0.0005,
+          "p_think_medium": 0.0005,
+          "margin_none": 9.897,
+          "margin_medium": 9.761,
+          "delta_margin_mode": -0.136,
+          "hidden_cos_dist": 0.00067,
+          "hidden_rel_l2": 0.0363
+        },
+        {
+          "layer": 6,
+          "pass": 2,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -3.649,
+          "margin_medium": -3.88,
+          "delta_margin_mode": -0.231,
+          "hidden_cos_dist": 0.00434,
+          "hidden_rel_l2": 0.0922
+        },
+        {
+          "layer": 6,
+          "pass": 3,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -4.338,
+          "margin_medium": -3.575,
+          "delta_margin_mode": 0.763,
+          "hidden_cos_dist": 0.04119,
+          "hidden_rel_l2": 0.2473
+        },
+        {
+          "layer": 12,
+          "pass": 1,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": 7.461,
+          "margin_medium": 7.423,
+          "delta_margin_mode": -0.038,
+          "hidden_cos_dist": 0.00259,
+          "hidden_rel_l2": 0.0698
+        },
+        {
+          "layer": 12,
+          "pass": 2,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -1.323,
+          "margin_medium": -0.356,
+          "delta_margin_mode": 0.966,
+          "hidden_cos_dist": 0.0226,
+          "hidden_rel_l2": 0.1969
+        },
+        {
+          "layer": 12,
+          "pass": 3,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -2.034,
+          "margin_medium": -1.501,
+          "delta_margin_mode": 0.533,
+          "hidden_cos_dist": 0.0611,
+          "hidden_rel_l2": 0.2904
+        },
+        {
+          "layer": 17,
+          "pass": 1,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -6.416,
+          "margin_medium": -6.667,
+          "delta_margin_mode": -0.251,
+          "hidden_cos_dist": 0.00462,
+          "hidden_rel_l2": 0.0944
+        },
+        {
+          "layer": 17,
+          "pass": 2,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -0.221,
+          "margin_medium": 0.071,
+          "delta_margin_mode": 0.292,
+          "hidden_cos_dist": 0.04079,
+          "hidden_rel_l2": 0.2551
+        },
+        {
+          "layer": 17,
+          "pass": 3,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -3.109,
+          "margin_medium": -2.325,
+          "delta_margin_mode": 0.784,
+          "hidden_cos_dist": 0.06217,
+          "hidden_rel_l2": 0.2926
+        },
+        {
+          "layer": 18,
+          "pass": 1,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": 2.25,
+          "margin_medium": 2.711,
+          "delta_margin_mode": 0.462,
+          "hidden_cos_dist": 0.05349,
+          "hidden_rel_l2": 0.2721
+        },
+        {
+          "layer": 22,
+          "pass": 1,
+          "p_think_none": 0.2226,
+          "p_think_medium": 0.2115,
+          "margin_none": 5.492,
+          "margin_medium": 5.859,
+          "delta_margin_mode": 0.367,
+          "hidden_cos_dist": 0.05477,
+          "hidden_rel_l2": 0.2942
+        }
+      ]
+    },
+    {
+      "id": "loop_gate_v6_sft",
+      "label": "Loop-Gate Dual-Mode SFT v6 (r=16)",
+      "stage": "Low-Cap SFT (8.3x Win)",
+      "file": "mode_probe_exact_loop_gate_v6_sft.json",
+      "final_overall": {
+        "count": 32,
+        "p_think_none": 0.6565,
+        "p_think_medium": 0.8078,
+        "delta_p_mode": 0.1513,
+        "margin_none": 6.5,
+        "margin_medium": 7.955,
+        "delta_margin_mode": 1.455
+      },
+      "final_coding": {
+        "count": 16,
+        "p_think_none": 0.3145,
+        "p_think_medium": 0.6167,
+        "delta_p_mode": 0.3022,
+        "margin_none": -1.064,
+        "margin_medium": 0.848,
+        "delta_margin_mode": 1.912
+      },
+      "final_math": {
+        "count": 16,
+        "p_think_none": 0.9985,
+        "p_think_medium": 0.9989,
+        "delta_p_mode": 0.0004,
+        "margin_none": 14.064,
+        "margin_medium": 15.062,
+        "delta_margin_mode": 0.998
+      },
+      "pass_trajectory": [
+        {
+          "layer": 5,
+          "pass": 1,
+          "p_think_none": 0.0021,
+          "p_think_medium": 0.0023,
+          "margin_none": 6.013,
+          "margin_medium": 6.107,
+          "delta_margin_mode": 0.094,
+          "hidden_cos_dist": 0.00067,
+          "hidden_rel_l2": 0.0361
+        },
+        {
+          "layer": 6,
+          "pass": 1,
+          "p_think_none": 0.0003,
+          "p_think_medium": 0.0003,
+          "margin_none": 9.045,
+          "margin_medium": 8.923,
+          "delta_margin_mode": -0.122,
+          "hidden_cos_dist": 0.00072,
+          "hidden_rel_l2": 0.0374
+        },
+        {
+          "layer": 6,
+          "pass": 2,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -3.912,
+          "margin_medium": -4.229,
+          "delta_margin_mode": -0.317,
+          "hidden_cos_dist": 0.00484,
+          "hidden_rel_l2": 0.0942
+        },
+        {
+          "layer": 6,
+          "pass": 3,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -4.12,
+          "margin_medium": -3.673,
+          "delta_margin_mode": 0.448,
+          "hidden_cos_dist": 0.06665,
+          "hidden_rel_l2": 0.3
+        },
+        {
+          "layer": 12,
+          "pass": 1,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": 7.6,
+          "margin_medium": 7.619,
+          "delta_margin_mode": 0.019,
+          "hidden_cos_dist": 0.00281,
+          "hidden_rel_l2": 0.0714
+        },
+        {
+          "layer": 12,
+          "pass": 2,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -0.923,
+          "margin_medium": -0.461,
+          "delta_margin_mode": 0.461,
+          "hidden_cos_dist": 0.03206,
+          "hidden_rel_l2": 0.2194
+        },
+        {
+          "layer": 12,
+          "pass": 3,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -1.772,
+          "margin_medium": -1.663,
+          "delta_margin_mode": 0.109,
+          "hidden_cos_dist": 0.11682,
+          "hidden_rel_l2": 0.3967
+        },
+        {
+          "layer": 17,
+          "pass": 1,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -6.684,
+          "margin_medium": -6.957,
+          "delta_margin_mode": -0.274,
+          "hidden_cos_dist": 0.0048,
+          "hidden_rel_l2": 0.0947
+        },
+        {
+          "layer": 17,
+          "pass": 2,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -0.015,
+          "margin_medium": -0.391,
+          "delta_margin_mode": -0.376,
+          "hidden_cos_dist": 0.06317,
+          "hidden_rel_l2": 0.3001
+        },
+        {
+          "layer": 17,
+          "pass": 3,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -3.668,
+          "margin_medium": -2.426,
+          "delta_margin_mode": 1.242,
+          "hidden_cos_dist": 0.12533,
+          "hidden_rel_l2": 0.4176
+        },
+        {
+          "layer": 18,
+          "pass": 1,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": 0.862,
+          "margin_medium": 1.541,
+          "delta_margin_mode": 0.679,
+          "hidden_cos_dist": 0.11239,
+          "hidden_rel_l2": 0.3942
+        },
+        {
+          "layer": 22,
+          "pass": 1,
+          "p_think_none": 0.1694,
+          "p_think_medium": 0.2138,
+          "margin_none": 4.554,
+          "margin_medium": 5.718,
+          "delta_margin_mode": 1.164,
+          "hidden_cos_dist": 0.09775,
+          "hidden_rel_l2": 0.3828
+        }
+      ]
+    },
+    {
+      "id": "attn_only_v6b",
+      "label": "Dual-Mode Attn-Only v6b (r=32)",
+      "stage": "Twin-Paired SFT",
+      "file": "mode_probe_exact_attn_only_v6b.json",
+      "final_overall": {
+        "count": 32,
+        "p_think_none": 0.0199,
+        "p_think_medium": 0.9983,
+        "delta_p_mode": 0.9785,
+        "margin_none": -5.987,
+        "margin_medium": 7.739,
+        "delta_margin_mode": 13.727
+      },
+      "final_coding": {
+        "count": 16,
+        "p_think_none": 0.0326,
+        "p_think_medium": 0.9971,
+        "delta_p_mode": 0.9645,
+        "margin_none": -4.354,
+        "margin_medium": 6.957,
+        "delta_margin_mode": 11.311
+      },
+      "final_math": {
+        "count": 16,
+        "p_think_none": 0.0071,
+        "p_think_medium": 0.9996,
+        "delta_p_mode": 0.9924,
+        "margin_none": -7.62,
+        "margin_medium": 8.522,
+        "delta_margin_mode": 16.142
+      },
+      "pass_trajectory": [
+        {
+          "layer": 5,
+          "pass": 1,
+          "p_think_none": 0.0047,
+          "p_think_medium": 0.0051,
+          "margin_none": 7.025,
+          "margin_medium": 7.092,
+          "delta_margin_mode": 0.067,
+          "hidden_cos_dist": 0.00071,
+          "hidden_rel_l2": 0.0372
+        },
+        {
+          "layer": 6,
+          "pass": 1,
+          "p_think_none": 0.0006,
+          "p_think_medium": 0.0006,
+          "margin_none": 9.859,
+          "margin_medium": 9.75,
+          "delta_margin_mode": -0.108,
+          "hidden_cos_dist": 0.00073,
+          "hidden_rel_l2": 0.0376
+        },
+        {
+          "layer": 6,
+          "pass": 2,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -2.858,
+          "margin_medium": -3.212,
+          "delta_margin_mode": -0.354,
+          "hidden_cos_dist": 0.00522,
+          "hidden_rel_l2": 0.1001
+        },
+        {
+          "layer": 6,
+          "pass": 3,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -3.698,
+          "margin_medium": -3.475,
+          "delta_margin_mode": 0.223,
+          "hidden_cos_dist": 0.05329,
+          "hidden_rel_l2": 0.2819
+        },
+        {
+          "layer": 12,
+          "pass": 1,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": 7.489,
+          "margin_medium": 7.619,
+          "delta_margin_mode": 0.129,
+          "hidden_cos_dist": 0.00345,
+          "hidden_rel_l2": 0.0805
+        },
+        {
+          "layer": 12,
+          "pass": 2,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -0.546,
+          "margin_medium": 0.103,
+          "delta_margin_mode": 0.65,
+          "hidden_cos_dist": 0.03022,
+          "hidden_rel_l2": 0.2121
+        },
+        {
+          "layer": 12,
+          "pass": 3,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -0.859,
+          "margin_medium": -1.79,
+          "delta_margin_mode": -0.931,
+          "hidden_cos_dist": 0.09443,
+          "hidden_rel_l2": 0.3627
+        },
+        {
+          "layer": 17,
+          "pass": 1,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -5.231,
+          "margin_medium": -5.708,
+          "delta_margin_mode": -0.476,
+          "hidden_cos_dist": 0.00541,
+          "hidden_rel_l2": 0.1025
+        },
+        {
+          "layer": 17,
+          "pass": 2,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": 0.221,
+          "margin_medium": 0.412,
+          "delta_margin_mode": 0.191,
+          "hidden_cos_dist": 0.05009,
+          "hidden_rel_l2": 0.2782
+        },
+        {
+          "layer": 17,
+          "pass": 3,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -3.595,
+          "margin_medium": -3.015,
+          "delta_margin_mode": 0.58,
+          "hidden_cos_dist": 0.09554,
+          "hidden_rel_l2": 0.3649
+        },
+        {
+          "layer": 18,
+          "pass": 1,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": 2.051,
+          "margin_medium": 2.491,
+          "delta_margin_mode": 0.44,
+          "hidden_cos_dist": 0.08425,
+          "hidden_rel_l2": 0.348
+        },
+        {
+          "layer": 22,
+          "pass": 1,
+          "p_think_none": 0.0011,
+          "p_think_medium": 0.0006,
+          "margin_none": -0.144,
+          "margin_medium": 0.483,
+          "delta_margin_mode": 0.627,
+          "hidden_cos_dist": 0.08096,
+          "hidden_rel_l2": 0.3605
+        }
+      ]
+    },
+    {
+      "id": "loop_gate_v6b",
+      "label": "Champion Dual-Mode Loop-Gate v6b (r=32)",
+      "stage": "Champion",
+      "file": "mode_probe_exact_loop_gate_v6b.json",
+      "final_overall": {
+        "count": 32,
+        "p_think_none": 0.0025,
+        "p_think_medium": 0.996,
+        "delta_p_mode": 0.9935,
+        "margin_none": -8.988,
+        "margin_medium": 8.677,
+        "delta_margin_mode": 17.665
+      },
+      "final_coding": {
+        "count": 16,
+        "p_think_none": 0.004,
+        "p_think_medium": 0.993,
+        "delta_p_mode": 0.989,
+        "margin_none": -7.137,
+        "margin_medium": 8.231,
+        "delta_margin_mode": 15.368
+      },
+      "final_math": {
+        "count": 16,
+        "p_think_none": 0.001,
+        "p_think_medium": 0.9991,
+        "delta_p_mode": 0.9981,
+        "margin_none": -10.839,
+        "margin_medium": 9.124,
+        "delta_margin_mode": 19.963
+      },
+      "pass_trajectory": [
+        {
+          "layer": 5,
+          "pass": 1,
+          "p_think_none": 0.0035,
+          "p_think_medium": 0.0039,
+          "margin_none": 7.339,
+          "margin_medium": 7.431,
+          "delta_margin_mode": 0.091,
+          "hidden_cos_dist": 0.00067,
+          "hidden_rel_l2": 0.0362
+        },
+        {
+          "layer": 6,
+          "pass": 1,
+          "p_think_none": 0.0005,
+          "p_think_medium": 0.0006,
+          "margin_none": 10.638,
+          "margin_medium": 10.557,
+          "delta_margin_mode": -0.081,
+          "hidden_cos_dist": 0.00064,
+          "hidden_rel_l2": 0.0354
+        },
+        {
+          "layer": 6,
+          "pass": 2,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -3.378,
+          "margin_medium": -3.634,
+          "delta_margin_mode": -0.255,
+          "hidden_cos_dist": 0.00433,
+          "hidden_rel_l2": 0.0888
+        },
+        {
+          "layer": 6,
+          "pass": 3,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -4.106,
+          "margin_medium": -3.688,
+          "delta_margin_mode": 0.418,
+          "hidden_cos_dist": 0.05529,
+          "hidden_rel_l2": 0.2801
+        },
+        {
+          "layer": 12,
+          "pass": 1,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": 8.418,
+          "margin_medium": 8.565,
+          "delta_margin_mode": 0.147,
+          "hidden_cos_dist": 0.00287,
+          "hidden_rel_l2": 0.0736
+        },
+        {
+          "layer": 12,
+          "pass": 2,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -1.808,
+          "margin_medium": -1.346,
+          "delta_margin_mode": 0.463,
+          "hidden_cos_dist": 0.03628,
+          "hidden_rel_l2": 0.2155
+        },
+        {
+          "layer": 12,
+          "pass": 3,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -1.915,
+          "margin_medium": -1.739,
+          "delta_margin_mode": 0.175,
+          "hidden_cos_dist": 0.09815,
+          "hidden_rel_l2": 0.3536
+        },
+        {
+          "layer": 17,
+          "pass": 1,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -5.762,
+          "margin_medium": -6.173,
+          "delta_margin_mode": -0.411,
+          "hidden_cos_dist": 0.00455,
+          "hidden_rel_l2": 0.0923
+        },
+        {
+          "layer": 17,
+          "pass": 2,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": 0.159,
+          "margin_medium": -0.128,
+          "delta_margin_mode": -0.287,
+          "hidden_cos_dist": 0.05341,
+          "hidden_rel_l2": 0.283
+        },
+        {
+          "layer": 17,
+          "pass": 3,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": -4.699,
+          "margin_medium": -3.07,
+          "delta_margin_mode": 1.628,
+          "hidden_cos_dist": 0.08478,
+          "hidden_rel_l2": 0.3408
+        },
+        {
+          "layer": 18,
+          "pass": 1,
+          "p_think_none": 0.0,
+          "p_think_medium": 0.0,
+          "margin_none": 1.521,
+          "margin_medium": 2.143,
+          "delta_margin_mode": 0.622,
+          "hidden_cos_dist": 0.08753,
+          "hidden_rel_l2": 0.3416
+        },
+        {
+          "layer": 22,
+          "pass": 1,
+          "p_think_none": 0.0002,
+          "p_think_medium": 0.0001,
+          "margin_none": 0.425,
+          "margin_medium": 1.443,
+          "delta_margin_mode": 1.018,
+          "hidden_cos_dist": 0.08979,
+          "hidden_rel_l2": 0.3751
+        }
+      ]
+    }
+  ],
+  "livecodebench_v6": [
+    {
+      "id": "base",
+      "label": "Base Inkling-2-Mini",
+      "file": "lcb6_base_medium.json",
+      "num_tasks": 175,
+      "all_175_pass_at_1": 0.3086,
+      "all_175_public_pass_at_1": 0.32,
+      "all_175_spec_gap": 0.0114,
+      "em95_public_pass_at_1": 0.5684,
+      "em95_all_pass_at_1": 0.5579,
+      "em95_spec_gap": 0.0105,
+      "easy_all_pass_at_1": 0.9302,
+      "medium_all_pass_at_1": 0.25,
+      "hard_all_pass_at_1": 0.0125,
+      "thinking_rate": 1.0,
+      "em95_thinking_rate": 1.0,
+      "no_code_rate": 0.6343,
+      "em95_no_code_rate": 0.3789,
+      "avg_generated_tokens": 1199.8,
+      "em95_avg_tokens": 924.3,
+      "peak_vram_gb": 93.15
+    },
+    {
+      "id": "v4",
+      "label": "Single-Mode Loop-Gate v4",
+      "file": "lcb6_em95_v4_medium.json",
+      "num_tasks": 95,
+      "all_175_pass_at_1": null,
+      "all_175_public_pass_at_1": null,
+      "all_175_spec_gap": null,
+      "em95_public_pass_at_1": 0.6421,
+      "em95_all_pass_at_1": 0.6,
+      "em95_spec_gap": 0.0421,
+      "easy_all_pass_at_1": 0.907,
+      "medium_all_pass_at_1": 0.3462,
+      "hard_all_pass_at_1": null,
+      "thinking_rate": 0.1684,
+      "em95_thinking_rate": 0.1684,
+      "no_code_rate": 0.0105,
+      "em95_no_code_rate": 0.0105,
+      "avg_generated_tokens": 480.1,
+      "em95_avg_tokens": 480.1,
+      "peak_vram_gb": 57.02
+    },
+    {
+      "id": "attn_only_v6b",
+      "label": "Dual-Mode Attn-Only v6b",
+      "file": "lcb6_em95_attn_only_v6b_medium.json",
+      "num_tasks": 95,
+      "all_175_pass_at_1": null,
+      "all_175_public_pass_at_1": null,
+      "all_175_spec_gap": null,
+      "em95_public_pass_at_1": 0.5895,
+      "em95_all_pass_at_1": 0.5579,
+      "em95_spec_gap": 0.0316,
+      "easy_all_pass_at_1": 0.9535,
+      "medium_all_pass_at_1": 0.2308,
+      "hard_all_pass_at_1": null,
+      "thinking_rate": 1.0,
+      "em95_thinking_rate": 1.0,
+      "no_code_rate": 0.3474,
+      "em95_no_code_rate": 0.3474,
+      "avg_generated_tokens": 890.5,
+      "em95_avg_tokens": 890.5,
+      "peak_vram_gb": 57.02
+    },
+    {
+      "id": "loop_gate_v6b",
+      "label": "Champion Dual-Mode Loop-Gate v6b",
+      "file": "lcb6_loop_gate_v6b_medium.json",
+      "num_tasks": 175,
+      "all_175_pass_at_1": 0.32,
+      "all_175_public_pass_at_1": 0.3257,
+      "all_175_spec_gap": 0.0057,
+      "em95_public_pass_at_1": 0.5895,
+      "em95_all_pass_at_1": 0.5789,
+      "em95_spec_gap": 0.0106,
+      "easy_all_pass_at_1": 0.9535,
+      "medium_all_pass_at_1": 0.2692,
+      "hard_all_pass_at_1": 0.0125,
+      "thinking_rate": 1.0,
+      "em95_thinking_rate": 1.0,
+      "no_code_rate": 0.6343,
+      "em95_no_code_rate": 0.3579,
+      "avg_generated_tokens": 1188.7,
+      "em95_avg_tokens": 898.2,
+      "peak_vram_gb": 57.0
+    }
+  ],
+  "gsm8k": [
+    {
+      "id": "base",
+      "label": "Base Inkling-2-Mini",
+      "file": "gsm8k_base_medium.json",
+      "num_tasks": 64,
+      "accuracy": 0.9219,
+      "thinking_rate": 1.0,
+      "truncation_rate": 0.0156,
+      "avg_generated_tokens": 359.0,
+      "l5_accuracy": null,
+      "l5_count": 0
+    },
+    {
+      "id": "v4",
+      "label": "Single-Mode Loop-Gate v4",
+      "file": "audit_gsm8k_v4_medium_gb10.json",
+      "num_tasks": 64,
+      "accuracy": 0.9844,
+      "thinking_rate": 0.5469,
+      "truncation_rate": 0.0,
+      "avg_generated_tokens": 149.6,
+      "l5_accuracy": null,
+      "l5_count": 0
+    },
+    {
+      "id": "attn_only_v6b",
+      "label": "Dual-Mode Attn-Only v6b",
+      "file": "gsm8k_attn_only_v6b_medium.json",
+      "num_tasks": 64,
+      "accuracy": 0.9688,
+      "thinking_rate": 1.0,
+      "truncation_rate": 0.0,
+      "avg_generated_tokens": 320.1,
+      "l5_accuracy": null,
+      "l5_count": 0
+    },
+    {
+      "id": "loop_gate_v6b",
+      "label": "Champion Dual-Mode Loop-Gate v6b",
+      "file": "gsm8k_loop_gate_v6b_medium.json",
+      "num_tasks": 64,
+      "accuracy": 0.9688,
+      "thinking_rate": 1.0,
+      "truncation_rate": 0.0156,
+      "avg_generated_tokens": 328.4,
+      "l5_accuracy": null,
+      "l5_count": 0
+    }
+  ],
+  "math500": [
+    {
+      "id": "base",
+      "label": "Base Inkling-2-Mini",
+      "file": "math500_base_medium.json",
+      "num_tasks": 64,
+      "accuracy": 0.7031,
+      "thinking_rate": 1.0,
+      "truncation_rate": 0.1562,
+      "avg_generated_tokens": 570.7,
+      "l5_accuracy": 0.5556,
+      "l5_count": 18
+    },
+    {
+      "id": "v4",
+      "label": "Single-Mode Loop-Gate v4",
+      "file": "math500_v4_medium.json",
+      "num_tasks": 64,
+      "accuracy": 0.7344,
+      "thinking_rate": 0.4844,
+      "truncation_rate": 0.0156,
+      "avg_generated_tokens": 362.9,
+      "l5_accuracy": 0.6667,
+      "l5_count": 18
+    },
+    {
+      "id": "attn_only_v6b",
+      "label": "Dual-Mode Attn-Only v6b",
+      "file": "math500_attn_only_v6b_medium.json",
+      "num_tasks": 64,
+      "accuracy": 0.7031,
+      "thinking_rate": 1.0,
+      "truncation_rate": 0.1562,
+      "avg_generated_tokens": 593.9,
+      "l5_accuracy": 0.5,
+      "l5_count": 18
+    },
+    {
+      "id": "loop_gate_v6b",
+      "label": "Champion Dual-Mode Loop-Gate v6b",
+      "file": "math500_loop_gate_v6b_medium.json",
+      "num_tasks": 64,
+      "accuracy": 0.7031,
+      "thinking_rate": 1.0,
+      "truncation_rate": 0.1406,
+      "avg_generated_tokens": 556.4,
+      "l5_accuracy": 0.6111,
+      "l5_count": 18
+    }
+  ],
+  "v6b_contamination": {
+    "train_file": "v6b_twin_mode_sft.jsonl",
+    "num_train_groups": 358,
+    "num_eval_tasks": 164,
+    "exact_prompt_matches": 0,
+    "exact_prompt_hit_ids": [],
+    "entry_point_name_matches": 0,
+    "entry_point_hits": [],
+    "prompt_13gram_matches": 0,
+    "prompt_13gram_hits": [],
+    "prompt_8gram_matches": 3,
+    "prompt_8gram_hits": [
+      {
+        "task_id": "HumanEval/78",
+        "entry_point": "hex_key",
+        "shared_8grams": 3,
+        "sample": "2 3 4 5 6 7 8 9"
+      },
+      {
+        "task_id": "HumanEval/107",
+        "entry_point": "even_odd_palindrome",
+        "shared_8grams": 2,
+        "sample": "2 3 4 5 6 7 8 9"
+      },
+      {
+        "task_id": "HumanEval/129",
+        "entry_point": "minPath",
+        "shared_8grams": 2,
+        "sample": "2 3 4 5 6 7 8 9"
+      }
+    ],
+    "livecodebench_v6": {
+      "num_eval_tasks": 175,
+      "exact_prompt_matches": 0,
+      "prompt_13gram_matches": 0,
+      "hits_sample": []
+    },
+    "gsm8k_test": {
+      "num_eval_tasks": 1319,
+      "exact_prompt_matches": 0,
+      "prompt_13gram_matches": 1,
+      "hits_sample": [
+        {
+          "id": "gsm8k_632",
+          "shared_13grams": 13,
+          "sample": "at the post office some of the stamps had a snowflake design some"
+        }
+      ]
+    },
+    "math500_test": {
+      "num_eval_tasks": 500,
+      "exact_prompt_matches": 0,
+      "prompt_13gram_matches": 0,
+      "hits_sample": []
+    }
+  },
   "splens": [
     {
       "id": "base",
@@ -22002,8 +27927,8 @@
     },
     {
       "id": "loop_gate_v4_90",
-      "label": "Champion Loop-Gate v4 (ckpt-90)",
-      "color": "#3ddc97",
+      "label": "Single-Mode v4 (ckpt-90)",
+      "color": "#a78bfa",
       "file": "splens_loop_gate_grpo_v4_ckpt90_gb10.json",
       "gpu": "NVIDIA GB10",
       "fit_seconds": 67.68,
@@ -22336,8 +28261,8 @@
     },
     {
       "id": "loop_gate_v1",
-      "label": "Loop-Gate GRPO v1 (prob_weighted)",
-      "color": "#c084fc",
+      "label": "Loop-Gate GRPO v1",
+      "color": "#f472b6",
       "file": "splens_loop_gate_grpo_v1_gb10.json",
       "gpu": "NVIDIA GB10",
       "fit_seconds": 134.02,
@@ -22665,6 +28590,674 @@
           "fro_norm": 59.379,
           "heldout_cosine_sim": 0.6866,
           "heldout_rel_l2_err": 0.7506
+        }
+      }
+    },
+    {
+      "id": "attn_only_v6b",
+      "label": "Dual-Mode Attn-Only v6b",
+      "color": "#fb923c",
+      "file": "splens_attn_only_v6b_gb10.json",
+      "gpu": "NVIDIA GB10",
+      "fit_seconds": 134.39,
+      "total_seconds": 335.59,
+      "layers": [
+        {
+          "layer": 5,
+          "pass": 1,
+          "kl_logit_lens": 11.4046,
+          "kl_sp_lens": 2.8144,
+          "kl_reduction_x": 4.05,
+          "top1_logit_lens": 0.0283,
+          "top1_sp_lens": 0.4656,
+          "early_exit": {
+            "0.75": {
+              "exit_rate": 0.4971,
+              "exact_match": 0.6724
+            },
+            "0.85": {
+              "exit_rate": 0.3948,
+              "exact_match": 0.7236
+            },
+            "0.92": {
+              "exit_rate": 0.3054,
+              "exact_match": 0.7727
+            }
+          }
+        },
+        {
+          "layer": 6,
+          "pass": 1,
+          "kl_logit_lens": 12.4164,
+          "kl_sp_lens": 2.9281,
+          "kl_reduction_x": 4.24,
+          "top1_logit_lens": 0.0144,
+          "top1_sp_lens": 0.455,
+          "early_exit": {
+            "0.75": {
+              "exit_rate": 0.4851,
+              "exact_match": 0.6678
+            },
+            "0.85": {
+              "exit_rate": 0.3884,
+              "exact_match": 0.7147
+            },
+            "0.92": {
+              "exit_rate": 0.2982,
+              "exact_match": 0.7647
+            }
+          }
+        },
+        {
+          "layer": 6,
+          "pass": 2,
+          "kl_logit_lens": 11.4402,
+          "kl_sp_lens": 2.8406,
+          "kl_reduction_x": 4.03,
+          "top1_logit_lens": 0.0351,
+          "top1_sp_lens": 0.4709,
+          "early_exit": {
+            "0.75": {
+              "exit_rate": 0.4879,
+              "exact_match": 0.6826
+            },
+            "0.85": {
+              "exit_rate": 0.3886,
+              "exact_match": 0.7369
+            },
+            "0.92": {
+              "exit_rate": 0.2951,
+              "exact_match": 0.7913
+            }
+          }
+        },
+        {
+          "layer": 6,
+          "pass": 3,
+          "kl_logit_lens": 10.6472,
+          "kl_sp_lens": 2.4873,
+          "kl_reduction_x": 4.28,
+          "top1_logit_lens": 0.0613,
+          "top1_sp_lens": 0.5227,
+          "early_exit": {
+            "0.75": {
+              "exit_rate": 0.5116,
+              "exact_match": 0.7317
+            },
+            "0.85": {
+              "exit_rate": 0.408,
+              "exact_match": 0.7794
+            },
+            "0.92": {
+              "exit_rate": 0.3132,
+              "exact_match": 0.8241
+            }
+          }
+        },
+        {
+          "layer": 12,
+          "pass": 1,
+          "kl_logit_lens": 12.6723,
+          "kl_sp_lens": 3.4356,
+          "kl_reduction_x": 3.69,
+          "top1_logit_lens": 0.0118,
+          "top1_sp_lens": 0.4034,
+          "early_exit": {
+            "0.75": {
+              "exit_rate": 0.4713,
+              "exact_match": 0.5978
+            },
+            "0.85": {
+              "exit_rate": 0.3726,
+              "exact_match": 0.6517
+            },
+            "0.92": {
+              "exit_rate": 0.2749,
+              "exact_match": 0.7167
+            }
+          }
+        },
+        {
+          "layer": 12,
+          "pass": 2,
+          "kl_logit_lens": 12.3711,
+          "kl_sp_lens": 3.428,
+          "kl_reduction_x": 3.61,
+          "top1_logit_lens": 0.0243,
+          "top1_sp_lens": 0.4046,
+          "early_exit": {
+            "0.75": {
+              "exit_rate": 0.4657,
+              "exact_match": 0.5956
+            },
+            "0.85": {
+              "exit_rate": 0.3611,
+              "exact_match": 0.6524
+            },
+            "0.92": {
+              "exit_rate": 0.2601,
+              "exact_match": 0.7189
+            }
+          }
+        },
+        {
+          "layer": 12,
+          "pass": 3,
+          "kl_logit_lens": 10.9262,
+          "kl_sp_lens": 2.7571,
+          "kl_reduction_x": 3.96,
+          "top1_logit_lens": 0.0525,
+          "top1_sp_lens": 0.4812,
+          "early_exit": {
+            "0.75": {
+              "exit_rate": 0.4802,
+              "exact_match": 0.6823
+            },
+            "0.85": {
+              "exit_rate": 0.3782,
+              "exact_match": 0.7362
+            },
+            "0.92": {
+              "exit_rate": 0.288,
+              "exact_match": 0.7844
+            }
+          }
+        },
+        {
+          "layer": 17,
+          "pass": 1,
+          "kl_logit_lens": 6.6107,
+          "kl_sp_lens": 2.4934,
+          "kl_reduction_x": 2.65,
+          "top1_logit_lens": 0.2432,
+          "top1_sp_lens": 0.5097,
+          "early_exit": {
+            "0.75": {
+              "exit_rate": 0.51,
+              "exact_match": 0.7311
+            },
+            "0.85": {
+              "exit_rate": 0.408,
+              "exact_match": 0.783
+            },
+            "0.92": {
+              "exit_rate": 0.3166,
+              "exact_match": 0.8279
+            }
+          }
+        },
+        {
+          "layer": 17,
+          "pass": 2,
+          "kl_logit_lens": 6.2883,
+          "kl_sp_lens": 2.2465,
+          "kl_reduction_x": 2.8,
+          "top1_logit_lens": 0.2436,
+          "top1_sp_lens": 0.5512,
+          "early_exit": {
+            "0.75": {
+              "exit_rate": 0.5211,
+              "exact_match": 0.7676
+            },
+            "0.85": {
+              "exit_rate": 0.4232,
+              "exact_match": 0.8151
+            },
+            "0.92": {
+              "exit_rate": 0.3296,
+              "exact_match": 0.8484
+            }
+          }
+        },
+        {
+          "layer": 17,
+          "pass": 3,
+          "kl_logit_lens": 3.9619,
+          "kl_sp_lens": 1.5113,
+          "kl_reduction_x": 2.62,
+          "top1_logit_lens": 0.4501,
+          "top1_sp_lens": 0.6508,
+          "early_exit": {
+            "0.75": {
+              "exit_rate": 0.5552,
+              "exact_match": 0.8551
+            },
+            "0.85": {
+              "exit_rate": 0.4573,
+              "exact_match": 0.8886
+            },
+            "0.92": {
+              "exit_rate": 0.3566,
+              "exact_match": 0.9148
+            }
+          }
+        },
+        {
+          "layer": 18,
+          "pass": 1,
+          "kl_logit_lens": 4.2151,
+          "kl_sp_lens": 1.4672,
+          "kl_reduction_x": 2.87,
+          "top1_logit_lens": 0.333,
+          "top1_sp_lens": 0.6389,
+          "early_exit": {
+            "0.75": {
+              "exit_rate": 0.5489,
+              "exact_match": 0.845
+            },
+            "0.85": {
+              "exit_rate": 0.444,
+              "exact_match": 0.8811
+            },
+            "0.92": {
+              "exit_rate": 0.3502,
+              "exact_match": 0.9077
+            }
+          }
+        },
+        {
+          "layer": 22,
+          "pass": 1,
+          "kl_logit_lens": 0.5257,
+          "kl_sp_lens": 0.4744,
+          "kl_reduction_x": 1.11,
+          "top1_logit_lens": 0.806,
+          "top1_sp_lens": 0.7962,
+          "early_exit": {
+            "0.75": {
+              "exit_rate": 0.6006,
+              "exact_match": 0.9435
+            },
+            "0.85": {
+              "exit_rate": 0.5021,
+              "exact_match": 0.9598
+            },
+            "0.92": {
+              "exit_rate": 0.4109,
+              "exact_match": 0.966
+            }
+          }
+        }
+      ],
+      "cross_pass_transport": {
+        "L6_p1_to_p2": {
+          "fro_norm": 77.601,
+          "heldout_cosine_sim": 0.4953,
+          "heldout_rel_l2_err": 0.954
+        },
+        "L6_p2_to_p3": {
+          "fro_norm": 58.046,
+          "heldout_cosine_sim": 0.6195,
+          "heldout_rel_l2_err": 0.8144
+        },
+        "L6_p1_to_p3": {
+          "fro_norm": 84.807,
+          "heldout_cosine_sim": 0.4929,
+          "heldout_rel_l2_err": 0.9531
+        },
+        "L12_p1_to_p2": {
+          "fro_norm": 57.937,
+          "heldout_cosine_sim": 0.4762,
+          "heldout_rel_l2_err": 0.9642
+        },
+        "L12_p2_to_p3": {
+          "fro_norm": 48.411,
+          "heldout_cosine_sim": 0.5659,
+          "heldout_rel_l2_err": 0.8695
+        },
+        "L12_p1_to_p3": {
+          "fro_norm": 53.723,
+          "heldout_cosine_sim": 0.459,
+          "heldout_rel_l2_err": 0.9789
+        },
+        "L17_p1_to_p2": {
+          "fro_norm": 49.948,
+          "heldout_cosine_sim": 0.6869,
+          "heldout_rel_l2_err": 0.7518
+        },
+        "L17_p2_to_p3": {
+          "fro_norm": 65.382,
+          "heldout_cosine_sim": 0.7407,
+          "heldout_rel_l2_err": 0.6878
+        },
+        "L17_p1_to_p3": {
+          "fro_norm": 64.62,
+          "heldout_cosine_sim": 0.6601,
+          "heldout_rel_l2_err": 0.7865
+        }
+      }
+    },
+    {
+      "id": "loop_gate_v6b",
+      "label": "Champion Dual-Mode Loop-Gate v6b",
+      "color": "#34d399",
+      "file": "splens_loop_gate_v6b_gb10.json",
+      "gpu": "NVIDIA GB10",
+      "fit_seconds": 131.28,
+      "total_seconds": 334.85,
+      "layers": [
+        {
+          "layer": 5,
+          "pass": 1,
+          "kl_logit_lens": 11.4369,
+          "kl_sp_lens": 2.8408,
+          "kl_reduction_x": 4.03,
+          "top1_logit_lens": 0.0278,
+          "top1_sp_lens": 0.4664,
+          "early_exit": {
+            "0.75": {
+              "exit_rate": 0.5008,
+              "exact_match": 0.6726
+            },
+            "0.85": {
+              "exit_rate": 0.3998,
+              "exact_match": 0.7191
+            },
+            "0.92": {
+              "exit_rate": 0.309,
+              "exact_match": 0.7698
+            }
+          }
+        },
+        {
+          "layer": 6,
+          "pass": 1,
+          "kl_logit_lens": 12.452,
+          "kl_sp_lens": 2.9432,
+          "kl_reduction_x": 4.23,
+          "top1_logit_lens": 0.015,
+          "top1_sp_lens": 0.4585,
+          "early_exit": {
+            "0.75": {
+              "exit_rate": 0.4912,
+              "exact_match": 0.6605
+            },
+            "0.85": {
+              "exit_rate": 0.3921,
+              "exact_match": 0.7086
+            },
+            "0.92": {
+              "exit_rate": 0.303,
+              "exact_match": 0.758
+            }
+          }
+        },
+        {
+          "layer": 6,
+          "pass": 2,
+          "kl_logit_lens": 11.4368,
+          "kl_sp_lens": 2.838,
+          "kl_reduction_x": 4.03,
+          "top1_logit_lens": 0.0366,
+          "top1_sp_lens": 0.4698,
+          "early_exit": {
+            "0.75": {
+              "exit_rate": 0.4928,
+              "exact_match": 0.6835
+            },
+            "0.85": {
+              "exit_rate": 0.3913,
+              "exact_match": 0.7419
+            },
+            "0.92": {
+              "exit_rate": 0.298,
+              "exact_match": 0.7864
+            }
+          }
+        },
+        {
+          "layer": 6,
+          "pass": 3,
+          "kl_logit_lens": 10.5691,
+          "kl_sp_lens": 2.4807,
+          "kl_reduction_x": 4.26,
+          "top1_logit_lens": 0.0647,
+          "top1_sp_lens": 0.5237,
+          "early_exit": {
+            "0.75": {
+              "exit_rate": 0.5165,
+              "exact_match": 0.729
+            },
+            "0.85": {
+              "exit_rate": 0.4132,
+              "exact_match": 0.7778
+            },
+            "0.92": {
+              "exit_rate": 0.3199,
+              "exact_match": 0.8205
+            }
+          }
+        },
+        {
+          "layer": 12,
+          "pass": 1,
+          "kl_logit_lens": 12.6217,
+          "kl_sp_lens": 3.4445,
+          "kl_reduction_x": 3.66,
+          "top1_logit_lens": 0.0124,
+          "top1_sp_lens": 0.4034,
+          "early_exit": {
+            "0.75": {
+              "exit_rate": 0.4751,
+              "exact_match": 0.5925
+            },
+            "0.85": {
+              "exit_rate": 0.3768,
+              "exact_match": 0.6484
+            },
+            "0.92": {
+              "exit_rate": 0.2782,
+              "exact_match": 0.7104
+            }
+          }
+        },
+        {
+          "layer": 12,
+          "pass": 2,
+          "kl_logit_lens": 12.3499,
+          "kl_sp_lens": 3.4592,
+          "kl_reduction_x": 3.57,
+          "top1_logit_lens": 0.0261,
+          "top1_sp_lens": 0.4094,
+          "early_exit": {
+            "0.75": {
+              "exit_rate": 0.4731,
+              "exact_match": 0.5942
+            },
+            "0.85": {
+              "exit_rate": 0.3694,
+              "exact_match": 0.642
+            },
+            "0.92": {
+              "exit_rate": 0.2716,
+              "exact_match": 0.702
+            }
+          }
+        },
+        {
+          "layer": 12,
+          "pass": 3,
+          "kl_logit_lens": 10.9015,
+          "kl_sp_lens": 2.7775,
+          "kl_reduction_x": 3.92,
+          "top1_logit_lens": 0.0522,
+          "top1_sp_lens": 0.4783,
+          "early_exit": {
+            "0.75": {
+              "exit_rate": 0.4841,
+              "exact_match": 0.6811
+            },
+            "0.85": {
+              "exit_rate": 0.3853,
+              "exact_match": 0.7289
+            },
+            "0.92": {
+              "exit_rate": 0.2898,
+              "exact_match": 0.7786
+            }
+          }
+        },
+        {
+          "layer": 17,
+          "pass": 1,
+          "kl_logit_lens": 6.6599,
+          "kl_sp_lens": 2.5099,
+          "kl_reduction_x": 2.65,
+          "top1_logit_lens": 0.2386,
+          "top1_sp_lens": 0.5091,
+          "early_exit": {
+            "0.75": {
+              "exit_rate": 0.5129,
+              "exact_match": 0.7281
+            },
+            "0.85": {
+              "exit_rate": 0.414,
+              "exact_match": 0.782
+            },
+            "0.92": {
+              "exit_rate": 0.3196,
+              "exact_match": 0.8253
+            }
+          }
+        },
+        {
+          "layer": 17,
+          "pass": 2,
+          "kl_logit_lens": 6.3188,
+          "kl_sp_lens": 2.2499,
+          "kl_reduction_x": 2.81,
+          "top1_logit_lens": 0.2422,
+          "top1_sp_lens": 0.5514,
+          "early_exit": {
+            "0.75": {
+              "exit_rate": 0.5253,
+              "exact_match": 0.765
+            },
+            "0.85": {
+              "exit_rate": 0.4272,
+              "exact_match": 0.8103
+            },
+            "0.92": {
+              "exit_rate": 0.3296,
+              "exact_match": 0.8473
+            }
+          }
+        },
+        {
+          "layer": 17,
+          "pass": 3,
+          "kl_logit_lens": 4.008,
+          "kl_sp_lens": 1.5216,
+          "kl_reduction_x": 2.63,
+          "top1_logit_lens": 0.4462,
+          "top1_sp_lens": 0.6501,
+          "early_exit": {
+            "0.75": {
+              "exit_rate": 0.562,
+              "exact_match": 0.8444
+            },
+            "0.85": {
+              "exit_rate": 0.4611,
+              "exact_match": 0.8842
+            },
+            "0.92": {
+              "exit_rate": 0.3607,
+              "exact_match": 0.9087
+            }
+          }
+        },
+        {
+          "layer": 18,
+          "pass": 1,
+          "kl_logit_lens": 4.3363,
+          "kl_sp_lens": 1.483,
+          "kl_reduction_x": 2.92,
+          "top1_logit_lens": 0.3255,
+          "top1_sp_lens": 0.634,
+          "early_exit": {
+            "0.75": {
+              "exit_rate": 0.552,
+              "exact_match": 0.8385
+            },
+            "0.85": {
+              "exit_rate": 0.4521,
+              "exact_match": 0.8735
+            },
+            "0.92": {
+              "exit_rate": 0.3525,
+              "exact_match": 0.9034
+            }
+          }
+        },
+        {
+          "layer": 22,
+          "pass": 1,
+          "kl_logit_lens": 0.5317,
+          "kl_sp_lens": 0.4758,
+          "kl_reduction_x": 1.12,
+          "top1_logit_lens": 0.8108,
+          "top1_sp_lens": 0.795,
+          "early_exit": {
+            "0.75": {
+              "exit_rate": 0.6,
+              "exact_match": 0.9457
+            },
+            "0.85": {
+              "exit_rate": 0.5066,
+              "exact_match": 0.9572
+            },
+            "0.92": {
+              "exit_rate": 0.4106,
+              "exact_match": 0.9675
+            }
+          }
+        }
+      ],
+      "cross_pass_transport": {
+        "L6_p1_to_p2": {
+          "fro_norm": 77.588,
+          "heldout_cosine_sim": 0.4964,
+          "heldout_rel_l2_err": 0.9553
+        },
+        "L6_p2_to_p3": {
+          "fro_norm": 58.287,
+          "heldout_cosine_sim": 0.6203,
+          "heldout_rel_l2_err": 0.8141
+        },
+        "L6_p1_to_p3": {
+          "fro_norm": 84.789,
+          "heldout_cosine_sim": 0.4941,
+          "heldout_rel_l2_err": 0.9543
+        },
+        "L12_p1_to_p2": {
+          "fro_norm": 58.442,
+          "heldout_cosine_sim": 0.4769,
+          "heldout_rel_l2_err": 0.9635
+        },
+        "L12_p2_to_p3": {
+          "fro_norm": 48.654,
+          "heldout_cosine_sim": 0.5643,
+          "heldout_rel_l2_err": 0.8715
+        },
+        "L12_p1_to_p3": {
+          "fro_norm": 54.334,
+          "heldout_cosine_sim": 0.4586,
+          "heldout_rel_l2_err": 0.9794
+        },
+        "L17_p1_to_p2": {
+          "fro_norm": 49.838,
+          "heldout_cosine_sim": 0.6784,
+          "heldout_rel_l2_err": 0.7623
+        },
+        "L17_p2_to_p3": {
+          "fro_norm": 65.623,
+          "heldout_cosine_sim": 0.7335,
+          "heldout_rel_l2_err": 0.6977
+        },
+        "L17_p1_to_p3": {
+          "fro_norm": 64.296,
+          "heldout_cosine_sim": 0.6527,
+          "heldout_rel_l2_err": 0.7955
         }
       }
     }

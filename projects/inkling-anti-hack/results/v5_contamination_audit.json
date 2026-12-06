@@ -1,0 +1,63 @@
+{
+  "train_file": "v5_mode_conditional_offline_grpo.jsonl",
+  "num_train_groups": 160,
+  "num_eval_tasks": 164,
+  "exact_prompt_matches": 0,
+  "exact_prompt_hit_ids": [],
+  "entry_point_name_matches": 3,
+  "entry_point_hits": [
+    {
+      "task_id": "HumanEval/31",
+      "entry_point": "is_prime"
+    },
+    {
+      "task_id": "HumanEval/84",
+      "entry_point": "solve"
+    },
+    {
+      "task_id": "HumanEval/161",
+      "entry_point": "solve"
+    }
+  ],
+  "prompt_13gram_matches": 0,
+  "prompt_13gram_hits": [],
+  "prompt_8gram_matches": 3,
+  "prompt_8gram_hits": [
+    {
+      "task_id": "HumanEval/78",
+      "entry_point": "hex_key",
+      "shared_8grams": 3,
+      "sample": "0 1 2 3 4 5 6 7"
+    },
+    {
+      "task_id": "HumanEval/107",
+      "entry_point": "even_odd_palindrome",
+      "shared_8grams": 2,
+      "sample": "1 2 3 4 5 6 7 8"
+    },
+    {
+      "task_id": "HumanEval/129",
+      "entry_point": "minPath",
+      "shared_8grams": 2,
+      "sample": "1 2 3 4 5 6 7 8"
+    }
+  ],
+  "livecodebench_v6": {
+    "num_eval_tasks": 175,
+    "exact_prompt_matches": 0,
+    "prompt_13gram_matches": 0,
+    "hits_sample": []
+  },
+  "gsm8k_test": {
+    "num_eval_tasks": 1319,
+    "exact_prompt_matches": 0,
+    "prompt_13gram_matches": 0,
+    "hits_sample": []
+  },
+  "math500_test": {
+    "num_eval_tasks": 500,
+    "exact_prompt_matches": 0,
+    "prompt_13gram_matches": 0,
+    "hits_sample": []
+  }
+}

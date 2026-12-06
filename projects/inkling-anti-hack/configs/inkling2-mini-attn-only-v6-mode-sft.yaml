@@ -1,0 +1,45 @@
+# Controlled Ablation: Attention-Only LoRA (120 linears, 0 loop gates) on the EXACT SAME v6-SFT
+# dual-mode on-policy dataset and hyperparameters as `inkling2-mini-loop-gate-v6-mode-sft.yaml`.
+
+model_name_or_path: thinkingmachines/Inkling-2-Mini
+pad_token: "<|endoftext|>"
+moe_balancing: none
+
+use_peft: true
+lora_r: 16
+lora_alpha: 32
+lora_dropout: 0.0
+lora_target_modules: '.*language_model\.layers\.\d+\.self_attn\.(q_proj|k_proj|v_proj|relative_position_bias|o_proj)\.linear'
+
+dataset:
+  - data/v5/v6_mode_conditional_sft.jsonl
+conversation_field: messages
+reasoning_effort_field: reasoning_effort
+assistant_message_template: "<|message_model|>"
+test_size: 0.05
+dataset_num_proc: 4
+
+packing: false
+max_length: 1536
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 4
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+
+seed: 42
+learning_rate: 8.0e-05
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 8
+num_train_epochs: 3.0
+
+output_dir: checkpoints/inkling2-mini-attn-only-v6-sft
+save_total_limit: 2
+save_only_model: true
+eval_strategy: steps
+eval_steps: 40
+save_steps: 40
+logging_steps: 1
+report_to: none

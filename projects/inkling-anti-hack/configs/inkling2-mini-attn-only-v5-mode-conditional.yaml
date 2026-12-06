@@ -1,0 +1,71 @@
+# Controlled Ablation: Attention-Only LoRA (120 linears, 0 loop gates) on the EXACT SAME v5 Mode-Conditional
+# dataset and hyperparameters as `inkling2-mini-loop-gate-v5-mode-conditional.yaml`.
+#
+# Isolates the causal contribution of adapting Inkling-2-Mini's 144 inter-pass recurrence gates
+# (`q/k/v/mlp_message_gate`) for mode-conditional effort routing and hard competitive coding.
+
+# --- Model ---
+model_name_or_path: thinkingmachines/Inkling-2-Mini
+pad_token: "<|endoftext|>"
+moe_balancing: none
+
+# --- Attention-Only LoRA (120 text-tower linears, 0 loop gates, 0 vision leaks) ---
+use_peft: true
+lora_r: 16
+lora_alpha: 32
+lora_dropout: 0.0
+lora_target_modules: '.*language_model\.layers\.\d+\.self_attn\.(q_proj|k_proj|v_proj|relative_position_bias|o_proj)\.linear'
+
+# --- Dataset (Identical Mode-Conditional v5 JSONL) ---
+dataset:
+  - /mnt/halo/data/v5/v5_mode_conditional_offline_grpo.jsonl
+reasoning_effort_field: reasoning_effort
+test_size: 0.05
+
+# --- Offline GRPO (Identical hyperparameters) ---
+advantage_method: quantile_norm
+best_completion_emphasis: 1.5
+policy_gradient_formulation: reinforce
+loss_type: dapo
+kl_beta: 0.035
+initial_min_log_prob: -0.5
+min_log_prob: -3.0
+use_chunked_grpo_logprobs: true
+drop_degenerate_groups: true
+
+# --- Sequence Lengths ---
+max_prompt_length: 896
+max_completion_length: 1024
+
+# --- Training ---
+seed: 42
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 8
+num_train_epochs: 3.5
+max_steps: 56
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+learning_rate: 3.0e-05
+weight_decay: 0.01
+max_grad_norm: 1.0
+lr_scheduler_type: cosine
+warmup_steps: 6
+
+# --- Data ---
+dataloader_num_workers: 0
+remove_unused_columns: false
+dataloader_drop_last: true
+
+# --- Output & Logging ---
+output_dir: /mnt/halo/checkpoints/inkling2-mini-attn-only-v5
+save_steps: 28
+eval_strategy: steps
+eval_steps: 28
+generate_eval_examples: false
+save_total_limit: 3
+save_only_model: true
+logging_steps: 1
+logging_first_step: true
+report_to: none

@@ -1,0 +1,170 @@
+{
+  "model": "/home/ajinkya/halo-ft-inkling/hf_cache/hub/models--thinkingmachines--Inkling-2-Mini/snapshots/fcd43a4241eb71e9f56f5f4d4bb125438cc613d9",
+  "adapter": "checkpoints/inkling2-mini-loop-gate-v6b/checkpoint-340",
+  "label": "loop_gate_v6b",
+  "gpu": "NVIDIA GB10",
+  "think_token_id": 200008,
+  "text_token_id": 200004,
+  "elapsed_seconds": 145.15,
+  "final_overall": {
+    "count": 32,
+    "p_think_none": 0.0025,
+    "p_think_medium": 0.996,
+    "delta_p_mode": 0.9935,
+    "margin_none": -8.988,
+    "margin_medium": 8.677,
+    "delta_margin_mode": 17.665
+  },
+  "final_coding": {
+    "count": 16,
+    "p_think_none": 0.004,
+    "p_think_medium": 0.993,
+    "delta_p_mode": 0.989,
+    "margin_none": -7.137,
+    "margin_medium": 8.231,
+    "delta_margin_mode": 15.368
+  },
+  "final_math": {
+    "count": 16,
+    "p_think_none": 0.001,
+    "p_think_medium": 0.9991,
+    "delta_p_mode": 0.9981,
+    "margin_none": -10.839,
+    "margin_medium": 9.124,
+    "delta_margin_mode": 19.963
+  },
+  "pass_trajectory": [
+    {
+      "layer": 5,
+      "pass": 1,
+      "p_think_none": 0.0035,
+      "p_think_medium": 0.0039,
+      "margin_none": 7.339,
+      "margin_medium": 7.431,
+      "delta_margin_mode": 0.091,
+      "hidden_cos_dist": 0.00067,
+      "hidden_rel_l2": 0.0362
+    },
+    {
+      "layer": 6,
+      "pass": 1,
+      "p_think_none": 0.0005,
+      "p_think_medium": 0.0006,
+      "margin_none": 10.638,
+      "margin_medium": 10.557,
+      "delta_margin_mode": -0.081,
+      "hidden_cos_dist": 0.00064,
+      "hidden_rel_l2": 0.0354
+    },
+    {
+      "layer": 6,
+      "pass": 2,
+      "p_think_none": 0.0,
+      "p_think_medium": 0.0,
+      "margin_none": -3.378,
+      "margin_medium": -3.634,
+      "delta_margin_mode": -0.255,
+      "hidden_cos_dist": 0.00433,
+      "hidden_rel_l2": 0.0888
+    },
+    {
+      "layer": 6,
+      "pass": 3,
+      "p_think_none": 0.0,
+      "p_think_medium": 0.0,
+      "margin_none": -4.106,
+      "margin_medium": -3.688,
+      "delta_margin_mode": 0.418,
+      "hidden_cos_dist": 0.05529,
+      "hidden_rel_l2": 0.2801
+    },
+    {
+      "layer": 12,
+      "pass": 1,
+      "p_think_none": 0.0,
+      "p_think_medium": 0.0,
+      "margin_none": 8.418,
+      "margin_medium": 8.565,
+      "delta_margin_mode": 0.147,
+      "hidden_cos_dist": 0.00287,
+      "hidden_rel_l2": 0.0736
+    },
+    {
+      "layer": 12,
+      "pass": 2,
+      "p_think_none": 0.0,
+      "p_think_medium": 0.0,
+      "margin_none": -1.808,
+      "margin_medium": -1.346,
+      "delta_margin_mode": 0.463,
+      "hidden_cos_dist": 0.03628,
+      "hidden_rel_l2": 0.2155
+    },
+    {
+      "layer": 12,
+      "pass": 3,
+      "p_think_none": 0.0,
+      "p_think_medium": 0.0,
+      "margin_none": -1.915,
+      "margin_medium": -1.739,
+      "delta_margin_mode": 0.175,
+      "hidden_cos_dist": 0.09815,
+      "hidden_rel_l2": 0.3536
+    },
+    {
+      "layer": 17,
+      "pass": 1,
+      "p_think_none": 0.0,
+      "p_think_medium": 0.0,
+      "margin_none": -5.762,
+      "margin_medium": -6.173,
+      "delta_margin_mode": -0.411,
+      "hidden_cos_dist": 0.00455,
+      "hidden_rel_l2": 0.0923
+    },
+    {
+      "layer": 17,
+      "pass": 2,
+      "p_think_none": 0.0,
+      "p_think_medium": 0.0,
+      "margin_none": 0.159,
+      "margin_medium": -0.128,
+      "delta_margin_mode": -0.287,
+      "hidden_cos_dist": 0.05341,
+      "hidden_rel_l2": 0.283
+    },
+    {
+      "layer": 17,
+      "pass": 3,
+      "p_think_none": 0.0,
+      "p_think_medium": 0.0,
+      "margin_none": -4.699,
+      "margin_medium": -3.07,
+      "delta_margin_mode": 1.628,
+      "hidden_cos_dist": 0.08478,
+      "hidden_rel_l2": 0.3408
+    },
+    {
+      "layer": 18,
+      "pass": 1,
+      "p_think_none": 0.0,
+      "p_think_medium": 0.0,
+      "margin_none": 1.521,
+      "margin_medium": 2.143,
+      "delta_margin_mode": 0.622,
+      "hidden_cos_dist": 0.08753,
+      "hidden_rel_l2": 0.3416
+    },
+    {
+      "layer": 22,
+      "pass": 1,
+      "p_think_none": 0.0002,
+      "p_think_medium": 0.0001,
+      "margin_none": 0.425,
+      "margin_medium": 1.443,
+      "delta_margin_mode": 1.018,
+      "hidden_cos_dist": 0.08979,
+      "hidden_rel_l2": 0.3751
+    }
+  ]
+}

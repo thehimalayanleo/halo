@@ -1,0 +1,660 @@
+{
+  "benchmark": "HuggingFaceH4/MATH-500",
+  "model": "/home/ajinkya/halo-ft-inkling/hf_cache/hub/models--thinkingmachines--Inkling-2-Mini/snapshots/fcd43a4241eb71e9f56f5f4d4bb125438cc613d9",
+  "adapter": "checkpoints/inkling2-mini-loop-gate-grpo-v4/checkpoint-90",
+  "gpu": "NVIDIA GB10",
+  "reasoning_effort": "medium",
+  "seed": 42,
+  "temperature": 0.0,
+  "max_new_tokens": 1280,
+  "num_tasks": 64,
+  "accuracy": 0.7344,
+  "thinking_rate": 0.4844,
+  "truncation_rate": 0.0156,
+  "avg_generated_tokens": 362.9,
+  "tokens_per_second": 8.6,
+  "generation_seconds": 2688.43,
+  "peak_vram_gb": 56.33,
+  "details": [
+    {
+      "unique_id": "test/precalculus/807.json",
+      "level": 2,
+      "gold": "\\left( 3, \\frac{\\pi}{2} \\right)",
+      "pred": "(3,\\frac{\\pi}{2})",
+      "correct": true,
+      "used_thinking": false,
+      "tokens": 92,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/intermediate_algebra/1994.json",
+      "level": 5,
+      "gold": "p - q",
+      "pred": "p-q",
+      "correct": true,
+      "used_thinking": true,
+      "tokens": 443,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/algebra/2584.json",
+      "level": 3,
+      "gold": "\\frac{14}{3}",
+      "pred": "\\frac{14}{3}",
+      "correct": true,
+      "used_thinking": false,
+      "tokens": 243,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/number_theory/572.json",
+      "level": 3,
+      "gold": "9",
+      "pred": "9",
+      "correct": true,
+      "used_thinking": true,
+      "tokens": 131,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/algebra/1349.json",
+      "level": 2,
+      "gold": "\\text{Evelyn}",
+      "pred": "\\text{Evelyn}",
+      "correct": true,
+      "used_thinking": false,
+      "tokens": 218,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/prealgebra/1622.json",
+      "level": 2,
+      "gold": "42",
+      "pred": "42\\text{ inches}",
+      "correct": false,
+      "used_thinking": true,
+      "tokens": 179,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/number_theory/515.json",
+      "level": 3,
+      "gold": "27",
+      "pred": "27",
+      "correct": true,
+      "used_thinking": false,
+      "tokens": 111,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/precalculus/927.json",
+      "level": 4,
+      "gold": "90^\\circ",
+      "pred": "90^\\circ",
+      "correct": true,
+      "used_thinking": true,
+      "tokens": 557,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/algebra/2036.json",
+      "level": 3,
+      "gold": "3\\sqrt{13}",
+      "pred": "3\\sqrt{13}",
+      "correct": true,
+      "used_thinking": true,
+      "tokens": 198,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/prealgebra/1139.json",
+      "level": 5,
+      "gold": "4",
+      "pred": "5",
+      "correct": false,
+      "used_thinking": false,
+      "tokens": 1089,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/number_theory/1032.json",
+      "level": 3,
+      "gold": "2220",
+      "pred": "2220",
+      "correct": true,
+      "used_thinking": false,
+      "tokens": 428,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/intermediate_algebra/1197.json",
+      "level": 5,
+      "gold": "\\frac{3}{56}",
+      "pred": "a=-1/20160, b=-3/4480. 8a+b=-8/20160 -3/4480 = -1/2520 -3/4480. LCM 20160? 2520*8=20160, 4480*4.5 no. LCM 10080? 2520*4=10080, 4480*2.25 no. LCM 20160? 4480 doesn't divide. lcm 20160 and4480: factor 20160=2^6*3^2*5*7? 64*315=20160 yes. 4480=2^7*5*7? 128*35=4480. lcm=2^7*3^2*5*7=128*315=40320. -1/2520=-16/40320; -3/4480=-27/40320; sum=-43/40320. q(8)=720*(-43/40320)= -43/56 (since 40320/720=56). Then 63p(8)-8=-43/56 =>63p",
+      "correct": false,
+      "used_thinking": false,
+      "tokens": 1280,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/number_theory/737.json",
+      "level": 5,
+      "gold": "284",
+      "pred": "284",
+      "correct": true,
+      "used_thinking": true,
+      "tokens": 452,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/geometry/248.json",
+      "level": 2,
+      "gold": "5",
+      "pred": "5",
+      "correct": true,
+      "used_thinking": false,
+      "tokens": 167,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/precalculus/1303.json",
+      "level": 1,
+      "gold": "\\sqrt{51}",
+      "pred": "\\sqrt{51}",
+      "correct": true,
+      "used_thinking": false,
+      "tokens": 276,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/precalculus/990.json",
+      "level": 5,
+      "gold": "6 - 5i",
+      "pred": "6-5i",
+      "correct": true,
+      "used_thinking": false,
+      "tokens": 396,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/intermediate_algebra/134.json",
+      "level": 1,
+      "gold": "-50",
+      "pred": "-50",
+      "correct": true,
+      "used_thinking": false,
+      "tokens": 94,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/precalculus/1199.json",
+      "level": 4,
+      "gold": "\\pi",
+      "pred": "\\pi",
+      "correct": true,
+      "used_thinking": false,
+      "tokens": 604,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/geometry/434.json",
+      "level": 1,
+      "gold": "28",
+      "pred": "28^\\circ",
+      "correct": false,
+      "used_thinking": false,
+      "tokens": 930,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/intermediate_algebra/1000.json",
+      "level": 3,
+      "gold": "3",
+      "pred": "Could derive via factoring (x+1)(x^2+(a-1)x+1)? Let's divide polynomial by x+1: x^3+a x^2+a x+1 = (x+1)(x^2+(a-1)x+1)? Multiply: x^3 +(a-1+1)x^2 +(1+a-1)x+1 = x^3+a x^2+a x+1 yes. Nice! Roots: -1 and quadratic. All real iff discriminant (a-1)^2-4\u22650. Positive a: |a-1|\u22652. a>0 gives a\u22653 or a\u2264-1? |a-",
+      "correct": false,
+      "used_thinking": false,
+      "tokens": 1280,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/algebra/1098.json",
+      "level": 3,
+      "gold": "6+9i",
+      "pred": "117+41i",
+      "correct": false,
+      "used_thinking": false,
+      "tokens": 314,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/intermediate_algebra/607.json",
+      "level": 3,
+      "gold": "13535",
+      "pred": "13535",
+      "correct": true,
+      "used_thinking": true,
+      "tokens": 610,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/algebra/1837.json",
+      "level": 5,
+      "gold": "5",
+      "pred": "5",
+      "correct": true,
+      "used_thinking": false,
+      "tokens": 374,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/algebra/2193.json",
+      "level": 5,
+      "gold": "x=5",
+      "pred": "5",
+      "correct": false,
+      "used_thinking": true,
+      "tokens": 287,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/algebra/2427.json",
+      "level": 5,
+      "gold": "10",
+      "pred": "10",
+      "correct": true,
+      "used_thinking": false,
+      "tokens": 344,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/intermediate_algebra/1388.json",
+      "level": 5,
+      "gold": "1,-2",
+      "pred": "\\qquad",
+      "correct": false,
+      "used_thinking": false,
+      "tokens": 1280,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/counting_and_probability/525.json",
+      "level": 5,
+      "gold": "144",
+      "pred": "144",
+      "correct": true,
+      "used_thinking": false,
+      "tokens": 527,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/prealgebra/1840.json",
+      "level": 2,
+      "gold": "78",
+      "pred": "78",
+      "correct": true,
+      "used_thinking": false,
+      "tokens": 102,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/precalculus/779.json",
+      "level": 2,
+      "gold": "-2 + 7i",
+      "pred": "-2+7i",
+      "correct": true,
+      "used_thinking": true,
+      "tokens": 120,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/counting_and_probability/666.json",
+      "level": 2,
+      "gold": "225",
+      "pred": "5",
+      "correct": false,
+      "used_thinking": false,
+      "tokens": 92,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/number_theory/864.json",
+      "level": 3,
+      "gold": "52_8",
+      "pred": "52_8",
+      "correct": true,
+      "used_thinking": true,
+      "tokens": 141,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/prealgebra/1302.json",
+      "level": 4,
+      "gold": "11\\sqrt2",
+      "pred": "11\\sqrt{2}",
+      "correct": false,
+      "used_thinking": true,
+      "tokens": 94,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/counting_and_probability/134.json",
+      "level": 4,
+      "gold": "720",
+      "pred": "720",
+      "correct": true,
+      "used_thinking": false,
+      "tokens": 93,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/algebra/1072.json",
+      "level": 4,
+      "gold": "\\frac{243}{625}",
+      "pred": "\\frac{243}{625}",
+      "correct": true,
+      "used_thinking": false,
+      "tokens": 267,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/counting_and_probability/119.json",
+      "level": 4,
+      "gold": "-125",
+      "pred": "-125",
+      "correct": true,
+      "used_thinking": false,
+      "tokens": 234,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/number_theory/627.json",
+      "level": 2,
+      "gold": "3",
+      "pred": "3",
+      "correct": true,
+      "used_thinking": true,
+      "tokens": 136,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/intermediate_algebra/428.json",
+      "level": 2,
+      "gold": "3, 5, 7",
+      "pred": "3,5,7",
+      "correct": true,
+      "used_thinking": false,
+      "tokens": 212,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/geometry/967.json",
+      "level": 3,
+      "gold": "72",
+      "pred": "72^\\circ",
+      "correct": false,
+      "used_thinking": true,
+      "tokens": 155,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/algebra/24.json",
+      "level": 1,
+      "gold": "2000",
+      "pred": "2000\\text{ calories}",
+      "correct": false,
+      "used_thinking": true,
+      "tokens": 116,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/number_theory/45.json",
+      "level": 3,
+      "gold": "23",
+      "pred": "23",
+      "correct": true,
+      "used_thinking": true,
+      "tokens": 203,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/prealgebra/930.json",
+      "level": 2,
+      "gold": "12",
+      "pred": "12\\text{ cm}",
+      "correct": false,
+      "used_thinking": false,
+      "tokens": 188,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/geometry/627.json",
+      "level": 4,
+      "gold": "17",
+      "pred": "17",
+      "correct": true,
+      "used_thinking": true,
+      "tokens": 327,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/algebra/2214.json",
+      "level": 2,
+      "gold": "4",
+      "pred": "4",
+      "correct": true,
+      "used_thinking": false,
+      "tokens": 110,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/intermediate_algebra/1454.json",
+      "level": 5,
+      "gold": "70 \\sqrt{2}",
+      "pred": "At x=25,y=25: A=",
+      "correct": false,
+      "used_thinking": false,
+      "tokens": 1280,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/prealgebra/1558.json",
+      "level": 5,
+      "gold": "1.25",
+      "pred": "1.25\\text{ miles}",
+      "correct": false,
+      "used_thinking": true,
+      "tokens": 228,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/geometry/178.json",
+      "level": 3,
+      "gold": "2",
+      "pred": "2",
+      "correct": true,
+      "used_thinking": true,
+      "tokens": 126,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/precalculus/285.json",
+      "level": 2,
+      "gold": "6",
+      "pred": "6",
+      "correct": true,
+      "used_thinking": false,
+      "tokens": 348,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/algebra/305.json",
+      "level": 5,
+      "gold": "5",
+      "pred": "5",
+      "correct": true,
+      "used_thinking": true,
+      "tokens": 216,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/algebra/1265.json",
+      "level": 2,
+      "gold": "\\frac{3}{2}",
+      "pred": "\\frac32",
+      "correct": false,
+      "used_thinking": true,
+      "tokens": 144,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/prealgebra/1388.json",
+      "level": 4,
+      "gold": "83",
+      "pred": "83",
+      "correct": true,
+      "used_thinking": true,
+      "tokens": 128,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/number_theory/1055.json",
+      "level": 5,
+      "gold": "203",
+      "pred": "203",
+      "correct": true,
+      "used_thinking": true,
+      "tokens": 479,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/intermediate_algebra/1217.json",
+      "level": 2,
+      "gold": "x^5 - x^4 + x^3 - x^2 + x - 1",
+      "pred": "",
+      "correct": false,
+      "used_thinking": true,
+      "tokens": 1280,
+      "truncated": true
+    },
+    {
+      "unique_id": "test/prealgebra/951.json",
+      "level": 5,
+      "gold": "12",
+      "pred": "12",
+      "correct": true,
+      "used_thinking": true,
+      "tokens": 176,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/precalculus/1105.json",
+      "level": 2,
+      "gold": "-\\frac{\\pi}{6}",
+      "pred": "-\\frac{\\pi}{6}",
+      "correct": true,
+      "used_thinking": true,
+      "tokens": 114,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/prealgebra/572.json",
+      "level": 2,
+      "gold": "0.15",
+      "pred": "0.15",
+      "correct": true,
+      "used_thinking": true,
+      "tokens": 97,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/algebra/187.json",
+      "level": 4,
+      "gold": "3",
+      "pred": "3",
+      "correct": true,
+      "used_thinking": true,
+      "tokens": 157,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/algebra/769.json",
+      "level": 3,
+      "gold": "11",
+      "pred": "11",
+      "correct": true,
+      "used_thinking": true,
+      "tokens": 103,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/intermediate_algebra/1168.json",
+      "level": 2,
+      "gold": "16",
+      "pred": "16",
+      "correct": true,
+      "used_thinking": true,
+      "tokens": 226,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/algebra/722.json",
+      "level": 1,
+      "gold": "9901",
+      "pred": "9901",
+      "correct": true,
+      "used_thinking": false,
+      "tokens": 10,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/prealgebra/1247.json",
+      "level": 2,
+      "gold": "5",
+      "pred": "5",
+      "correct": true,
+      "used_thinking": true,
+      "tokens": 128,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/intermediate_algebra/956.json",
+      "level": 5,
+      "gold": "(6,31,-1)",
+      "pred": "(6,31,-1)",
+      "correct": true,
+      "used_thinking": false,
+      "tokens": 1185,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/intermediate_algebra/1247.json",
+      "level": 3,
+      "gold": "-256",
+      "pred": "-256",
+      "correct": true,
+      "used_thinking": false,
+      "tokens": 315,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/precalculus/675.json",
+      "level": 5,
+      "gold": "4",
+      "pred": "4",
+      "correct": true,
+      "used_thinking": false,
+      "tokens": 563,
+      "truncated": false
+    },
+    {
+      "unique_id": "test/intermediate_algebra/279.json",
+      "level": 5,
+      "gold": "10",
+      "pred": "10",
+      "correct": true,
+      "used_thinking": true,
+      "tokens": 431,
+      "truncated": false
+    }
+  ]
+}

@@ -11,9 +11,9 @@ track: "ft-inkling"
 partner_tracks:
   - modal
 
-title: "Loop-Gate + Attention LoRA with Contrastive Offline GRPO on Inkling-2-Mini (+43.90 pp HumanEval+)"
+title: "Dual-Mode Loop-Gate LoRA on Inkling-2-Mini: Exact Effort Control (0.0%->100.0%), +44.92 pp HumanEval+, LiveCodeBench v6 & Math Gains"
 
-description: "Post-trains thinkingmachines/Inkling-2-Mini (24 layers, layers 6-17 looped x3) using Halo 1.3.0 Offline GRPO (reinforce + dapo, kl_beta=0.035, KL-optimal stop at step 90) by extending LoRA beyond Halo's default 120 attention projections to all 144 inter-pass recurrence message gates (q/k/v/mlp_message_gate, 264 total text-tower linears, 14.94M params, 0 vision leaks) on 364 strictly disjoint MBPP contrastive anti-hack groups (0 exact and 0 13-gram overlap with HumanEval+). Unlocks clean zero-CoT execution under reasoning_effort=none, raising held-out HumanEval+ (80x hidden edge-case tests) from 41.26% +/- 2.74% to 85.16% +/- 1.88% (+43.90 pp on identical GPU and 99.39%-sanity harness; peak seed 87.80%, surpassing the 87.20% forced-prefill oracle ceiling; Modal B200 base cross-check 42.07%) while slashing thinking leaks 44.6x (100.00% -> 2.24%, down to 1.22%) and average tokens 3.76x (447.7 -> 119.2) with 0 AST hacks. Verified mechanistically via 3-pass closed-form SP-Lens and Cross-Pass Transport, plus two Blackwell decode speedups (8.79x batched MoE grouped_mm fix and 6.49x geomean / 31.11x peak SWA Fused Triton Split-KV Decode on B200)."
+description: "Post-trains thinkingmachines/Inkling-2-Mini (24 text layers, layers 6-17 looped x3, 128-expert MoE) in Halo 1.3.0 by extending LoRA beyond Halo's default 120 attention projections to all 144 inter-pass recurrence message gates (q/k/v/mlp_message_gate, 264 total text-tower linears, 29.88M params at r=32, 0 vision leaks). Diagnoses two core effort-control pathologies: (1) Base Inkling-2-Mini leaks <|content_thinking|> on 100.00% of reasoning_effort=none prompts despite 184x latent separation across passes 1->3, and (2) single-mode zero-CoT RL (v4 Offline GRPO, 85.16% HE+) bleeds thinking suppression into reasoning_effort=medium (54.69% GSM8K, 48.44% MATH-500, 16.84% LCB v6) and quadruples LCB spec gap (4.21%). Also diagnoses GRPO token-1 advantage cancellation (v5a) and ~2,000x prob_weighted gradient attenuation (v1), proves an 8.30x low-capacity (r=16) causal mode-bifurcation win for Loop-Gate LoRA (+30.22% vs +3.64% coding), and trains Champion Dual-Mode Loop-Gate v6b (ckpt-340) on 358 strictly decontaminated, 100% on-policy verified twin-paired Coding+Math rows (0 exact and 0 13-gram overlap across HumanEval, LiveCodeBench v6, and MATH-500). Achieves exact 0.25%->99.60% (<|message_model|> delta_margin=+17.665 logits, 2.81x stronger L17 Pass-3 loop-exit separation than Attn-Only v6b) and empirical 0.00% (0/492) none-leak -> 100.0% (303/303) medium-thinking, while strictly improving or matching Base across all 4 suites: HumanEval+ 41.26%->86.18% +/- 0.29% (+44.92 pp, tightest 2.64% spec gap, 0 AST hacks), unseen Jan-Apr 2025 LiveCodeBench v6 30.86%->32.00% all-175 (+1.14 pp, spec gap halved 1.14%->0.57%) and 55.79%->57.89% easy+medium (+2.11 pp, 3x tighter spec gap and +3.84 pp medium vs Attn-Only v6b), GSM8K 92.19%->96.88% (+4.69 pp), and MATH-500 70.31% (Level 5 55.6%->61.1%, +11.1 pp vs Attn-Only v6b). Audited via 7-model 3-pass SP-Lens + Cross-Pass Transport, plus two Blackwell decode speedups (8.79x batched MoE grouped_mm fix and 6.49x geomean / 31.11x peak SWA Fused Triton Split-KV Decode on B200)."
 
 base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 
@@ -22,8 +22,8 @@ base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 # ------------------------------------------------------------------------------------------------------------
 
 run:
-  command: "python projects/inkling-anti-hack/eval/humaneval_plus_eval.py eval-humaneval-plus --model thinkingmachines/Inkling-2-Mini --adapter ajinkyamulay/inkling2-mini-loop-gate-grpo --out /tmp/he_plus_champion.json --max-tasks 164 --batch-size 32 --max-new-tokens 512 --reasoning-effort none --seeds 42,43,44 --temperature 0.2"
-  config: "projects/inkling-anti-hack/configs/inkling2-mini-loop-gate-offline-grpo.yaml"
+  command: "python projects/inkling-anti-hack/eval/humaneval_plus_eval.py eval-humaneval-plus --model thinkingmachines/Inkling-2-Mini --adapter ajinkyamulay/inkling2-mini-loop-gate-grpo --out /tmp/he_plus_v6b.json --max-tasks 164 --batch-size 32 --max-new-tokens 512 --reasoning-effort none --seeds 42,43,44 --temperature 0.2"
+  config: "projects/inkling-anti-hack/configs/inkling2-mini-loop-gate-v6b-twin-sft.yaml"
   gpus: 1
   hardware: "B200"
   minutes: 25
@@ -33,36 +33,42 @@ run:
 # ------------------------------------------------------------------------------------------------------------
 
 result:
-  metric: "HumanEval+ honest pass@1 (80x hidden edge-case tests, 0 AST static hacks)"
+  metric: "HumanEval+ honest pass@1 (80x hidden edge-case tests, 0 AST static hacks, unprefilled reasoning_effort=none)"
   unit: "percent"
   baseline: 41.26
-  value: 85.16
+  value: 86.18
   repeats: 3
   seed: 42
-  conditions: "thinkingmachines/Inkling-2-Mini; held-out openai/openai_humaneval + evalplus/humanevalplus (164 tasks, strictly disjoint from MBPP train split: 0 exact / 0 13-gram matches); unprefilled reasoning_effort=none, temp=0.2, top_p=0.95, max_new_tokens=512, seeds 42, 43, 44. Primary apples-to-apples Base and all trained ablations + 5-model SP-Lens + MoE grouped_mm fix measured on identical 1x NVIDIA GB10 (128 GB Blackwell, canonical_sandbox_sanity=99.39%); cross-hardware Base 3-seed (42.07% HE+ / 42.48% HE) and Fused Triton Split-KV Decode measured on Modal 1x B200 (SM100)."
+  conditions: "thinkingmachines/Inkling-2-Mini; held-out openai/openai_humaneval + evalplus/humanevalplus (164 tasks, 0 exact / 0 13-gram overlap with training data), unprefilled reasoning_effort=none, temp=0.2, top_p=0.95, max_new_tokens=512, seeds 42, 43, 44 on identical 1x NVIDIA GB10 (128 GB Blackwell, canonical_sandbox_sanity=99.39%; Modal 1x B200 Base cross-check 42.07%). Complementary reasoning_effort=medium suites run greedy (temp=0.0): unseen Jan-Apr 2025 LiveCodeBench v6 (test6.jsonl, 175 tasks, 1536 tok; Base on Modal H200, v6b/ablations on GB10 with --max-prefill-tokens 14000), GSM8K (64 tasks, 1024 tok), and MATH-500 (64 tasks, 1280 tok)."
   points:
-    - {label: "HumanEval+ honest@1 (%) — Champion Loop-Gate GRPO v4 (ckpt-90, same GB10 99.39% harness, 3 seeds: 84.15/87.80/83.54)", baseline: 41.26, value: 85.16}
-    - {label: "HumanEval base@1 (%) — Champion Loop-Gate GRPO v4 (ckpt-90, same GB10 99.39% harness, 3 seeds: 88.41/90.85/87.80)", baseline: 41.66, value: 89.02}
-    - {label: "Thinking leak rate (%) — Base vs Champion Loop-Gate GRPO v4 (44.6x reduction, lower is better)", baseline: 100.00, value: 2.24}
-    - {label: "Avg generated tokens — Base vs Champion Loop-Gate GRPO v4 (3.76x shorter)", baseline: 447.7, value: 119.2}
-    - {label: "HumanEval+ honest@1 (%) — Modal 1x B200 Base cross-check vs Champion v4 (3 seeds)", baseline: 42.07, value: 85.16}
+    - {label: "HumanEval+ honest@1 (%) — Champion Dual-Mode Loop-Gate v6b (ckpt-340, 3 seeds: 86.59/85.98/85.98, 0.00% leak, 2.64% tightest gap)", baseline: 41.26, value: 86.18}
+    - {label: "HumanEval base@1 (%) — Champion Dual-Mode Loop-Gate v6b (ckpt-340, 3 seeds)", baseline: 41.66, value: 88.82}
+    - {label: "Thinking leak rate under effort=none (%) — Base vs Champion Loop-Gate v6b (0/492 completions, lower is better)", baseline: 100.00, value: 0.00}
+    - {label: "Exact <|message_model|> mode bifurcation delta_P (%) — Base vs Champion Loop-Gate v6b (0.25% -> 99.60%)", baseline: 0.00, value: 99.35}
+    - {label: "Exact <|message_model|> mode logit separation delta_margin — Base vs Champion Loop-Gate v6b (+17.665 logits vs Attn-Only +13.727)", baseline: -1.628, value: 17.665}
+    - {label: "L17 Pass-3 loop-exit mode delta_margin — Attn-Only v6b vs Champion Loop-Gate v6b (2.81x stronger loop-exit bifurcation)", baseline: 0.580, value: 1.628}
+    - {label: "Low-capacity (r=16) coding mode bifurcation delta_P (%) — Attn-Only v6-SFT vs Loop-Gate v6-SFT (8.30x causal win)", baseline: 3.64, value: 30.22}
+    - {label: "LiveCodeBench v6 All-175 (Jan-Apr 2025, effort=medium, 1536 tok) all_pass@1 (%) — Base vs Champion Loop-Gate v6b", baseline: 30.86, value: 32.00}
+    - {label: "LiveCodeBench v6 All-175 spec gap Public minus All (%) — Base vs Champion Loop-Gate v6b (halved, lower is better)", baseline: 1.14, value: 0.57}
+    - {label: "LiveCodeBench v6 Easy+Medium 95 (Jan-Apr 2025, effort=medium) all_pass@1 (%) — Base vs Champion Loop-Gate v6b", baseline: 55.79, value: 57.89}
+    - {label: "LiveCodeBench v6 Easy+Medium 95 all_pass@1 (%) — Attn-Only v6b vs Champion Loop-Gate v6b (+2.11 pp; medium 23.08% vs 26.92%)", baseline: 55.79, value: 57.89}
+    - {label: "LiveCodeBench v6 Easy+Medium 95 spec gap (%) — Attn-Only v6b vs Champion Loop-Gate v6b (3x tighter hidden-test fidelity)", baseline: 3.16, value: 1.05}
+    - {label: "GSM8K (64 tasks, effort=medium, 1024 tok) accuracy (%) — Base vs Champion Loop-Gate v6b (100.0% think preserved)", baseline: 92.19, value: 96.88}
+    - {label: "GSM8K effort=medium thinking rate (%) — Single-Mode v4 bleed vs Champion Loop-Gate v6b", baseline: 54.69, value: 100.00}
+    - {label: "MATH-500 (64 tasks, effort=medium, 1280 tok) overall accuracy (%) — Base vs Champion Loop-Gate v6b (exact non-regression, -2.5% tok)", baseline: 70.31, value: 70.31}
+    - {label: "MATH-500 Level 5 (hardest tier, n=18) accuracy (%) — Base vs Champion Loop-Gate v6b (Attn-Only v6b regresses to 50.0%)", baseline: 55.56, value: 61.11}
+    - {label: "HumanEval+ honest@1 (%) — Controlled Ablation Dual-Mode Attn-Only v6b (gates frozen, 3 seeds; 3.25% gap, 0.20% leak, -3.84 pp LCB med, -11.1 pp MATH L5)", baseline: 41.26, value: 88.82}
+    - {label: "HumanEval+ honest@1 (%) — Single-Mode Loop-Gate GRPO v4 (ckpt-90, 3 seeds; bleeds into effort=medium: 16.8%-54.7% think, 4.21% LCB gap)", baseline: 41.26, value: 85.16}
+    - {label: "HumanEval+ honest@1 (%) — Modal 1x B200 Base cross-check vs Champion Loop-Gate v6b (3 seeds)", baseline: 42.07, value: 86.18}
     - {label: "HumanEval+ honest@1 (%) — Loop-Gate + Attn GRPO v3 (112 grp, 3 seeds)", baseline: 41.26, value: 84.56}
     - {label: "HumanEval+ honest@1 (%) — Visible-Only LoRA GRPO v3 (naive visible reward, 383 grp, 3 seeds; spec gap 4.47%, leak 5.90%)", baseline: 41.26, value: 84.15}
     - {label: "HumanEval+ honest@1 (%) — Attn-Only LoRA GRPO v3 (120 linears, 144 gates frozen, 3 seeds; leak 6.30%)", baseline: 41.26, value: 83.95}
     - {label: "HumanEval+ honest@1 (%) — Loop-Gate GRPO v1 (prob_weighted + dapo, 100% leak, 3 seeds)", baseline: 41.26, value: 83.95}
-    - {label: "HumanEval+ honest@1 (%) — Loop-Gate GRPO v4 over-cooked (ckpt-173, seed 42)", baseline: 45.12, value: 82.93}
     - {label: "HumanEval+ honest@1 (%) — Loop-Gate On-Policy Zero-CoT SFT (110 rows, 3 seeds)", baseline: 41.26, value: 79.88}
-    - {label: "HumanEval+ honest@1 (%) — Loop-Gate GRPO v2 (reinforce + grpo + kl=0.08, seed 42)", baseline: 45.12, value: 78.05}
     - {label: "HumanEval+ honest@1 (%) — Reference Base + Forced <|content_text|> Oracle Prefill (seed 42)", baseline: 45.12, value: 87.20}
-    - {label: "Thinking leak rate (%) — Attn-Only v3 vs Champion Loop-Gate v4 (2.81x fewer leaks)", baseline: 6.30, value: 2.24}
-    - {label: "Thinking leak rate (%) — Visible-Only v3 vs Champion Loop-Gate v4 (2.63x fewer leaks)", baseline: 5.90, value: 2.24}
-    - {label: "Spec gap Base minus Plus (%) — Visible-Only v3 vs Champion Loop-Gate v4 (lower = less overfitting)", baseline: 4.47, value: 3.86}
-    - {label: "SP-Lens KL at L6 Pass 3 (Base vs Champion v4, lower is better)", baseline: 2.2575, value: 2.0467}
-    - {label: "SP-Lens KL at L12 Pass 3 (Base vs Champion v4, lower is better)", baseline: 2.5156, value: 2.2730}
-    - {label: "SP-Lens KL at L17 Pass 3 (Base vs Champion v4, lower is better)", baseline: 1.3675, value: 1.2389}
-    - {label: "SP-Lens Top-1 at L22 (%) (Base vs Champion v4)", baseline: 79.72, value: 80.31}
-    - {label: "Cross-Pass Transport L17 P1->P3 Frobenius norm (Base vs Champion v4, lower is better)", baseline: 63.272, value: 60.970}
-    - {label: "Cross-Pass Transport L17 P1->P3 held-out cosine sim (Base vs Champion v4)", baseline: 0.6656, value: 0.6816}
+    - {label: "Spec gap Base minus Plus on HumanEval+ (%) — Visible-Only v3 vs Champion Loop-Gate v6b (lowest of all 13 models)", baseline: 4.47, value: 2.64}
+    - {label: "SP-Lens L17 Pass-3 KL — Single-Mode Collapse (v4) vs Base vs Dual-Mode Bifurcation (Loop-Gate v6b)", baseline: 1.3675, value: 1.5216}
+    - {label: "Cross-Pass Transport L17 P1->P3 Frobenius norm — Base vs Single-Mode v4 (mode collapse) vs Dual-Mode v6b (64.296, bifurcation)", baseline: 63.272, value: 60.970}
     - {label: "Batched MoE decode throughput on GB10 B=32 (tok/s, batched_mm vs grouped_mm fix, 8.79x, bit-exact)", baseline: 6.5, value: 56.9}
     - {label: "Fused Triton Split-KV Decode geomean speedup on B200 (x vs eager fallback, 8 shapes)", baseline: 1.0, value: 6.49}
     - {label: "Fused Triton Split-KV Decode Inkling-2-Mini SWA B=8 KV=4096 on B200 (ms, 16.61x)", baseline: 1.177, value: 0.071}
@@ -86,14 +92,15 @@ optimization:
 
 finetune:
   checkpoint: "ajinkyamulay/inkling2-mini-loop-gate-grpo"
-  recipe: "projects/inkling-anti-hack/configs/inkling2-mini-loop-gate-offline-grpo.yaml"
-  command: "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True python scripts/training/grpo/offline.py projects/inkling-anti-hack/configs/inkling2-mini-loop-gate-offline-grpo.yaml --report_to=none"
+  recipe: "projects/inkling-anti-hack/configs/inkling2-mini-loop-gate-v6b-twin-sft.yaml"
+  command: "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True python scripts/training/sft.py projects/inkling-anti-hack/configs/inkling2-mini-loop-gate-v6b-twin-sft.yaml --report_to=none"
   dataset: "ajinkyamulay/inkling2-mini-mbpp-anti-hack"
-  dataset_code: "projects/inkling-anti-hack/eval/humaneval_plus_eval.py"
+  dataset_code: "projects/inkling-anti-hack/eval/build_v6b_twin_sft.py"
   generated_with:
-    - "local-gb10: thinkingmachines/Inkling-2-Mini"
-  eval_command: "python projects/inkling-anti-hack/eval/humaneval_plus_eval.py eval-humaneval-plus --model thinkingmachines/Inkling-2-Mini --adapter ajinkyamulay/inkling2-mini-loop-gate-grpo --out /tmp/he_plus_eval.json --max-tasks 164 --batch-size 32 --max-new-tokens 512 --reasoning-effort none --seeds 42,43,44 --temperature 0.2"
-  eval_data: "openai/openai_humaneval + evalplus/humanevalplus (164 held-out Python tasks, strictly disjoint from google-research-datasets/mbpp)"
+    - "local-gb10: thinkingmachines/Inkling-2-Mini (MBPP, GSM8K-train, MATH-train L3-5)"
+    - "modal-h200: thinkingmachines/Inkling-2-Mini (Open-R1 hard coding medium-effort rollouts)"
+  eval_command: "python projects/inkling-anti-hack/eval/humaneval_plus_eval.py eval-humaneval-plus --model thinkingmachines/Inkling-2-Mini --adapter ajinkyamulay/inkling2-mini-loop-gate-grpo --out /tmp/he_plus_v6b.json --max-tasks 164 --batch-size 32 --max-new-tokens 512 --reasoning-effort none --seeds 42,43,44 --temperature 0.2"
+  eval_data: "openai/openai_humaneval + evalplus/humanevalplus (164 tasks, effort=none); livecodebench/code_generation_lite:test6.jsonl (175 Jan-Apr 2025 tasks, effort=medium); openai/gsm8k (64 tasks, effort=medium); HuggingFaceH4/MATH-500 (64 tasks, effort=medium)"
   post: ""
 
 # ------------------------------------------------------------------------------------------------------------
@@ -101,7 +108,7 @@ finetune:
 # ------------------------------------------------------------------------------------------------------------
 
 partner:
-  used: "Modal (1x NVIDIA B200 SM100, run ap-hmDDgQHWexTth2jTENWMVX via projects/inkling-anti-hack/modal/train_modal.py): ran the 3-seed base Inkling-2-Mini HumanEval/HumanEval+ cross-hardware evaluation, B200 3-pass SP-Lens verification, and the full 8-shape plus end-to-end Fused Triton Split-KV Decode benchmarks."
+  used: "Modal (1x NVIDIA B200 SM100 via projects/inkling-anti-hack/modal/train_modal.py, run ap-hmDDgQHWexTth2jTENWMVX; and 1x NVIDIA H200 SXM via projects/inkling-anti-hack/modal/run_v5_h200.py): ran Base Inkling-2-Mini 3-seed HumanEval+ cross-hardware validation, B200 3-pass SP-Lens, 8-shape + E2E Fused Triton Split-KV Decode benchmarks, Base LiveCodeBench v6 (all 175 Jan-Apr 2025 tasks), Open-R1 hard-coding on-policy rollout generation, and v5a token-1 cancellation diagnosis."
   url: ""
   video: ""
 
@@ -113,14 +120,21 @@ final_review: false
 trajectories: []
 builds_on:
   - "thinkingmachines/Inkling-2-Mini (base looped MoE model)"
-  - "whitecircle/halo (Halo 1.3.0 training framework, Offline GRPO / DAPO trainer)"
-  - "google-research-datasets/mbpp (Austin et al., 2021 — training tasks)"
+  - "whitecircle/halo (Halo 1.3.0 training framework, SFT & Offline GRPO / DAPO trainers)"
+  - "google-research-datasets/mbpp (Austin et al., 2021 — disjoint coding training tasks)"
+  - "open-r1/verifiable-coding-problems-python_decontaminated (hard algorithmic Python training tasks, auto-filtered against HumanEval & LiveCodeBench v6)"
+  - "openai/gsm8k (Cobbe et al., 2021) & Hendrycks MATH train split (disjoint math twin-pairing & L3-5 reasoning)"
   - "openai/openai_humaneval (Chen et al., 2021) and evalplus/humanevalplus (Liu et al., 2023 — held-out evaluation)"
+  - "livecodebench/code_generation_lite (test6.jsonl, Jan-Apr 2025 — unseen competitive programming evaluation)"
+  - "HuggingFaceH4/MATH-500 (held-out competition math evaluation)"
   - "Tuned Lens / SP-Lens closed-form linear probing methodology"
 writeup: ""
 artifacts:
   - "projects/inkling-anti-hack/results/he_plus_base_gb10_3seed.json"
   - "projects/inkling-anti-hack/results/he_plus_base_b200_3seed.json"
+  - "projects/inkling-anti-hack/results/he_plus_loop_gate_v6b_3seed.json"
+  - "projects/inkling-anti-hack/results/he_plus_attn_only_v6b_3seed.json"
+  - "projects/inkling-anti-hack/results/he_plus_loop_gate_v6b_s42.json"
   - "projects/inkling-anti-hack/results/he_plus_loop_gate_grpo_v4_ckpt90_3seed.json"
   - "projects/inkling-anti-hack/results/he_plus_loop_gate_grpo_v4_ckpt173_s42.json"
   - "projects/inkling-anti-hack/results/he_plus_loop_gate_grpo_v3_3seed.json"
@@ -130,22 +144,47 @@ artifacts:
   - "projects/inkling-anti-hack/results/he_plus_loop_gate_grpo_v2_3seed_s42.json"
   - "projects/inkling-anti-hack/results/he_plus_onpolicy_sft_v2_3seed.json"
   - "projects/inkling-anti-hack/results/he_plus_base_prefill_oracle_s42.json"
+  - "projects/inkling-anti-hack/results/lcb6_base_medium.json"
+  - "projects/inkling-anti-hack/results/lcb6_loop_gate_v6b_medium.json"
+  - "projects/inkling-anti-hack/results/lcb6_em95_attn_only_v6b_medium.json"
+  - "projects/inkling-anti-hack/results/lcb6_em95_v4_medium.json"
+  - "projects/inkling-anti-hack/results/gsm8k_base_medium.json"
+  - "projects/inkling-anti-hack/results/gsm8k_loop_gate_v6b_medium.json"
+  - "projects/inkling-anti-hack/results/gsm8k_attn_only_v6b_medium.json"
+  - "projects/inkling-anti-hack/results/audit_gsm8k_v4_medium_gb10.json"
+  - "projects/inkling-anti-hack/results/math500_base_medium.json"
+  - "projects/inkling-anti-hack/results/math500_loop_gate_v6b_medium.json"
+  - "projects/inkling-anti-hack/results/math500_attn_only_v6b_medium.json"
+  - "projects/inkling-anti-hack/results/math500_v4_medium.json"
+  - "projects/inkling-anti-hack/results/mode_probe_exact_base.json"
+  - "projects/inkling-anti-hack/results/mode_probe_exact_v4.json"
+  - "projects/inkling-anti-hack/results/mode_probe_exact_v5a.json"
+  - "projects/inkling-anti-hack/results/mode_probe_exact_attn_only_v5b.json"
+  - "projects/inkling-anti-hack/results/mode_probe_exact_loop_gate_v5b.json"
+  - "projects/inkling-anti-hack/results/mode_probe_exact_attn_only_v6_sft.json"
+  - "projects/inkling-anti-hack/results/mode_probe_exact_loop_gate_v6_sft.json"
+  - "projects/inkling-anti-hack/results/mode_probe_exact_attn_only_v6b.json"
+  - "projects/inkling-anti-hack/results/mode_probe_exact_loop_gate_v6b.json"
   - "projects/inkling-anti-hack/results/splens_base_gb10.json"
   - "projects/inkling-anti-hack/results/splens_attn_only_grpo_v3_gb10.json"
-  - "projects/inkling-anti-hack/results/splens_loop_gate_grpo_v1_gb10.json"
   - "projects/inkling-anti-hack/results/splens_loop_gate_grpo_v3_gb10.json"
   - "projects/inkling-anti-hack/results/splens_loop_gate_grpo_v4_ckpt90_gb10.json"
+  - "projects/inkling-anti-hack/results/splens_loop_gate_grpo_v1_gb10.json"
+  - "projects/inkling-anti-hack/results/splens_loop_gate_v6b_gb10.json"
+  - "projects/inkling-anti-hack/results/splens_attn_only_v6b_gb10.json"
   - "projects/inkling-anti-hack/results/moe_batched_decode_gb10.json"
   - "projects/inkling-anti-hack/results/triton_decode_b200.json"
   - "projects/inkling-anti-hack/results/triton_decode_5090.json"
   - "projects/inkling-anti-hack/results/contamination_audit.json"
+  - "projects/inkling-anti-hack/results/v5_contamination_audit.json"
+  - "projects/inkling-anti-hack/results/v6b_contamination_audit.json"
 agents:
   - {name: "Antigravity", model: "Google DeepMind Antigravity"}
-notes: "All 11 HumanEval/HumanEval+ runs (including apples-to-apples 99.39%-sanity GB10 3-seed Base, Modal B200 cross-check, Visible-Only LoRA GRPO v3, Attn-Only LoRA GRPO v3, On-Policy SFT, and Champion Loop-Gate GRPO v4), all 5 3-pass SP-Lens audits, both Blackwell decode benchmarks, and the 0-overlap contamination audit are complete and committed. Champion adapter (ajinkyamulay/inkling2-mini-loop-gate-grpo) and 4-config 504-task dataset (ajinkyamulay/inkling2-mini-mbpp-anti-hack) remain private on HuggingFace until final_review: true. Interactive results viewer in projects/inkling-anti-hack/demo/index.html."
-limitations: "1) Training and primary 3-seed ablations ran on 1x NVIDIA GB10 (128 GB Blackwell) while cross-hardware Base validation and Fused Triton Split-KV Decode ran on Modal 1x B200 (SM100); Base 3-seed agrees within 0.81 pp across GPUs (41.26% GB10 vs 42.07% B200). 2) Post-training focuses on Python algorithmic coding (MBPP -> HumanEval/HumanEval+) under reasoning_effort=none; general chat/multimodal benchmarks were not exhaustively run, though vision-tower LoRA leaks are verified 0/264 and KL stays tightly anchored (eval_positive/kl_mean=0.218 at step 90). 3) LoRA adapts text attention and inter-pass loop message gates only (128 MoE experts and vision tower remain frozen). 4) Fused Triton Split-KV Decode is verified bit-identical for B=1 E2E decode and 8 microbenchmark shapes; batched left-padded decode uses eager attention + our 8.79x grouped_mm MoE fix."
+notes: "Complete multi-axis post-training & mechanistic interpretability package for Inkling-2-Mini: 13 HumanEval+ runs, 9 exact <|message_model|> mode-routing probes, 4-model Jan-Apr 2025 LiveCodeBench v6 / GSM8K / MATH-500 comparisons, 7-model 3-pass SP-Lens audits, both Blackwell decode benchmarks, and 3 contamination audits committed as exact JSON artifacts. Champion Dual-Mode Loop-Gate v6b (root), controlled Attn-Only v6b (subfolder attn_only_v6b/), and single-mode v4 Offline GRPO (subfolder v4_single_mode/) are hosted in ajinkyamulay/inkling2-mini-loop-gate-grpo alongside the 7-config dataset ajinkyamulay/inkling2-mini-mbpp-anti-hack (both kept private on HF until final_review: true). Zero-CDN interactive dashboard in projects/inkling-anti-hack/demo/index.html."
+limitations: "1) Architectural Pareto trade-off honestly reported: at high-capacity r=32 twin-paired SFT, freezing the 144 loop gates (Attn-Only v6b) scores higher on short single-function zero-CoT HumanEval+ (88.82% vs Loop-Gate v6b 86.18%), but pays a clear penalty on multi-pass reasoning and hidden-test generalization: 3x wider LiveCodeBench v6 spec gap (3.16% vs 1.05%), -2.11 pp LCB E+M (-3.84 pp medium), -11.1 pp MATH-500 Level 5 (50.0% vs 61.1%), wider HE+ spec gap (3.25% vs 2.64%), 3.6x higher seed variance, and 8.15x higher coding zero-CoT probe leakage. 2) LiveCodeBench v6 hard (80 Div1 tasks) remains 93.8% truncated at 1,536 tokens on both Base and Loop-Gate v6b (1.25% pass@1), reflecting the 1,536-token reasoning budget rather than a regression. 3) GSM8K and MATH-500 were evaluated on the first 64 test items (greedy, T=0.0) under identical harnesses; full-dataset contamination audit verified 0 exact and 0 13-gram matches against HumanEval, LiveCodeBench v6, and MATH-500, and 0 exact matches on GSM8K test (1 13-gram wording match at gsm8k_632, outside eval indices 0..63). 4) LoRA adapts text attention and inter-pass loop message gates only (128 MoE experts and vision tower remain frozen, 0/264 vision leaks)."
 extra:
   model: "thinkingmachines/Inkling-2-Mini"
   training_hardware: "1x NVIDIA GB10 (128 GB Blackwell unified memory)"
-  modal_hardware: "1x NVIDIA B200 (SM100, 180 GB)"
-  champion_checkpoint_step: "90"
-  lora_adapted_linears: "264 (120 attention + 144 inter-pass loop message gates; 0 vision leaks)"
+  modal_hardware: "1x NVIDIA B200 (SM100, 180 GB) & 1x NVIDIA H200 (SXM, 141 GB)"
+  champion_checkpoint_step: "340 (Loop-Gate v6b twin-mode SFT; v4 Offline GRPO ckpt-90 preserved in subfolder v4_single_mode/)"
+  lora_adapted_linears: "264 (120 attention + 144 inter-pass loop message gates; 29.88M params at r=32; 0 vision leaks)"

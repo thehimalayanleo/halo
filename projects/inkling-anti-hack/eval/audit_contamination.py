@@ -32,8 +32,9 @@ def _ngrams(tokens: list[str], n: int) -> set[tuple[str, ...]]:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--train-jsonl", type=Path, required=True, help="mbpp_offline_grpo_guarded.jsonl")
+    parser.add_argument("--train-jsonl", type=Path, required=True, help="Offline GRPO JSONL file to audit")
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--all-benchmarks", action="store_true", help="Also audit vs LiveCodeBench v6, GSM8K test, and MATH-500")
     args = parser.parse_args()
 
     train_rows = [json.loads(ln) for ln in args.train_jsonl.read_text(encoding="utf-8").splitlines() if ln.strip()]
@@ -44,7 +45,8 @@ def main() -> None:
     train_norm_prompts: set[str] = set()
 
     for row in train_rows:
-        prompt_text = "\n".join(m.get("content", "") for m in row.get("prompt", []) if m.get("role") == "user")
+        msgs = row.get("prompt") or row.get("messages") or []
+        prompt_text = "\n".join(m.get("content", "") for m in msgs if m.get("role") == "user")
         # Strip boilerplate wrapper so only problem text is compared
         body = prompt_text.split("Visible test:")[0]
         train_prompts.append(body)
@@ -87,7 +89,7 @@ def main() -> None:
         if g13:
             ngram13_hits.append({"task_id": tid, "entry_point": ep, "shared_13grams": len(g13), "sample": " ".join(next(iter(g13)))})
 
-    report = {
+    report: dict[str, Any] = {
         "train_file": args.train_jsonl.name,
         "num_train_groups": len(train_rows),
         "num_eval_tasks": len(he),
@@ -100,6 +102,41 @@ def main() -> None:
         "prompt_8gram_matches": len(ngram8_hits),
         "prompt_8gram_hits": ngram8_hits,
     }
+
+    if args.all_benchmarks:
+        from huggingface_hub import hf_hub_download
+
+        def _audit_texts(pairs: list[tuple[str, str]]) -> dict[str, Any]:
+            ex_hits: list[str] = []
+            g13_hits: list[dict[str, Any]] = []
+            for tid, txt in pairs:
+                np = _normalize(txt)
+                if np in train_norm_prompts:
+                    ex_hits.append(tid)
+                g13 = _ngrams(np.split(), 13) & train_13grams
+                if g13:
+                    g13_hits.append({"id": tid, "shared_13grams": len(g13), "sample": " ".join(next(iter(g13)))})
+            return {
+                "num_eval_tasks": len(pairs),
+                "exact_prompt_matches": len(ex_hits),
+                "prompt_13gram_matches": len(g13_hits),
+                "hits_sample": g13_hits[:5],
+            }
+
+        lcb_path = hf_hub_download("livecodebench/code_generation_lite", "test6.jsonl", repo_type="dataset")
+        lcb_pairs = [
+            (r["question_id"], r.get("question_content", ""))
+            for r in (json.loads(ln) for ln in Path(lcb_path).read_text(encoding="utf-8").splitlines() if ln.strip())
+        ]
+        gsm_test = load_dataset("openai/gsm8k", "main", split="test")
+        gsm_pairs = [(f"gsm8k_{i}", r["question"]) for i, r in enumerate(gsm_test)]
+        m500_test = load_dataset("HuggingFaceH4/MATH-500", split="test")
+        m500_pairs = [(str(r.get("unique_id", i)), r["problem"]) for i, r in enumerate(m500_test)]
+
+        report["livecodebench_v6"] = _audit_texts(lcb_pairs)
+        report["gsm8k_test"] = _audit_texts(gsm_pairs)
+        report["math500_test"] = _audit_texts(m500_pairs)
+
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2))
