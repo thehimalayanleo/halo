@@ -152,10 +152,11 @@ artifacts:
   - "competition/artifacts/h200/report.txt"
   - "competition/artifacts/h200/measure_8192x1_head.txt"
   - "competition/artifacts/h200/h200_kernels.json"
+  - "competition/artifacts/gb10_boundary_and_grad_audit.json"
 agents:
   - {name: "Antigravity", model: "Google DeepMind Antigravity"}
-notes: "Measured at commit 2f2609e023fb against base_commit db5cca3f2f529557a50dc9c76d116469dfbbdb32 on Modal 1x NVIDIA H200 (141 GB). Zero kit files or .github/sensitive-paths modified. All ruff, convention, Inkling-2 CPU, and GPU kernel parity tests (including 2047/2048/2049-row chunked LM-head boundary test) pass; compare.py measure --point 8192x1 verified (5622.16 tok/s/GPU, 64.01 GiB, 84.2s warm)."
-limitations: "1) Official sweep measured on 1x NVIDIA H200 (141 GB) for inkling2-mini-sft-lora-1gpu (10 distinct shapes: 9 comparable + 32k capacity unlock); multi-GPU EP4 (inkling2-small-sft-lora-ep4) was not swept due to single-GPU budget, though all fused kernels are per-rank local ops. 2) 64k and 128k long-context points were not included because inkling2-mini-sft-lora-1gpu defines the standard 1k..32k sweep."
+notes: "Measured at commit 2f2609e023fb against base_commit db5cca3f2f529557a50dc9c76d116469dfbbdb32 on Modal 1x NVIDIA H200 (141 GB). Zero kit files or .github/sensitive-paths modified. All ruff, convention, Inkling-2 CPU, and GPU kernel parity tests pass; GB10 boundary + 1024x1 per-module grad & MoE router-flip audit committed in competition/artifacts/gb10_boundary_and_grad_audit.json (loss diff 0.055%, grad norm ratio 0.9951x, median module grad cos 0.9642, 23/1024 Layer-0 router flips)."
+limitations: "1) Official sweep measured on 1x NVIDIA H200 (141 GB) for inkling2-mini-sft-lora-1gpu (10 distinct shapes: 9 comparable + 32k capacity unlock); multi-GPU EP4 (inkling2-small-sft-lora-ep4) was not swept due to single-GPU budget, though all fused kernels are per-rank local ops. 2) The auxiliary Split-KV Triton decode path is guarded to batch==1 to preserve left-padded batched decode masks (SFT training uses full batched Triton FlashAttention fwd+bwd). 3) 64k and 128k long-context points were not included because inkling2-mini-sft-lora-1gpu defines the standard 1k..32k sweep."
 extra:
   model: "thinkingmachines/Inkling-2-Mini"
   reference_row: "inkling2-mini-sft-lora-1gpu"

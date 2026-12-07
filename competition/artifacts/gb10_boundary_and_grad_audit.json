@@ -1,0 +1,66 @@
+{
+  "gpu": "NVIDIA GB10",
+  "measured_opt_commit": "2f2609e023fb",
+  "chunked_lm_head_boundary": {
+    "name": "chunked_lm_head_boundary",
+    "2047": {
+      "loss_rel": 0.0,
+      "dh_rel": 2.2e-05,
+      "dw_rel": 1.5e-05,
+      "correct_exact": true
+    },
+    "2048": {
+      "loss_rel": 0.0,
+      "dh_rel": 4.1e-05,
+      "dw_rel": 3.1e-05,
+      "correct_exact": true
+    },
+    "2049": {
+      "loss_rel": 0.0,
+      "dh_rel": 3.2e-05,
+      "dw_rel": 0.000546,
+      "correct_exact": true
+    }
+  },
+  "seq1024_x1_grad_audit": {
+    "loss_kernels_off": 12.545009,
+    "loss_kernels_on": 12.538051,
+    "loss_abs_diff": 0.006958,
+    "total_grad_norm_off": 1.125252,
+    "total_grad_norm_on": 1.119779,
+    "grad_norm_ratio": 0.9951,
+    "num_grad_params": 240,
+    "router_tokens_checked": 98304,
+    "router_top8_flipped_tokens": 13698,
+    "router_top8_flip_rate": 0.139343,
+    "first_router_flip": "base_model.model.model.language_model.layers.0.mlp.gate (pass 1, 23/1024 tokens)",
+    "top5_worst_module_grad_rel": [
+      {
+        "module": "base_model.model.model.language_model.layers.7.self_attn.relative_position_bias.linear.lora_B.default.weight",
+        "rel_l2": 0.2741,
+        "cosine": 0.9642
+      },
+      {
+        "module": "base_model.model.model.language_model.layers.9.self_attn.k_proj.linear.lora_B.default.weight",
+        "rel_l2": 0.2018,
+        "cosine": 0.9798
+      },
+      {
+        "module": "base_model.model.model.language_model.layers.8.self_attn.relative_position_bias.linear.lora_B.default.weight",
+        "rel_l2": 0.1939,
+        "cosine": 0.9818
+      },
+      {
+        "module": "base_model.model.model.language_model.layers.8.self_attn.k_proj.linear.lora_B.default.weight",
+        "rel_l2": 0.1922,
+        "cosine": 0.9817
+      },
+      {
+        "module": "base_model.model.model.language_model.layers.0.self_attn.relative_position_bias.linear.lora_B.default.weight",
+        "rel_l2": 0.1834,
+        "cosine": 0.9845
+      }
+    ],
+    "median_module_grad_cos": 0.9642
+  }
+}
