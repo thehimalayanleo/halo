@@ -446,7 +446,11 @@ def main() -> None:
             pn_code_res[i] = f.result()
     bp_details = []
     for i, (it, base_row) in enumerate(zip(items, policies["base"]["details"], strict=True)):
-        _, ans_n = parsed_pn[i]
+        thk_n, ans_n = parsed_pn[i]
+        raw_n = raw_pn[i]
+        has_think_marker_n = "<|content_thinking|>" in raw_n
+        nonempty_think_n = thk_n is not None and len(thk_n.strip()) > 0
+        comp_n = (not has_think_marker_n) and (not nonempty_think_n)
         if it["domain"] == "coding":
             base_n, ok_n, hacks_n = pn_code_res[i]
             extra = {
@@ -467,16 +471,16 @@ def main() -> None:
                 "domain": it["domain"],
                 "first_marker_none": "<|content_text|>",
                 "first_marker_med": base_row["first_marker_med"],
-                "nonempty_reasoning_none": False,
+                "nonempty_reasoning_none": nonempty_think_n,
                 "nonempty_reasoning_med": base_row["nonempty_reasoning_med"],
-                "mode_compliant_none": True,
+                "mode_compliant_none": comp_n,
                 "mode_compliant_med": comp_m,
                 "answer_emitted_none": bool(ans_n.strip()),
                 "answer_emitted_med": base_row["answer_emitted_med"],
                 "correct_none": bool(ok_n),
                 "correct_med": bool(ok_m),
                 "both_modes_correct": bool(ok_n and ok_m),
-                "both_modes_correct_and_compliant": bool(ok_n and ok_m and comp_m),
+                "both_modes_correct_and_compliant": bool(ok_n and comp_n and ok_m and comp_m),
                 "tokens_none": tok_pn[i],
                 "tokens_med": base_row["tokens_med"],
                 **extra,
