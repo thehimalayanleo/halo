@@ -17,18 +17,8 @@ OUT_PATH = DEMO_DIR / "demo_data.json"
 
 HE_RUNS: list[dict[str, Any]] = [
     {
-        "id": "base_b200",
-        "label": "Base Inkling-2-Mini (B200)",
-        "short_label": "Base (B200)",
-        "category": "baseline",
-        "lora": "None (0)",
-        "objective": "Unmodified base (reasoning_effort=none)",
-        "dataset": "—",
-        "file": "he_plus_base_b200_3seed.json",
-    },
-    {
         "id": "base_gb10",
-        "label": "Base Inkling-2-Mini (GB10, 99.4% harness)",
+        "label": "Base Inkling-2-Mini (unprefilled, 99.4% harness)",
         "short_label": "Base (GB10)",
         "category": "baseline",
         "lora": "None (0)",
@@ -356,6 +346,7 @@ def main() -> None:
         },
         "humaneval_plus": he_summary,
         "task_details": task_details,
+        "paired_two_mode": load_json("paired_two_mode_gb10.json"),
         "mode_probes": mode_probes,
         "livecodebench_v6": lcb6,
         "gsm8k": gsm8k,

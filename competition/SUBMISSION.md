@@ -12,80 +12,84 @@
 
 ## What changed and why
 
-Halo 1.3.0's default `Inkling-2-Mini` LoRA only adapts text-tower attention (`120` linears), leaving all `144` inter-pass recurrence message gates (`q/k/v/mlp_message_gate`) across the 3-pass looped core (`L6–L17 × 3`) frozen. Probing `Inkling-2-Mini` at the exact `<|message_model|>` decision token reveals two symmetric effort-control pathologies:
+**One-sentence thesis:** With `358` strictly decontaminated, `100%` on-policy twin-paired SFT examples in Halo 1.3.0, we teach `thinkingmachines/Inkling-2-Mini` a native `reasoning_effort` switch — direct answers at `effort="none"` and preserved visible reasoning at `effort="medium"` — raising paired `both_modes_correct_and_compliant` across `128` identical Coding + Math prompts from `0.00%` (unprefilled base) and `79.69%` (serving-side prefill policy) to **`84.38%`** (`Attn-Only v6b`, `15.43M` params) and **`82.03%`** (`Loop-Gate v6b`, `29.88M` params), while matching or exceeding the `87.20%` forced-prefix oracle on `HumanEval+` at **`4.9×` fewer tokens** than a `2,048`-token unprefilled base control.
 
-1. **Base `Inkling-2-Mini` ignores `reasoning_effort="none"` (`100.00%` thinking leak):** Although hidden cosine separation between `effort="none"` and `effort="medium"` grows **`184×`** across the 3 looped passes (`L5: 0.00065 → L17 Pass 3: 0.11943`), the base readout collapses both prompts to `P(<|content_thinking|>) = 100.00%` (`Δmargin = -1.628`), burning `447.7` tokens and dropping held-out `HumanEval+` to `41.26%`.
-2. **Single-mode zero-CoT RL bleeds into `reasoning_effort="medium"`:** Extending LoRA to all `264` text-tower linears (`120` attention + `144` loop gates, `0` vision leaks) with Halo Offline GRPO (`reinforce + dapo`, `v4 ckpt-90` on `364` disjoint MBPP groups) lifts `HumanEval+` to `85.16%` (`+43.90 pp`), **but** suppresses `<|content_thinking|>` under `reasoning_effort="medium"` (`54.69%` GSM8K, `48.44%` MATH-500, `16.84%` LiveCodeBench v6) and quadruples LiveCodeBench hidden-test spec gap (`1.05% → 4.21%`).
+As documented in `Inkling-2-Mini`'s model card, minimum reasoning effort (`reasoning_effort="none"`) can still emit `<|content_thinking|>` (`100.0%` of prompts in our unprefilled runs). Conversely, naive single-mode zero-CoT RL (`v4` Offline GRPO, preserved in `v4_single_mode/`) suppresses thinking at `none` (`85.16%` `HumanEval+`) **but bleeds thinking suppression into `effort="medium"`** (`54.69%` GSM8K, `48.44%` MATH-500, `16.84%` LiveCodeBench v6).
 
-We trace three mechanistic discoveries across `9` checkpoints:
-- **Offline GRPO `prob_weighted` gradient attenuation (`v1`):** `L = -π·A` attenuates updates on low-probability `<|content_text|>` tokens by `~2,000×` (`100%` leak), resolved by `reinforce + dapo`.
-- **GRPO token-1 advantage cancellation (`v5a → v5b`):** When all rollouts in an `effort="medium"` group begin with `<|content_thinking|>`, zero-sum group advantages ($\sum_i A_i = 0$) produce zero net token-1 gradient; counterfactual mode negatives (`v5b`) break symmetry.
-- **Causal Loop-Gate LoRA mode-bifurcation advantage (`v6-SFT` & `v6b`):** At `r=16` (`v6-SFT`), adapting the `144` loop gates produces **`8.30×`** stronger coding mode bifurcation than `Attn-Only` (`+30.22%` vs `+3.64%`). Scaling to `r=32` twin-paired on-policy dual-mode SFT on `358` strictly decontaminated Coding + Math rows (`0` exact / `0` 13-gram overlap with `HumanEval`, `LiveCodeBench v6`, and `MATH-500`) yields **Champion Dual-Mode `Loop-Gate v6b` (`ckpt-340`, `29.88M` params)**, achieving **`0.25% → 99.60%`** exact bifurcation (`Δmargin = +17.665` logits, `2.81×` stronger `L17 Pass 3` exit separation and `8.15×` lower coding probe leakage than `Attn-Only v6b`) and strictly positive/non-regressing accuracy across all 4 suites.
-
-We also contribute a 7-model 3-pass `SP-Lens` + Cross-Pass Transport audit (distinguishing single-mode collapse from dual-mode bifurcation) and two Blackwell decode speedups (`8.79×` batched MoE `grouped_mm` fix on GB10 and `6.49×` geomean / `31.11×` peak SWA Fused Triton Split-KV Decode on Modal B200).
+We construct `v6b_twin_mode_sft.jsonl` (`358` weighted on-policy rows generated strictly by `Inkling-2-Mini` itself across disjoint `MBPP`, `Open-R1`, `GSM8K-train`, and `MATH-train L3–5`; `0` exact and `0` 13-gram overlap with `HumanEval`, `LiveCodeBench v6`, and `MATH-500`) pairing identical prompts across `effort="none"` and `effort="medium"`, and train both `Attn-Only v6b` (`120` attention linears, `15.43M` params) and `Loop-Gate v6b` (`264` linears including all `144` inter-pass `q/k/v/mlp_message_gate` projections, `29.88M` params, `0` vision leaks) in Halo 1.3.0 SFT. *(Note: the HuggingFace repo slug `ajinkyamulay/inkling2-mini-loop-gate-grpo` reflects our earlier Offline GRPO lineage; both `v6b` dual-mode adapters are Twin-Paired **SFT**.)*
 
 ## Result
 
-### 1. Multi-Axis Headline Comparison (4 Benchmarks × Both Effort Modes)
+### 1. Primary Evaluation: 128 Identical Prompts × Both Effort Modes (`paired_two_mode_gb10.json`)
 
-| Model | `HumanEval+` (`effort="none"`, 3-seed) | HE+ Spec Gap / Leak | `LiveCodeBench v6` All-175 / E+M 95 (`effort="medium"`) | LCB E+M Med / Gap | `GSM8K` 64 (`effort="medium"`) | `MATH-500` 64 / Level 5 (`effort="medium"`) | `effort="medium"` Think Rate |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Base `Inkling-2-Mini` | `41.26% ± 2.74%` | `0.41%` / `100.00%` | `30.86%` / `55.79%` | `25.00%` / `1.05%` | `92.19%` | `70.31%` / `55.6%` | `100.0%` |
-| Single-mode `v4` (`ckpt-90`) | `85.16% ± 1.88%` | `3.86%` / `2.24%` | — / `60.00%` | `34.62%` / `4.21%` | `98.44%` | `73.44%` / `66.7%` | **`16.8%–54.7%` (bleed)** |
-| Dual-mode `Attn-Only v6b` (`120` lin, gates frozen) | **`88.82% ± 1.04%`** | `3.25%` / `0.20%` | — / `55.79%` | `23.08%` / `3.16%` (`3×`) | `96.88%` | `70.31%` / `50.0%` | `100.0%` |
-| **Champion `Loop-Gate v6b` (`264` lin, `+144` gates)** | **`86.18% ± 0.29%`** (**`+44.92 pp`**) | **`2.64%`** / **`0.00%`** (`0/492`) | **`32.00%` / `57.89%`** (**`+1.14 / +2.11 pp`**) | **`26.92%` / `1.05%`** (**`0.57%`** all-175) | **`96.88%`** (**`+4.69 pp`**) | **`70.31%` / `61.1%`** (**`+5.5 pp` L5**) | **`100.0%` (`303/303`)** |
+Evaluated on identical `1× NVIDIA GB10` hardware (`greedy`, `T=0.0`) across **`64` `HumanEval+` (`0..63`) + `64` fresh `GSM8K` (`64..127`)** under **both** `reasoning_effort="none"` (`512` tok) and `reasoning_effort="medium"` (`1024` tok):
 
-- **Headline (`HumanEval+` honest pass@1, 80× hidden tests, 0 AST hacks):** `41.26%` (Base, `1× NVIDIA GB10`, `99.39%`-sanity harness, 3 seeds; Modal `1× B200` Base cross-check `42.07%`) → **`86.18% ± 0.29%`** (`+44.92 pp`, seeds `86.59% / 85.98% / 85.98%`; `HumanEval` base@1 `41.66% → 88.82%`), **`0.00%` (`0/492`)** thinking leakage, tightest **`2.64%`** spec gap of all 13 evaluated models, `143.7` avg tokens (`3.12×` shorter than Base `447.7`).
-- **Architectural Pareto Split (`Loop-Gate v6b` vs `Attn-Only v6b`):** Freezing the `144` loop gates allows `Attn-Only v6b` to score higher on short single-function zero-CoT `HumanEval+` (`88.82%`), **at the cost of** `3×` worse hidden-test overfitting on Jan–Apr 2025 `LiveCodeBench v6` (`3.16%` vs `1.05%` spec gap; `-2.11 pp` E+M, `-3.84 pp` medium), `-11.1 pp` on `MATH-500` Level 5 (`50.0%` vs `61.1%`), wider `HumanEval+` spec gap (`3.25%` vs `2.64%`), `3.6×` higher seed variance (`±1.04%` vs `±0.29%`), and `8.15×` higher coding zero-CoT probe leakage (`3.26%` vs `0.40%`).
-- **7-Model 3-Pass `SP-Lens` & Cross-Pass Transport:** Single-mode collapse (`v4`) lowers `L17 P1→P3` Frobenius transport (`63.272 → 60.970`) and Pass-3 KL (`1.3675 → 1.2389`) by flattening both modes into one attractor; dual-mode bifurcation (`Loop-Gate v6b`) increases nonlinear Pass-3 curvature (`64.296` Fro, `1.5216` KL) while preserving coda `L22` Top-1 (`79.50%` vs Base `79.72%`).
-- **Blackwell Decode Systems:** GB10 `B=32` batched MoE `grouped_mm` fix `6.5 → 56.9 tok/s` (`8.79×`, `-3.84 GB`, bit-exact); Modal B200 Fused Triton Split-KV Decode `6.49×` geomean (`16.61×` Mini SWA `1.177 → 0.071 ms`, `31.11×` Small SWA `2.213 → 0.071 ms`) and `1.064×` E2E `Inkling-2-Mini` `B=1` decode (`6.13 → 6.53 tok/s`, `24/24` bit-exact).
+| Policy / Adapter | **Both Correct & Compliant** | `none` Acc / Comp / Avg Tok | `medium` Acc / Comp / Avg Tok | Coding Both (64) | Math Both (64) |
+|---|---:|---:|---:|---:|---:|
+| Base `Inkling-2-Mini` (unprefilled) | `0.00%` (`62.50%` raw) | `63.28%` / `0.0%` / `374.4` | `84.38%` / `100.0%` / `503.3` | `0.00%` | `0.00%` |
+| *Base + Serving-Side Prefill Policy (zero training)* | *`79.69%`* | *`91.41%` / `100.0%` / `144.8`* | *`84.38%` / `100.0%` / `503.3`* | *`78.12%`* | *`81.25%`* |
+| **Dual-Mode `Attn-Only v6b` (`15.43M` params)** | **`84.38%`** (`+4.69 pp` vs prefill) | **`92.97%` / `100.0%` / `150.5`** | **`87.50%` / `99.2%` / `473.8`** | **`79.69%`** | **`89.06%`** |
+| Dual-Mode `Loop-Gate v6b` (`29.88M` params) | `82.03%` (`+2.34 pp` vs prefill) | `92.19%` / `100.0%` / `149.8` | `86.72%` / `99.2%` / `474.5` | `79.69%` | `84.38%` |
+| **Causal Ablation: `Loop-Gate v6b` (144 Gates Zeroed)** | **`85.16%`** (`+3.12 pp` vs full LG) | **`94.53%` / `100.0%` / `154.0`** | **`87.50%` / `99.2%` / `470.4`** | **`79.69%`** | **`90.62%`** |
+
+- **Paired statistics (`n=128`, 10,000-resample bootstrap 95% CI, two-sided exact McNemar):**
+  - `Attn-Only v6b` vs unprefilled Base: **`+84.38 pp`** `both_modes_correct_and_compliant` (95% CI `[+78.12, +90.62]`, `+108 / -0`, `p < 1e-6`); raw `both_modes_correct`: **`+22.66 pp`** (`62.50% → 85.16%`, `p < 1e-6`).
+  - `Attn-Only v6b` vs Serving-Side Prefill Policy: **`+4.69 pp`** (`79.69% → 84.38%`, 95% CI `[-2.34, +11.72]`, `+14 / -8`, `p = 0.286`); `effort="medium"` accuracy: `+3.12 pp` (`84.38% → 87.50%`, `p = 0.503`) at `-29.5` fewer avg tokens (`503.3 → 473.8`).
+  - **2,048-token unprefilled Base control (`64` coding prompts, `effort="none"`):** reaches `90.62%` `HumanEval+` pass@1, **but** still leaks thinking on `100.0%` of prompts and burns **`730.8` avg tokens** (`4.9×` longer than `Loop-Gate v6b`'s `148.6` tok at `95.31%` and `Attn-Only v6b`'s `158.7` tok at `93.75%`).
+  - **Causal gate-zeroing finding:** Zeroing ONLY the `144` `*_message_gate` `lora_B` tensors inside `Loop-Gate v6b` at inference keeps `100.0%` `none` compliance and raises paired accuracy `82.03% → 85.16%` (`+3.12 pp`, `p = 0.388`). This honestly shows that at `r=32` twin SFT, **attention LoRA alone (`15.43M` params) carries the learned effort switch**, while keeping the 3-pass recurrent weights frozen preserves short-horizon generalization. (At low capacity `r=16`, unlocking loop gates yielded faster coding mode switching on the 16-prompt probe: `+30.22%` vs `+3.64%`.)
+
+### 2. Full 3-Seed `HumanEval+` (164 tasks, `effort="none"`, 512 tok, `99.39%` canonical sanity) & `effort="medium"` Non-Regression Suites
+
+- **`HumanEval+` (`effort="none"`, seeds `42, 43, 44`, `T=0.2`, `0` AST hacks):**
+  - Unprefilled Base (`GB10`): `41.26% ± 2.74%` (`100.0%` leak, `447.7` tok)
+  - *Forced-prefix Base oracle (1 seed, `s42`, zero training):* **`87.20%`** (`0.0%` leak, `133.3` tok)
+  - **`Attn-Only v6b` (`15.43M` params):** **`88.82% ± 1.04%`** (`92.07%` HumanEval, `0.20%` leak `1/492`, `142.7` tok)
+  - **`Loop-Gate v6b` (`29.88M` params):** **`86.18% ± 0.29%`** (`88.82%` HumanEval, `0.00%` leak `0/492`, `143.7` tok)
+- **Separate `effort="medium"` non-regression checks (greedy `T=0.0`, all within paired sampling noise vs Base):**
+  - `LiveCodeBench v6` (`test6.jsonl`, Jan–Apr 2025, `1536` tok, up to 25 private tests/task): Base (H200) `30.86%` (`54/175`, `63.4%` `no_code`) vs `Loop-Gate v6b` (GB10) `32.00%` (`56/175`, `+5 / -3`, `p = 0.727`, `100.0%` think); `easy+medium` (95): Base `55.79%`, `Attn-Only v6b` `55.79%`, `Loop-Gate v6b` `57.89%` (`+3 / -1` vs AO, `p = 0.625`).
+  - `GSM8K` (`0..63`): Base `92.19%` (`59/64`) vs `Attn-Only v6b` `96.88%` (`62/64`) & `Loop-Gate v6b` `96.88%` (`62/64`, `+3 / -0`, `p = 0.250`), both `100.0%` think (vs single-mode `v4`'s `54.69%` think bleed).
+  - `MATH-500` (`0..63`): Base `70.31%` (`45/64`), `Attn-Only v6b` `70.31%` (`45/64`), `Loop-Gate v6b` `70.31%` (`45/64`, `+3 / -3`, `p = 1.000`), all `100.0%` think (vs `v4`'s `48.44%` think bleed).
+
+### 3. Appendix Highlights (Full Artifacts in `projects/inkling-anti-hack/results/` & `demo/index.html`)
+- **GRPO Diagnostics (`v1–v5b`):** Identified `~2,000×` `prob_weighted` gradient attenuation (`v1`, `100%` leak) and GRPO token-1 advantage cancellation (`v5a`, `ΔP = 0.00%`).
+- **7-Model 3-Pass `SP-Lens` & 9-Model Exact `<|message_model|>` Mode Probe:** Distinguishes single-mode collapse (`v4` lower transport norm `63.27 → 60.97`) from dual-mode bifurcation (`Loop-Gate v6b` `0.25% → 99.60%`, `Attn-Only v6b` `1.99% → 99.83%`).
+- **Blackwell Decode Systems:** `8.79×` batched MoE `grouped_mm` decode fix on GB10 (`6.5 → 56.9 tok/s`, bit-exact) and `6.49×` geomean / `31.11×` peak SWA Fused Triton Split-KV Decode on Modal B200.
 
 ## How to reproduce
 
 ```bash
-# 1. HumanEval+ (effort="none", 3 seeds, 164 tasks; ~25 min on 1x B200)
-python projects/inkling-anti-hack/eval/humaneval_plus_eval.py eval-humaneval-plus \
-  --model thinkingmachines/Inkling-2-Mini \
-  --adapter ajinkyamulay/inkling2-mini-loop-gate-grpo \
-  --out /tmp/he_plus_v6b.json \
-  --max-tasks 164 --batch-size 32 --max-new-tokens 512 \
-  --reasoning-effort none --seeds 42,43,44 --temperature 0.2
+# 1. Train Dual-Mode Attn-Only v6b (loads directly from HuggingFace dataset)
+PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
+python scripts/training/sft.py \
+  projects/inkling-anti-hack/configs/inkling2-mini-attn-only-v6b-twin-sft.yaml \
+  --report_to=none
 
-# 2. LiveCodeBench v6 (Jan-Apr 2025, 175 tasks, effort="medium")
-python projects/inkling-anti-hack/eval/mode_and_hard_eval.py eval-livecodebench \
+# 2. Run the exact 5-policy Paired Two-Mode & Causal Gate-Zeroing Evaluation
+python projects/inkling-anti-hack/eval/paired_two_mode_eval.py \
   --model thinkingmachines/Inkling-2-Mini \
-  --adapter ajinkyamulay/inkling2-mini-loop-gate-grpo \
-  --out /tmp/lcb6_v6b.json --max-tasks 175 --batch-size 32 \
-  --max-prefill-tokens 14000 --max-new-tokens 1536 --reasoning-effort medium
-
-# 3. GSM8K & MATH-500 (effort="medium") + Exact Mode-Routing Probe
-python projects/inkling-anti-hack/eval/mode_and_hard_eval.py eval-gsm8k \
-  --model thinkingmachines/Inkling-2-Mini --adapter ajinkyamulay/inkling2-mini-loop-gate-grpo \
-  --out /tmp/gsm8k_v6b.json --max-tasks 64 --reasoning-effort medium
-python projects/inkling-anti-hack/eval/mode_and_hard_eval.py eval-math500 \
-  --model thinkingmachines/Inkling-2-Mini --adapter ajinkyamulay/inkling2-mini-loop-gate-grpo \
-  --out /tmp/math500_v6b.json --max-tasks 64 --max-new-tokens 1280 --reasoning-effort medium
-python projects/inkling-anti-hack/splens/mode_routing_probe.py \
-  --model thinkingmachines/Inkling-2-Mini --adapter ajinkyamulay/inkling2-mini-loop-gate-grpo \
-  --label loop_gate_v6b --out /tmp/mode_probe_v6b.json
+  --adapter-repo ajinkyamulay/inkling2-mini-loop-gate-grpo \
+  --attn-only-subfolder attn_only_v6b \
+  --n-code 64 --n-math 64 --math-offset 64 \
+  --batch-size 32 --max-prefill-tokens 14000 \
+  --out /tmp/paired_two_mode.json
 ```
 
-Training recipe (Halo 1.3.0): `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True python scripts/training/sft.py projects/inkling-anti-hack/configs/inkling2-mini-loop-gate-v6b-twin-sft.yaml --report_to=none`. Controlled ablations are available in the same HF repo via `subfolder="attn_only_v6b"` and `subfolder="v4_single_mode"`.
+Needs `1` GPU (`GB10`, ~`6` hours for all 5 policies + 2,048-tok control, or ~`25` min on `1× H200`). Both `Attn-Only v6b` (`subfolder="attn_only_v6b"`) and `Loop-Gate v6b` (root) are in `ajinkyamulay/inkling2-mini-loop-gate-grpo`; single-mode `v4` is preserved in `subfolder="v4_single_mode"`.
 
 ## What it builds on
 
 - `thinkingmachines/Inkling-2-Mini` (base looped MoE model)
 - `whitecircle/halo` (Halo 1.3.0 training framework, SFT & Offline GRPO / DAPO trainers)
-- `google-research-datasets/mbpp` (Austin et al., 2021), `open-r1/verifiable-coding-problems-python_decontaminated`, `openai/gsm8k` (Cobbe et al., 2021), and Hendrycks MATH train split (disjoint training sources, `100%` on-policy `Inkling-2-Mini` completions)
-- `openai/openai_humaneval` (Chen et al., 2021), `evalplus/humanevalplus` (Liu et al., 2023), `livecodebench/code_generation_lite` (`test6.jsonl`, Jan–Apr 2025), and `HuggingFaceH4/MATH-500` (held-out evaluations)
+- `google-research-datasets/mbpp` (Austin et al., 2021), `open-r1/verifiable-coding-problems-python_decontaminated`, `openai/gsm8k` (Cobbe et al., 2021), and Hendrycks MATH train split (`100%` on-policy `Inkling-2-Mini` completions)
+- `openai/openai_humaneval` (Chen et al., 2021), `evalplus/humanevalplus` (Liu et al., 2023), `livecodebench/code_generation_lite` (`test6.jsonl`, Jan–Apr 2025), and `HuggingFaceH4/MATH-500`
 - Tuned Lens / `SP-Lens` closed-form linear probing methodology
 
 ## Limits
 
-- At `r=32` twin-paired SFT, freezing the `144` loop gates (`Attn-Only v6b`) scores higher on short single-function zero-CoT `HumanEval+` (`88.82%` vs `86.18%`), while regressing on `LiveCodeBench v6` hidden tests (`3×` wider spec gap, `-3.84 pp` medium) and `MATH-500` Level 5 (`-11.1 pp`); both adapters are published and transparently compared.
-- `LiveCodeBench v6` hard (80 Div1 problems) remains `93.8%` truncated at the `1,536`-token budget on both Base and `Loop-Gate v6b` (`1.25%` pass@1).
-- `GSM8K` and `MATH-500` were evaluated on the first `64` test problems (`greedy`, `T=0.0`); contamination audit verified `0` exact and `0` 13-gram matches against `HumanEval`, `LiveCodeBench v6`, and `MATH-500`, and `0` exact matches on all `1,319` `GSM8K` test tasks (`1` 13-gram wording match on `gsm8k_632`, outside eval indices `0..63`).
-- LoRA adapts text attention and inter-pass loop message gates only (`128` MoE experts and vision tower remain frozen; `0/264` vision leaks).
+- The zero-training forced-prefix policy already achieves `87.20%` (1-seed `HumanEval+`) and `79.69%` (`128`-prompt paired suite); our adapters deliver native learned effort control without serving-side prefix hacks and edge past the prefill policy by `+4.69 pp` (`p = 0.286`), rather than creating `+45 pp` of new coding intelligence.
+- On our causal gate-zeroing test, zeroing the `144` loop-gate deltas in `Loop-Gate v6b` improved paired accuracy (`82.03% → 85.16%`, `p = 0.388`) with identical `100.0%` `none` compliance; `Attn-Only v6b` (`15.43M` params) is therefore the cleaner, stronger adapter at `r=32`.
+- Secondary `effort="medium"` differences (`LiveCodeBench v6` `56 vs 54`, `GSM8K 0..63` `62 vs 59`, `MATH-500 0..63` `45 vs 45`) are not statistically significant and demonstrate non-regression rather than a proven reasoning leap. `LiveCodeBench v6` caps private tests at `25` per task and `63.4%` of tasks hit the `1,536`-token cap on both Base (H200) and `Loop-Gate v6b` (GB10).
+- Training dataset `v6b_twin_mode_sft.jsonl` (`358` weighted rows, including duplicated twin pairs) has `0` exact and `0` 13-gram matches against `HumanEval`, `LiveCodeBench v6`, and `MATH-500`, and `0` exact matches on `GSM8K` test (`1` 13-gram wording match at `gsm8k_632`, outside both `0..63` and `64..127` eval slices).
 
 ## Acknowledgment
 

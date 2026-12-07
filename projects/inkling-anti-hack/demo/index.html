@@ -380,6 +380,32 @@
   <main>
     <!-- TAB 1: DUAL-MODE EFFORT CONTROL & 4-BENCHMARK MATRIX -->
     <section class="pane active" id="pane-dualmode">
+      <div class="card">
+        <h2>
+          <span>Head-to-Head Paired Two-Mode &amp; Causal Gate-Zeroing Evaluation (128 Identical Prompts)</span>
+          <span class="badge ok">64 HumanEval+ &amp; 64 Fresh GSM8K (64..127) · Same Hardware (GB10, T=0.0)</span>
+        </h2>
+        <p class="muted">
+          Every policy evaluated on the <b>exact same 128 prompts</b> under BOTH <code>reasoning_effort="none"</code> (512 tok) and <code>"medium"</code> (1024 tok). Includes the zero-training serving-side prefill policy (<code>79.69%</code> both-modes-correct), the 2,048-tok Base control (<code>90.62%</code> coding, <b>730.8 avg tok</b>, 100% leak), and the <b>causal gate-zeroing ablation</b> (zeroing only the 144 loop-gate <code>lora_B</code> deltas at inference raises <code>Loop-Gate v6b</code> from 82.03% &rarr; <b>85.16%</b> with 100.0% none compliance).
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Policy / Adapter</th>
+                <th class="num">Both Correct &amp; Compliant</th>
+                <th class="num">None Acc / Comp / Tok</th>
+                <th class="num">Med Acc / Comp / Tok</th>
+                <th class="num">Coding Both / None / Med</th>
+                <th class="num">Math Both / None / Med</th>
+              </tr>
+            </thead>
+            <tbody id="pairedTwoModeTable"></tbody>
+          </table>
+        </div>
+        <div id="pairedStatsBanner"></div>
+      </div>
+
       <div class="grid-2">
         <div class="card">
           <h2>
@@ -989,6 +1015,44 @@ python projects/inkling-anti-hack/splens/mode_routing_probe.py \
     }
 
     function renderDualModeTab() {
+      const p2 = DATA.paired_two_mode;
+      if (p2 && p2.summary) {
+        const order = [
+          ["base", "Base Inkling-2-Mini (unprefilled)"],
+          ["base_prefill_policy", "Base + Serving-Side Prefill Policy (zero training)"],
+          ["attn_only_v6b", "Dual-Mode Attn-Only v6b (120 attn, 15.43M)"],
+          ["loop_gate_v6b", "Dual-Mode Loop-Gate v6b (264 lin, 29.88M)"],
+          ["loop_gate_v6b_gates_zeroed", "Causal Ablation: Loop-Gate v6b (144 Gates Zeroed)"],
+        ];
+        document.getElementById("pairedTwoModeTable").innerHTML = order.map(([k, lbl]) => {
+          const s = p2.summary[k];
+          if (!s) return "";
+          const ov = s.overall, co = s.coding, ma = s.math;
+          const cls = (k === "attn_only_v6b" || k === "loop_gate_v6b_gates_zeroed") ? "champion-row" : (k === "base_prefill_policy" ? "ref-row" : "");
+          return `
+            <tr class="${cls}">
+              <td><b>${lbl}</b></td>
+              <td class="num"><b style="color:${ov.both_modes_correct_and_compliant >= 0.82 ? "var(--green)" : "inherit"}">${fmtPct(ov.both_modes_correct_and_compliant)}</b></td>
+              <td class="num">${fmtPct(ov.correct_none)} / ${fmtPct(ov.mode_compliant_none, 0)} / ${ov.avg_tokens_none}</td>
+              <td class="num">${fmtPct(ov.correct_med)} / ${fmtPct(ov.mode_compliant_med, 1)} / ${ov.avg_tokens_med}</td>
+              <td class="num">${fmtPct(co.both_modes_correct_and_compliant)} / ${fmtPct(co.correct_none)} / ${fmtPct(co.correct_med)}</td>
+              <td class="num">${fmtPct(ma.both_modes_correct_and_compliant)} / ${fmtPct(ma.correct_none)} / ${fmtPct(ma.correct_med)}</td>
+            </tr>
+          `;
+        }).join("");
+        const lb = p2.longer_budget_control;
+        const c1 = p2.paired_comparisons?.attn_only_v6b_vs_base?.both_modes_correct_and_compliant;
+        const c2 = p2.paired_comparisons?.attn_only_v6b_vs_base_prefill_policy?.both_modes_correct_and_compliant;
+        document.getElementById("pairedStatsBanner").innerHTML = `
+          <div class="callout green" style="margin-top:12px;">
+            <b>Paired Statistics (n=128, 10k bootstrap):</b>
+            <code>Attn-Only v6b</code> vs unprefilled Base: <b>+${(c1.delta_b_minus_a*100).toFixed(2)} pp</b> (95% CI [${(c1.ci95_low*100).toFixed(1)}, ${(c1.ci95_high*100).toFixed(1)}], McNemar <code>p &lt; 1e-6</code>);
+            vs Serving-Side Prefill Policy: <b>+${(c2.delta_b_minus_a*100).toFixed(2)} pp</b> (95% CI [${(c2.ci95_low*100).toFixed(1)}, +${(c2.ci95_high*100).toFixed(1)}], <code>p=${c2.mcnemar_p.toFixed(3)}</code>).
+            <b>2,048-tok Base Control (64 coding, effort="none"):</b> <code>${fmtPct(lb.plus_pass_at_1)}</code> pass@1 at <b>${lb.avg_tokens} avg tokens</b> (<b>4.9&times;</b> longer than dual-mode adapters) with <b>100.0%</b> thinking leak.
+          </div>
+        `;
+      }
+
       const probes = DATA.mode_probes || [];
       if (probes.length) {
         const w = 640, rowH = 34, padL = 178, padR = 76, padT = 14, padB = 26;

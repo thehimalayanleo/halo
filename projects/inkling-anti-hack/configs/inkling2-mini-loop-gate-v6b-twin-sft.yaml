@@ -15,8 +15,7 @@ lora_alpha: 64
 lora_dropout: 0.0
 lora_target_modules: '.*language_model\.layers\.\d+\.(self_attn\.(q_proj|k_proj|v_proj|relative_position_bias|o_proj)\.linear|(q|k|v|mlp)_message_gate\.(down_proj|forget_gate_proj|message_gate_proj))'
 
-dataset:
-  - data/v5/v6b_twin_mode_sft.jsonl
+dataset: ajinkyamulay/inkling2-mini-mbpp-anti-hack:v6b_twin_mode_sft
 conversation_field: messages
 reasoning_effort_field: reasoning_effort
 assistant_message_template: "<|message_model|>"
