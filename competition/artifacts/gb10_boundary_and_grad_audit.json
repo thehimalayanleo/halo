@@ -62,5 +62,20 @@
       }
     ],
     "median_module_grad_cos": 0.9642
+  },
+  "bf16_reduction_noise_floor": {
+    "comparison": "HALO_INKLING2_KERNELS=0 (allow_bf16_reduced_precision_reduction=True vs False)",
+    "loss_a": 12.545009,
+    "loss_b": 12.546903,
+    "loss_abs_diff": 0.001894,
+    "total_grad_norm_a": 1.119301,
+    "total_grad_norm_b": 1.129337,
+    "grad_norm_ratio": 1.009,
+    "router_tokens_checked": 98304,
+    "router_top8_flipped_tokens": 12870,
+    "router_top8_flip_rate": 0.13092,
+    "first_router_flip": "base_model.model.model.language_model.layers.1.mlp.gate (pass 1, 12/1024 tokens)",
+    "worst_module_grad_rel": 0.1815,
+    "median_module_grad_cos": 0.984
   }
 }
