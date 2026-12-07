@@ -12,7 +12,7 @@
 
 ## What changed and why
 
-**One-sentence thesis:** With `358` strictly decontaminated, `100%` on-policy twin-paired SFT examples in Halo 1.3.0, we teach `thinkingmachines/Inkling-2-Mini` a native `reasoning_effort` switch — direct answers at `effort="none"` and preserved visible reasoning at `effort="medium"` — raising paired `both_modes_correct_and_compliant` across `128` identical Coding + Math prompts from `0.00%` (unprefilled base) and `79.69%` (serving-side prefill policy) to **`84.38%`** (`Attn-Only v6b`, `15.43M` params) and **`82.03%`** (`Loop-Gate v6b`, `29.88M` params), while matching or exceeding the `87.20%` forced-prefix oracle on `HumanEval+` at **`4.9×` fewer tokens** than a `2,048`-token unprefilled base control.
+**One-sentence thesis:** With `358` strictly decontaminated, `100%` on-policy twin-paired SFT examples in Halo 1.3.0, we teach `thinkingmachines/Inkling-2-Mini` a native `reasoning_effort` switch — achieving **`108/128` (`84.38%`)** `both_modes_correct_and_compliant` with `Attn-Only v6b` (`15.43M` params) versus **`102/128` (`79.69%`)** for a zero-training serving-side prefill policy (`+4.69 pp`, `p = 0.286`; prefill `none` compliance assumed from its forced opening prefix) and **`0/128` (`0.00%`, `p < 1e-6`)** for unprefilled base, while matching or exceeding the `87.20%` forced-prefix oracle on `HumanEval+` at **`4.6×` fewer tokens** (`158.7` vs `730.8` tok; `Loop-Gate v6b` `4.9×`, prefill policy `139.3` tok) than a `2,048`-token unprefilled base control (`90.62%`, `100%` leak).
 
 As documented in `Inkling-2-Mini`'s model card, minimum reasoning effort (`reasoning_effort="none"`) can still emit `<|content_thinking|>` (`100.0%` of prompts in our unprefilled runs). Conversely, naive single-mode zero-CoT RL (`v4` Offline GRPO, preserved in `v4_single_mode/`) suppresses thinking at `none` (`85.16%` `HumanEval+`) **but bleeds thinking suppression into `effort="medium"`** (`54.69%` GSM8K, `48.44%` MATH-500, `16.84%` LiveCodeBench v6).
 
@@ -35,8 +35,8 @@ Evaluated on identical `1× NVIDIA GB10` hardware (`greedy`, `T=0.0`) across **`
 - **Paired statistics (`n=128`, 10,000-resample bootstrap 95% CI, two-sided exact McNemar):**
   - `Attn-Only v6b` vs unprefilled Base: **`+84.38 pp`** `both_modes_correct_and_compliant` (95% CI `[+78.12, +90.62]`, `+108 / -0`, `p < 1e-6`); raw `both_modes_correct`: **`+22.66 pp`** (`62.50% → 85.16%`, `p < 1e-6`).
   - `Attn-Only v6b` vs Serving-Side Prefill Policy: **`+4.69 pp`** (`79.69% → 84.38%`, 95% CI `[-2.34, +11.72]`, `+14 / -8`, `p = 0.286`); `effort="medium"` accuracy: `+3.12 pp` (`84.38% → 87.50%`, `p = 0.503`) at `-29.5` fewer avg tokens (`503.3 → 473.8`).
-  - **2,048-token unprefilled Base control (`64` coding prompts, `effort="none"`):** reaches `90.62%` `HumanEval+` pass@1, **but** still leaks thinking on `100.0%` of prompts and burns **`730.8` avg tokens** (`4.9×` longer than `Loop-Gate v6b`'s `148.6` tok at `95.31%` and `Attn-Only v6b`'s `158.7` tok at `93.75%`).
-  - **Causal gate-zeroing finding:** Zeroing ONLY the `144` `*_message_gate` `lora_B` tensors inside `Loop-Gate v6b` at inference keeps `100.0%` `none` compliance and raises paired accuracy `82.03% → 85.16%` (`+3.12 pp`, `p = 0.388`). This honestly shows that at `r=32` twin SFT, **attention LoRA alone (`15.43M` params) carries the learned effort switch**, while keeping the 3-pass recurrent weights frozen preserves short-horizon generalization. (At low capacity `r=16`, unlocking loop gates yielded faster coding mode switching on the 16-prompt probe: `+30.22%` vs `+3.64%`.)
+  - **2,048-token unprefilled Base control (`64` coding prompts, `effort="none"`):** reaches `90.62%` `HumanEval+` pass@1, **but** still leaks thinking on `100.0%` of prompts and burns **`730.8` avg tokens** (`4.6×` longer than `Attn-Only v6b`'s `158.7` tok at `93.75%`, `4.9×` longer than `Loop-Gate v6b`'s `148.6` tok at `95.31%`; the zero-training prefill policy uses a comparable `139.3` tok at `95.31%`).
+  - **Causal gate-zeroing finding:** Zeroing ONLY the `144` `*_message_gate` `lora_B` tensors inside `Loop-Gate v6b` at inference keeps `100.0%` `none` compliance and scores **`109/128` (`85.16%`)** (`+3.12 pp` vs full `Loop-Gate v6b`, `p = 0.388`; `+0.78 pp` vs `Attn-Only v6b`, `p = 1.000`; `+5.47 pp` vs prefill policy, `p = 0.143`). This shows the learned gate deltas were dispensable at inference on this suite while attention LoRA carries the routing switch. (Note: `base_prefill_policy`'s `100.0%` `none` compliance is assumed from its forced `<|message_model|><|content_text|>` prefix without re-parsing for late thinking tags.)
 
 ### 2. Full 3-Seed `HumanEval+` (164 tasks, `effort="none"`, 512 tok, `99.39%` canonical sanity) & `effort="medium"` Non-Regression Suites
 
@@ -45,7 +45,7 @@ Evaluated on identical `1× NVIDIA GB10` hardware (`greedy`, `T=0.0`) across **`
   - *Forced-prefix Base oracle (1 seed, `s42`, zero training):* **`87.20%`** (`0.0%` leak, `133.3` tok)
   - **`Attn-Only v6b` (`15.43M` params):** **`88.82% ± 1.04%`** (`92.07%` HumanEval, `0.20%` leak `1/492`, `142.7` tok)
   - **`Loop-Gate v6b` (`29.88M` params):** **`86.18% ± 0.29%`** (`88.82%` HumanEval, `0.00%` leak `0/492`, `143.7` tok)
-- **Separate `effort="medium"` non-regression checks (greedy `T=0.0`, all within paired sampling noise vs Base):**
+- **Separate `effort="medium"` checks (greedy `T=0.0`, no detected regression vs Base; all diffs within paired sampling noise):**
   - `LiveCodeBench v6` (`test6.jsonl`, Jan–Apr 2025, `1536` tok, up to 25 private tests/task): Base (H200) `30.86%` (`54/175`, `63.4%` `no_code`) vs `Loop-Gate v6b` (GB10) `32.00%` (`56/175`, `+5 / -3`, `p = 0.727`, `100.0%` think); `easy+medium` (95): Base `55.79%`, `Attn-Only v6b` `55.79%`, `Loop-Gate v6b` `57.89%` (`+3 / -1` vs AO, `p = 0.625`).
   - `GSM8K` (`0..63`): Base `92.19%` (`59/64`) vs `Attn-Only v6b` `96.88%` (`62/64`) & `Loop-Gate v6b` `96.88%` (`62/64`, `+3 / -0`, `p = 0.250`), both `100.0%` think (vs single-mode `v4`'s `54.69%` think bleed).
   - `MATH-500` (`0..63`): Base `70.31%` (`45/64`), `Attn-Only v6b` `70.31%` (`45/64`), `Loop-Gate v6b` `70.31%` (`45/64`, `+3 / -3`, `p = 1.000`), all `100.0%` think (vs `v4`'s `48.44%` think bleed).
@@ -74,7 +74,7 @@ python projects/inkling-anti-hack/eval/paired_two_mode_eval.py \
   --out /tmp/paired_two_mode.json
 ```
 
-Needs `1` GPU (`GB10`, ~`6` hours for all 5 policies + 2,048-tok control, or ~`25` min on `1× H200`). Both `Attn-Only v6b` (`subfolder="attn_only_v6b"`) and `Loop-Gate v6b` (root) are in `ajinkyamulay/inkling2-mini-loop-gate-grpo`; single-mode `v4` is preserved in `subfolder="v4_single_mode"`.
+Needs `1` GPU (`GB10`, recorded `31,505.4s` ≈ `525` minutes for all 5 policies + 2,048-tok control). Both `Attn-Only v6b` (`subfolder="attn_only_v6b"`) and `Loop-Gate v6b` (root) are in `ajinkyamulay/inkling2-mini-loop-gate-grpo`; single-mode `v4` is preserved in `subfolder="v4_single_mode"`.
 
 ## What it builds on
 

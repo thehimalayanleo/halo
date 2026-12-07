@@ -13,7 +13,7 @@ partner_tracks:
 
 title: "Learned Dual-Mode Reasoning-Effort Control on Inkling-2-Mini via 358-Row Twin-Paired SFT in Halo"
 
-description: "With 358 strictly decontaminated, 100% on-policy twin-paired SFT examples in Halo 1.3.0, we teach thinkingmachines/Inkling-2-Mini (24 text layers, layers 6-17 looped x3, 128-expert MoE) a native reasoning_effort switch: direct answers without visible reasoning at effort=none and preserved visible reasoning at effort=medium, with zero serving-side prefix hacks. On a frozen paired suite of 128 identical Coding+Math prompts (64 HumanEval+ + 64 fresh GSM8K test indices 64..127, GB10, T=0.0), both_modes_correct_and_compliant rises from 0.00% (unprefilled base, 0% none compliance) and 79.69% (zero-training serving-side prefill policy) to 84.38% for Attn-Only v6b (120 attn linears, 15.43M params; McNemar p<1e-6 vs base, +4.69 pp vs prefill policy) and 82.03% for Loop-Gate v6b (264 linears, 29.88M params). Under a 512-token cap on 3-seed HumanEval+ (effort=none), unprefilled accuracy rises from 41.26% to 88.82% (Attn-Only v6b, 0.20% leak) and 86.18% (Loop-Gate v6b, 0.00% leak, 0/492) — matching or exceeding the 87.20% forced-prefix oracle (1 seed) at 4.9x fewer tokens than a 2,048-token unprefilled base control (90.62%, 730.8 avg tokens, 100% leak). A direct causal inference-time gate-zeroing ablation (zeroing only the 144 loop-gate lora_B deltas in Loop-Gate v6b) preserves 100.0% none compliance and reaches 85.16% paired accuracy, showing that at r=32 twin SFT attention LoRA carries the routing switch while freezing the 3-pass recurrence preserves short-horizon generalization (whereas at low capacity r=16, loop gates speed up coding mode bifurcation from +3.64% to +30.22%). Unlike single-mode zero-CoT RL (v4 Offline GRPO, which bleeds thinking suppression into effort=medium at 16.8%-54.7%), both dual-mode SFT adapters preserve 99.2%-100.0% medium-mode reasoning across LiveCodeBench v6 (Jan-Apr 2025), GSM8K, and MATH-500 with no regression."
+description: "With 358 strictly decontaminated, 100% on-policy twin-paired SFT examples in Halo 1.3.0, we teach thinkingmachines/Inkling-2-Mini (24 text layers, layers 6-17 looped x3, 128-expert MoE) a native reasoning_effort switch: direct answers without visible reasoning at effort=none and preserved visible reasoning at effort=medium, with zero serving-side prefix hacks. On a frozen paired suite of 128 identical Coding+Math prompts (64 HumanEval+ + 64 fresh GSM8K test indices 64..127, GB10, T=0.0), Attn-Only v6b (120 attn linears, 15.43M params) achieves 108/128 (84.38%) both_modes_correct_and_compliant versus 102/128 (79.69%) for a zero-training serving-side prefill policy (+4.69 pp, 95% CI [-2.34, +11.72], McNemar p=0.286; prefill none-compliance assumed from its forced opening prefix) and 0/128 (0.00%, p<1e-6; 62.50% raw both_modes_correct) for unprefilled base, while Loop-Gate v6b (264 linears, 29.88M params) achieves 105/128 (82.03%). Under a 512-token cap on 3-seed HumanEval+ (effort=none), unprefilled accuracy rises from 41.26% to 88.82% (Attn-Only v6b, 0.20% leak) and 86.18% (Loop-Gate v6b, 0.00% leak, 0/492) — matching or exceeding the 87.20% forced-prefix oracle (1 seed) at 4.6x fewer tokens for Attn-Only v6b (158.7 vs 730.8 tok) and 4.9x fewer for Loop-Gate v6b (148.6 vs 730.8 tok) than a 2,048-token unprefilled base control (90.62%, 100% leak; prefill policy uses ~the same 139.3 tok). A direct causal inference-time gate-zeroing ablation (zeroing only the 144 loop-gate lora_B deltas in Loop-Gate v6b) preserves 100.0% none compliance and reaches 109/128 (85.16%; vs Attn-Only v6b +0.78 pp, p=1.000; vs prefill +5.47 pp, p=0.143), showing that the learned gate deltas were dispensable at inference on this suite while attention LoRA carries the routing switch. Unlike single-mode zero-CoT RL (v4 Offline GRPO, which bleeds thinking suppression into effort=medium at 16.8%-54.7%), both dual-mode SFT adapters show no detected regression on LiveCodeBench v6 (Jan-Apr 2025), GSM8K, and MATH-500."
 
 base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 
@@ -23,32 +23,32 @@ base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 
 run:
   command: "python projects/inkling-anti-hack/eval/paired_two_mode_eval.py --model thinkingmachines/Inkling-2-Mini --adapter-repo ajinkyamulay/inkling2-mini-loop-gate-grpo --attn-only-subfolder attn_only_v6b --n-code 64 --n-math 64 --math-offset 64 --batch-size 32 --max-prefill-tokens 14000 --out /tmp/paired_two_mode.json"
-  config: "projects/inkling-anti-hack/configs/inkling2-mini-loop-gate-v6b-twin-sft.yaml"
+  config: "projects/inkling-anti-hack/configs/inkling2-mini-attn-only-v6b-twin-sft.yaml"
   gpus: 1
   hardware: "GB10"
-  minutes: 360
+  minutes: 525
 
 # ------------------------------------------------------------------------------------------------------------
 # 3. What you measured                                                                          (every track)
 # ------------------------------------------------------------------------------------------------------------
 
 result:
-  metric: "Paired two-mode accuracy & compliance (both_modes_correct_and_compliant across 128 identical Coding+Math prompts)"
+  metric: "Paired two-mode accuracy & compliance (both_modes_correct_and_compliant across 128 identical Coding+Math prompts vs zero-training serving-side prefill policy)"
   unit: "percent"
-  baseline: 0.0
+  baseline: 79.69
   value: 84.38
   repeats: 1
   seed: 42
-  conditions: "thinkingmachines/Inkling-2-Mini on 1x NVIDIA GB10 (128 GB Blackwell, T=0.0 greedy). Primary paired suite evaluates 128 identical prompts (64 EvalPlus HumanEval+ 0..63 + 64 fresh openai/gsm8k test 64..127) under BOTH reasoning_effort=none (512 tok) and reasoning_effort=medium (1024 tok) across Base (0.00% both_modes_correct_and_compliant; 62.50% raw both_modes_correct), Base + serving-side prefill policy (79.69%), Attn-Only v6b (84.38%), Loop-Gate v6b (82.03%), and causal gate-zeroed Loop-Gate v6b (85.16%), plus a 2,048-tok unprefilled Base control (90.62% coding, 730.8 avg tok, 100% leak). Secondary 3-seed HumanEval+ (164 tasks, T=0.2, 512 tok, 99.39% canonical sanity) and effort=medium suites (LiveCodeBench v6 test6.jsonl, GSM8K 0..63, MATH-500 0..63) are reported alongside exact McNemar p-values and 10k paired bootstrap 95% CIs."
+  conditions: "thinkingmachines/Inkling-2-Mini on 1x NVIDIA GB10 (128 GB Blackwell, T=0.0 greedy, recorded runtime 31,505.4s = 525 min for all 5 policies + 2,048-tok control). Primary paired suite evaluates 128 identical prompts (64 EvalPlus HumanEval+ 0..63 + 64 fresh openai/gsm8k test 64..127) under BOTH reasoning_effort=none (512 tok) and reasoning_effort=medium (1024 tok) across Base + serving-side prefill policy (102/128 = 79.69%; none compliance assumed from forced opening prefix), unprefilled Base (0/128 = 0.00% compliant; 62.50% raw both_modes_correct), Attn-Only v6b (108/128 = 84.38%, +4.69 pp vs prefill, p=0.286; +84.38 pp vs unprefilled base, p<1e-6), Loop-Gate v6b (105/128 = 82.03%), and causal gate-zeroed Loop-Gate v6b (109/128 = 85.16%, p=1.000 vs Attn-Only v6b), plus a 2,048-tok unprefilled Base control (90.62% coding, 730.8 avg tok, 100% leak). Secondary 3-seed HumanEval+ (164 tasks, T=0.2, 512 tok, 99.39% canonical sanity) and effort=medium suites (LiveCodeBench v6 test6.jsonl, GSM8K 0..63, MATH-500 0..63) show no detected regression."
   points:
-    - {label: "Paired 128-prompt both_modes_correct_and_compliant (%) — Unprefilled Base vs Attn-Only v6b (McNemar p<1e-6, 95% CI [+78.1, +90.6])", baseline: 0.00, value: 84.38}
-    - {label: "Paired 128-prompt both_modes_correct_and_compliant (%) — Serving-Side Prefill Policy (zero training) vs Attn-Only v6b (+4.69 pp, p=0.286)", baseline: 79.69, value: 84.38}
-    - {label: "Paired 128-prompt both_modes_correct_and_compliant (%) — Loop-Gate v6b (264 lin) vs Causal Gate-Zeroed Loop-Gate v6b (144 gates zeroed)", baseline: 82.03, value: 85.16}
+    - {label: "Paired 128-prompt both_modes_correct_and_compliant (%) — Serving-Side Prefill Policy (102/128, assumed none-comp) vs Attn-Only v6b (108/128, +4.69 pp, p=0.286)", baseline: 79.69, value: 84.38}
+    - {label: "Paired 128-prompt both_modes_correct_and_compliant (%) — Unprefilled Base (0/128) vs Attn-Only v6b (108/128, McNemar p<1e-6, 95% CI [+78.1, +90.6])", baseline: 0.00, value: 84.38}
+    - {label: "Paired 128-prompt both_modes_correct_and_compliant (%) — Loop-Gate v6b (105/128) vs Causal Gate-Zeroed Loop-Gate v6b (109/128, p=0.388; vs Attn-Only p=1.000)", baseline: 82.03, value: 85.16}
     - {label: "Paired 128-prompt raw both_modes_correct (%) — Unprefilled Base vs Attn-Only v6b (+22.66 pp, p<1e-6)", baseline: 62.50, value: 85.16}
     - {label: "Paired 128-prompt effort=medium accuracy (%) — Base vs Attn-Only v6b (99.2% think, -29.5 avg tok, p=0.503)", baseline: 84.38, value: 87.50}
     - {label: "HumanEval+ 3-seed (effort=none, 512 tok, 164 tasks) — Unprefilled Base vs Attn-Only v6b (forced-prefix oracle 1-seed: 87.20%)", baseline: 41.26, value: 88.82}
     - {label: "HumanEval+ 3-seed (effort=none, 512 tok, 164 tasks) — Unprefilled Base vs Loop-Gate v6b (0/492 leaks, 2.64% gap)", baseline: 41.26, value: 86.18}
-    - {label: "HumanEval+ 64-task effort=none token efficiency — 2,048-tok Base (90.62%, 100% leak) vs Loop-Gate v6b (95.31%, 0% leak, 4.9x shorter)", baseline: 730.8, value: 148.6}
+    - {label: "HumanEval+ 64-task effort=none token efficiency — 2,048-tok Base (90.62%, 100% leak) vs Attn-Only v6b (93.75%, 0% leak, 4.6x shorter; Loop-Gate 4.9x, prefill 139.3 tok)", baseline: 730.8, value: 158.7}
     - {label: "Exact <|message_model|> mode-routing delta_P (%) — Base vs Loop-Gate v6b (0.25%->99.60%, Attn-Only v6b 1.99%->99.83%)", baseline: 0.00, value: 99.35}
     - {label: "LiveCodeBench v6 All-175 (Jan-Apr 2025, effort=medium, 1536 tok, up to 25 private tests) — Base (H200) vs Loop-Gate v6b (GB10, p=0.727)", baseline: 30.86, value: 32.00}
 
