@@ -15,7 +15,7 @@ from torch.nn.attention.flex_attention import AuxRequest, BlockMask, create_bloc
 from transformers.masking_utils import ALL_MASK_ATTENTION_FUNCTIONS, eager_mask, flash_attention_mask
 from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
 
-from halo.kernels.inkling2 import fused_relative_sink_decode, inkling2_kernels_enabled
+from halo.kernels.inkling2 import fused_relative_sink_decode, fused_softcapped_swiglu, inkling2_kernels_enabled
 from halo.kernels.inkling2_attention import fused_relative_sink_flash_attention, supports_fused_relative_sink_flash
 
 logger = logging.getLogger(__name__)
@@ -198,6 +198,7 @@ def inkling2_relative_flex_attention(
             and batch == 1
             and length == 1
             and key.shape[2] > 1
+            and attention_mask is None
             and dropout == 0.0
             and position_bias is not None
             and sinks is not None
@@ -334,37 +335,44 @@ def warm_inkling2_relative_flex_kernels(
         device = torch.device(f"cuda:{torch.cuda.current_device()}")
     for call in sorted(calls, key=str):
         span = max(call.extent, _TILE)
-        seq = 2 * span + 3  # past the relative extent (a sliding layer's window), off the tile edge; two documents
-        packed_pos = torch.cat([torch.arange(span), torch.arange(seq - span)]).to(device).unsqueeze(0)
         use_flash = inkling2_kernels_enabled() and device.type == "cuda" and dtype in (torch.bfloat16, torch.float16)
+        # Warm both short (<512 tile regime) and long (>=512, past relative extent & off tile edge) when flash is active.
+        seqs = (min(256, span), 2 * span + 3) if use_flash else (2 * span + 3,)
         windows: tuple[int | None, ...] = (None, call.extent) if use_flash else (None,)
-        pos_list = (torch.arange(seq, device=device).unsqueeze(0), packed_pos) if use_flash else (packed_pos,)
-        for window in windows:
-            for position_ids in pos_list:
-                for records_grad in (True, False):
+        for seq in seqs:
+            half = max(1, seq // 2)
+            packed_pos = torch.cat([torch.arange(half), torch.arange(seq - half)]).to(device).unsqueeze(0)
+            pos_list = (torch.arange(seq, device=device).unsqueeze(0), packed_pos) if use_flash else (packed_pos,)
+            for window in windows:
+                for position_ids in pos_list:
+                    for records_grad in (True, False):
 
-                    def zeros(*shape, records_grad=records_grad) -> torch.Tensor:
-                        return torch.zeros(shape, device=device, dtype=dtype, requires_grad=records_grad)
+                        def zeros(*shape, records_grad=records_grad) -> torch.Tensor:
+                            return torch.zeros(shape, device=device, dtype=dtype, requires_grad=records_grad)
 
-                    pos_bias = (
-                        zeros(1, call.heads, seq, call.extent)
-                        if use_flash
-                        else zeros(1, seq, call.heads, call.extent).transpose(1, 2)
-                    )
-                    out, _ = inkling2_relative_flex_attention(
-                        None,
-                        zeros(1, call.heads, seq, call.head_dim),
-                        zeros(1, call.kv_heads, seq, call.head_dim),
-                        zeros(1, call.kv_heads, seq, call.head_dim),
-                        None,
-                        call.scaling,
-                        sliding_window=window,
-                        position_bias=pos_bias,
-                        sinks=zeros(1, call.heads, seq, 1),
-                        position_ids=position_ids,
-                    )
-                    if records_grad:
-                        out.sum().backward()
+                        pos_bias = (
+                            zeros(1, call.heads, seq, call.extent)
+                            if use_flash
+                            else zeros(1, seq, call.heads, call.extent).transpose(1, 2)
+                        )
+                        out, _ = inkling2_relative_flex_attention(
+                            None,
+                            zeros(1, call.heads, seq, call.head_dim),
+                            zeros(1, call.kv_heads, seq, call.head_dim),
+                            zeros(1, call.kv_heads, seq, call.head_dim),
+                            None,
+                            call.scaling,
+                            sliding_window=window,
+                            position_bias=pos_bias,
+                            sinks=zeros(1, call.heads, seq, 1),
+                            position_ids=position_ids,
+                        )
+                        if records_grad:
+                            out.sum().backward()
+    if inkling2_kernels_enabled() and device.type == "cuda" and dtype in (torch.bfloat16, torch.float16):
+        gate = torch.zeros(16, 128, device=device, dtype=dtype, requires_grad=True)
+        up = torch.zeros(16, 128, device=device, dtype=dtype, requires_grad=True)
+        fused_softcapped_swiglu(gate, up, 10.0).sum().backward()
     logger.info(
         f"Compiled the {INKLING2_RELATIVE_FLEX} FlexAttention kernels of {len(calls)} call(s) (training and "
         "forward-only)"

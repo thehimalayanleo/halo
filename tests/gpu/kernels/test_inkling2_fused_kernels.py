@@ -26,7 +26,7 @@ from halo.kernels.inkling2 import (
 from halo.kernels.inkling2_attention import fused_relative_sink_flash_attention
 from halo.models.attention import inkling2_relative_flex as flex_mod
 from halo.models.families.inkling2 import apply_inkling2_patches
-from tests.common.harness import record_check
+from tests.common.harness import gpu_test_main, record_check
 from tests.common.tiny_models import TINY_MOE_FAMILIES, TINY_MOE_VLM_FAMILIES, tiny_family_model
 
 DEV = torch.device("cuda")
@@ -506,7 +506,7 @@ def test_chunked_lm_head_boundary() -> dict:
             "loss_rel": round(loss_rel, 6),
             "dh_rel": round(dh_rel, 6),
             "dw_rel": round(dw_rel, 6),
-            "correct_exact": acc_eq,
+            "correct_count_exact": acc_eq,
         }
         assert loss_rel < 1e-3, f"n_rows={n_rows} loss_rel={loss_rel}"
         assert dh_rel < 1e-2, f"n_rows={n_rows} dh_rel={dh_rel}"
@@ -571,7 +571,8 @@ def test_l2_clip() -> dict:
     return {"name": "l2_clip", **res}
 
 
-def main() -> None:
+@gpu_test_main(exact_world_size=1, prefix="inkling2_fused_kernels", partial_state=False)
+def run(ctx) -> dict:
     checks: dict[str, bool] = {}
     results: list[dict] = []
 
@@ -590,12 +591,11 @@ def main() -> None:
     _run_case("fused_causal_lm_head", test_fused_causal_lm_head)
     _run_case("chunked_lm_head_boundary", test_chunked_lm_head_boundary)
 
-    assert all(checks.values()), f"failed checks: {checks}"
     out = {"gpu": torch.cuda.get_device_name(0), "checks": checks, "kernels": results}
-    if len(sys.argv) > 1:
+    if len(sys.argv) > 1 and not sys.argv[1].startswith("-"):
         Path(sys.argv[1]).write_text(json.dumps(out, indent=2), encoding="utf-8")
-    print("\nALL INKLING-2 FUSED KERNEL FWD+BWD PARITY CHECKS PASSED!")
+    return out
 
 
 if __name__ == "__main__":
-    main()
+    run()
