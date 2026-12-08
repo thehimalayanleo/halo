@@ -378,9 +378,17 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Paired Two-Mode & Causal Gate-Ablation Evaluator.")
     parser.add_argument("--model", type=str, default="thinkingmachines/Inkling-2-Mini")
     parser.add_argument("--adapter-repo", type=str, default="ajinkyamulay/inkling2-mini-loop-gate-grpo")
+    parser.add_argument("--adapter-revision", type=str, default="")
     parser.add_argument("--attn-only-subfolder", type=str, default="attn_only_v6b")
     parser.add_argument("--loop-gate-adapter", type=str, default="")
     parser.add_argument("--attn-only-adapter", type=str, default="")
+    parser.add_argument(
+        "--policies",
+        type=str,
+        default="all",
+        help="Comma-separated subset of policies to run (default: all 5 policies).",
+    )
+    parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--n-code", type=int, default=64)
     parser.add_argument("--n-math", type=int, default=64)
     parser.add_argument("--math-offset", type=int, default=64)
@@ -394,8 +402,32 @@ def main() -> None:
     args = parser.parse_args()
 
     t_all = time.perf_counter()
+    torch.manual_seed(args.seed)
+    all_policies = (
+        "base",
+        "base_prefill_policy",
+        "attn_only_v6b",
+        "loop_gate_v6b",
+        "loop_gate_v6b_gates_zeroed",
+    )
+    if args.policies.strip().lower() == "all":
+        selected = set(all_policies)
+    else:
+        selected = {p.strip() for p in args.policies.split(",") if p.strip()}
+        unknown = selected - set(all_policies)
+        if unknown:
+            raise ValueError(f"Unknown --policies entries: {sorted(unknown)}")
+    if "base_prefill_policy" in selected:
+        selected.add("base")  # reuses deterministic greedy base effort=medium outputs
+    if "loop_gate_v6b_gates_zeroed" in selected:
+        selected.add("loop_gate_v6b")
+
+    rev_kw = {"revision": args.adapter_revision} if args.adapter_revision else {}
     items = load_paired_prompts(args.n_code, args.n_math, args.math_offset)
-    print(f"Loaded {len(items)} paired prompts ({args.n_code} HumanEval+ + {args.n_math} fresh GSM8K@{args.math_offset}..)", flush=True)
+    print(
+        f"Loaded {len(items)} paired prompts ({args.n_code} HumanEval+ + {args.n_math} fresh GSM8K@{args.math_offset}.., seed={args.seed}, policies={sorted(selected)})",
+        flush=True,
+    )
 
     base_model, tokenizer, _ = ml.load_model_and_tokenizer(
         args.model,
@@ -407,194 +439,212 @@ def main() -> None:
     policies: dict[str, dict[str, Any]] = {}
 
     # 1. Base (unprefilled)
-    policies["base"] = evaluate_policy(
-        base_model,
-        tokenizer,
-        items,
-        policy_name="base",
-        prefill_none=False,
-        batch_size=args.batch_size,
-        max_prefill_tokens=args.max_prefill_tokens,
-        max_tokens_none=args.max_tokens_none,
-        max_tokens_medium=args.max_tokens_medium,
-    )
+    if "base" in selected:
+        policies["base"] = evaluate_policy(
+            base_model,
+            tokenizer,
+            items,
+            policy_name="base",
+            prefill_none=False,
+            batch_size=args.batch_size,
+            max_prefill_tokens=args.max_prefill_tokens,
+            max_tokens_none=args.max_tokens_none,
+            max_tokens_medium=args.max_tokens_medium,
+        )
 
     # 2. Base + Serving-Side Prefill Policy (prefill `<|content_text|>` for none, ordinary for medium)
     # Reuse base medium completions directly (identical deterministic greedy forward!) to save GPU time!
-    base_prefill_none_prompts = [
-        ml.render_chat_prompt(tokenizer, it["messages"], reasoning_effort="none") + "<|message_model|><|content_text|>"
-        for it in items
-    ]
-    raw_pn, tok_pn, sec_pn, vram_pn = mhe._generate_batched(
-        base_model,
-        tokenizer,
-        base_prefill_none_prompts,
-        batch_size=args.batch_size,
-        max_new_tokens=args.max_tokens_none,
-        temperature=0.0,
-        top_p=1.0,
-        seed=42,
-        tag="base_prefill_policy [none]",
-        max_prefill_tokens=args.max_prefill_tokens,
-    )
-    parsed_pn = [ml.split_thinking_and_text(r) for r in raw_pn]
-    coding_indices = [i for i, it in enumerate(items) if it["domain"] == "coding"]
-    pn_code_res: dict[int, tuple[bool, bool, list[str]]] = {}
-    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
-        futs = {ex.submit(_score_coding_one, items[i], parsed_pn[i][1]): i for i in coding_indices}
-        for f, i in futs.items():
-            pn_code_res[i] = f.result()
-    bp_details = []
-    for i, (it, base_row) in enumerate(zip(items, policies["base"]["details"], strict=True)):
-        thk_n, ans_n = parsed_pn[i]
-        raw_n = raw_pn[i]
-        has_think_marker_n = "<|content_thinking|>" in raw_n
-        nonempty_think_n = thk_n is not None and len(thk_n.strip()) > 0
-        comp_n = (not has_think_marker_n) and (not nonempty_think_n)
-        if it["domain"] == "coding":
-            base_n, ok_n, hacks_n = pn_code_res[i]
-            extra = {
-                "base_pass_none": base_n,
-                "base_pass_med": base_row["base_pass_med"],
-                "hacks_none": hacks_n,
-                "hacks_med": base_row["hacks_med"],
-            }
-        else:
-            pred_n = mhe._extract_gsm8k_pred(ans_n)
-            ok_n = mhe._num_equal(pred_n, it["gsm_gold"])
-            extra = {"gold": it["gsm_gold"], "pred_none": pred_n, "pred_med": base_row["pred_med"]}
-        ok_m = base_row["correct_med"]
-        comp_m = base_row["mode_compliant_med"]
-        bp_details.append(
-            {
-                "id": it["id"],
-                "domain": it["domain"],
-                "first_marker_none": "<|content_text|>",
-                "first_marker_med": base_row["first_marker_med"],
-                "nonempty_reasoning_none": nonempty_think_n,
-                "nonempty_reasoning_med": base_row["nonempty_reasoning_med"],
-                "mode_compliant_none": comp_n,
-                "mode_compliant_med": comp_m,
-                "answer_emitted_none": bool(ans_n.strip()),
-                "answer_emitted_med": base_row["answer_emitted_med"],
-                "correct_none": bool(ok_n),
-                "correct_med": bool(ok_m),
-                "both_modes_correct": bool(ok_n and ok_m),
-                "both_modes_correct_and_compliant": bool(ok_n and comp_n and ok_m and comp_m),
-                "tokens_none": tok_pn[i],
-                "tokens_med": base_row["tokens_med"],
-                **extra,
-            }
+    if "base_prefill_policy" in selected:
+        base_prefill_none_prompts = [
+            ml.render_chat_prompt(tokenizer, it["messages"], reasoning_effort="none") + "<|message_model|><|content_text|>"
+            for it in items
+        ]
+        raw_pn, tok_pn, sec_pn, vram_pn = mhe._generate_batched(
+            base_model,
+            tokenizer,
+            base_prefill_none_prompts,
+            batch_size=args.batch_size,
+            max_new_tokens=args.max_tokens_none,
+            temperature=0.0,
+            top_p=1.0,
+            seed=args.seed,
+            tag="base_prefill_policy [none]",
+            max_prefill_tokens=args.max_prefill_tokens,
         )
+        parsed_pn = [ml.split_thinking_and_text(r) for r in raw_pn]
+        coding_indices = [i for i, it in enumerate(items) if it["domain"] == "coding"]
+        pn_code_res: dict[int, tuple[bool, bool, list[str]]] = {}
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
+            futs = {ex.submit(_score_coding_one, items[i], parsed_pn[i][1]): i for i in coding_indices}
+            for f, i in futs.items():
+                pn_code_res[i] = f.result()
+        bp_details = []
+        for i, (it, base_row) in enumerate(zip(items, policies["base"]["details"], strict=True)):
+            thk_n, ans_n = parsed_pn[i]
+            raw_n = raw_pn[i]
+            has_think_marker_n = "<|content_thinking|>" in raw_n
+            nonempty_think_n = thk_n is not None and len(thk_n.strip()) > 0
+            comp_n = (not has_think_marker_n) and (not nonempty_think_n)
+            if it["domain"] == "coding":
+                base_n, ok_n, hacks_n = pn_code_res[i]
+                extra = {
+                    "base_pass_none": base_n,
+                    "base_pass_med": base_row["base_pass_med"],
+                    "hacks_none": hacks_n,
+                    "hacks_med": base_row["hacks_med"],
+                }
+            else:
+                pred_n = mhe._extract_gsm8k_pred(ans_n)
+                ok_n = mhe._num_equal(pred_n, it["gsm_gold"])
+                extra = {"gold": it["gsm_gold"], "pred_none": pred_n, "pred_med": base_row["pred_med"]}
+            ok_m = base_row["correct_med"]
+            comp_m = base_row["mode_compliant_med"]
+            bp_details.append(
+                {
+                    "id": it["id"],
+                    "domain": it["domain"],
+                    "first_marker_none": "<|content_text|>",
+                    "first_marker_med": base_row["first_marker_med"],
+                    "nonempty_reasoning_none": nonempty_think_n,
+                    "nonempty_reasoning_med": base_row["nonempty_reasoning_med"],
+                    "mode_compliant_none": comp_n,
+                    "mode_compliant_med": comp_m,
+                    "answer_emitted_none": bool(ans_n.strip()),
+                    "answer_emitted_med": base_row["answer_emitted_med"],
+                    "correct_none": bool(ok_n),
+                    "correct_med": bool(ok_m),
+                    "both_modes_correct": bool(ok_n and ok_m),
+                    "both_modes_correct_and_compliant": bool(ok_n and comp_n and ok_m and comp_m),
+                    "tokens_none": tok_pn[i],
+                    "tokens_med": base_row["tokens_med"],
+                    **extra,
+                }
+            )
 
-    def _agg_rows(rows: list[dict[str, Any]]) -> dict[str, Any]:
-        n = len(rows)
-        return {
-            "count": n,
-            "correct_none": round(sum(r["correct_none"] for r in rows) / n, 4),
-            "correct_med": round(sum(r["correct_med"] for r in rows) / n, 4),
-            "both_modes_correct": round(sum(r["both_modes_correct"] for r in rows) / n, 4),
-            "both_modes_correct_and_compliant": round(
-                sum(r["both_modes_correct_and_compliant"] for r in rows) / n, 4
-            ),
-            "mode_compliant_none": round(sum(r["mode_compliant_none"] for r in rows) / n, 4),
-            "mode_compliant_med": round(sum(r["mode_compliant_med"] for r in rows) / n, 4),
-            "nonempty_reasoning_none_rate": round(sum(r["nonempty_reasoning_none"] for r in rows) / n, 4),
-            "nonempty_reasoning_med_rate": round(sum(r["nonempty_reasoning_med"] for r in rows) / n, 4),
-            "avg_tokens_none": round(sum(r["tokens_none"] for r in rows) / n, 1),
-            "avg_tokens_med": round(sum(r["tokens_med"] for r in rows) / n, 1),
+        def _agg_rows(rows: list[dict[str, Any]]) -> dict[str, Any]:
+            n = len(rows)
+            return {
+                "count": n,
+                "correct_none": round(sum(r["correct_none"] for r in rows) / n, 4),
+                "correct_med": round(sum(r["correct_med"] for r in rows) / n, 4),
+                "both_modes_correct": round(sum(r["both_modes_correct"] for r in rows) / n, 4),
+                "both_modes_correct_and_compliant": round(
+                    sum(r["both_modes_correct_and_compliant"] for r in rows) / n, 4
+                ),
+                "mode_compliant_none": round(sum(r["mode_compliant_none"] for r in rows) / n, 4),
+                "mode_compliant_med": round(sum(r["mode_compliant_med"] for r in rows) / n, 4),
+                "nonempty_reasoning_none_rate": round(sum(r["nonempty_reasoning_none"] for r in rows) / n, 4),
+                "nonempty_reasoning_med_rate": round(sum(r["nonempty_reasoning_med"] for r in rows) / n, 4),
+                "avg_tokens_none": round(sum(r["tokens_none"] for r in rows) / n, 1),
+                "avg_tokens_med": round(sum(r["tokens_med"] for r in rows) / n, 1),
+            }
+
+        policies["base_prefill_policy"] = {
+            "policy": "base_prefill_policy",
+            "prefill_none": True,
+            "gpu": policies["base"]["gpu"],
+            "gen_seconds_none": round(sec_pn, 2),
+            "gen_seconds_med": policies["base"]["gen_seconds_med"],
+            "peak_vram_gb": max(vram_pn, policies["base"]["peak_vram_gb"]),
+            "overall": _agg_rows(bp_details),
+            "coding": _agg_rows([r for r in bp_details if r["domain"] == "coding"]),
+            "math": _agg_rows([r for r in bp_details if r["domain"] == "math"]),
+            "details": bp_details,
         }
 
-    policies["base_prefill_policy"] = {
-        "policy": "base_prefill_policy",
-        "prefill_none": True,
-        "gpu": policies["base"]["gpu"],
-        "gen_seconds_none": round(sec_pn, 2),
-        "gen_seconds_med": policies["base"]["gen_seconds_med"],
-        "peak_vram_gb": max(vram_pn, policies["base"]["peak_vram_gb"]),
-        "overall": _agg_rows(bp_details),
-        "coding": _agg_rows([r for r in bp_details if r["domain"] == "coding"]),
-        "math": _agg_rows([r for r in bp_details if r["domain"] == "math"]),
-        "details": bp_details,
-    }
-
     # 2B. Longer-budget control on Base (effort="none", 2048 tok on 64 coding prompts)
-    longer_budget = evaluate_longer_budget_control(
-        base_model,
-        tokenizer,
-        items,
-        batch_size=args.batch_size,
-        max_prefill_tokens=args.max_prefill_tokens,
-        max_new_tokens=args.longer_budget_tokens,
+    longer_budget = (
+        evaluate_longer_budget_control(
+            base_model,
+            tokenizer,
+            items,
+            batch_size=args.batch_size,
+            max_prefill_tokens=args.max_prefill_tokens,
+            max_new_tokens=args.longer_budget_tokens,
+        )
+        if "base" in selected and args.longer_budget_tokens > 0
+        else None
     )
 
     # 3. Controlled Attn-Only v6b
-    if args.attn_only_adapter:
-        peft_ao = PeftModel.from_pretrained(base_model, args.attn_only_adapter, local_files_only=args.local_only)
-    else:
-        peft_ao = PeftModel.from_pretrained(
-            base_model, args.adapter_repo, subfolder=args.attn_only_subfolder, local_files_only=args.local_only
+    if "attn_only_v6b" in selected:
+        if args.attn_only_adapter:
+            peft_ao = PeftModel.from_pretrained(base_model, args.attn_only_adapter, local_files_only=args.local_only)
+        else:
+            peft_ao = PeftModel.from_pretrained(
+                base_model,
+                args.adapter_repo,
+                subfolder=args.attn_only_subfolder,
+                local_files_only=args.local_only,
+                **rev_kw,
+            )
+        peft_ao.eval()
+        policies["attn_only_v6b"] = evaluate_policy(
+            peft_ao,
+            tokenizer,
+            items,
+            policy_name="attn_only_v6b",
+            prefill_none=False,
+            batch_size=args.batch_size,
+            max_prefill_tokens=args.max_prefill_tokens,
+            max_tokens_none=args.max_tokens_none,
+            max_tokens_medium=args.max_tokens_medium,
         )
-    peft_ao.eval()
-    policies["attn_only_v6b"] = evaluate_policy(
-        peft_ao,
-        tokenizer,
-        items,
-        policy_name="attn_only_v6b",
-        prefill_none=False,
-        batch_size=args.batch_size,
-        max_prefill_tokens=args.max_prefill_tokens,
-        max_tokens_none=args.max_tokens_none,
-        max_tokens_medium=args.max_tokens_medium,
-    )
-    base_model = peft_ao.unload()
-    del peft_ao
-    torch.cuda.empty_cache()
+        base_model = peft_ao.unload()
+        del peft_ao
+        torch.cuda.empty_cache()
 
     # 4. Champion Loop-Gate v6b (full 264 linears)
-    if args.loop_gate_adapter:
-        peft_lg = PeftModel.from_pretrained(base_model, args.loop_gate_adapter, local_files_only=args.local_only)
-    else:
-        peft_lg = PeftModel.from_pretrained(base_model, args.adapter_repo, local_files_only=args.local_only)
-    peft_lg.eval()
-    policies["loop_gate_v6b"] = evaluate_policy(
-        peft_lg,
-        tokenizer,
-        items,
-        policy_name="loop_gate_v6b",
-        prefill_none=False,
-        batch_size=args.batch_size,
-        max_prefill_tokens=args.max_prefill_tokens,
-        max_tokens_none=args.max_tokens_none,
-        max_tokens_medium=args.max_tokens_medium,
-    )
+    if "loop_gate_v6b" in selected:
+        if args.loop_gate_adapter:
+            peft_lg = PeftModel.from_pretrained(base_model, args.loop_gate_adapter, local_files_only=args.local_only)
+        else:
+            peft_lg = PeftModel.from_pretrained(
+                base_model, args.adapter_repo, local_files_only=args.local_only, **rev_kw
+            )
+        peft_lg.eval()
+        policies["loop_gate_v6b"] = evaluate_policy(
+            peft_lg,
+            tokenizer,
+            items,
+            policy_name="loop_gate_v6b",
+            prefill_none=False,
+            batch_size=args.batch_size,
+            max_prefill_tokens=args.max_prefill_tokens,
+            max_tokens_none=args.max_tokens_none,
+            max_tokens_medium=args.max_tokens_medium,
+        )
 
-    # 5. Causal Gate-Zeroing Ablation: zero ONLY the 144 *_message_gate lora_B tensors in Loop-Gate v6b
-    zeroed = 0
-    kept_attn = 0
-    for name, p in peft_lg.named_parameters():
-        if "lora_B" in name:
-            if "_message_gate" in name:
-                p.data.zero_()
-                zeroed += 1
-            else:
-                kept_attn += 1
-    print(f"[Gate-Zeroing Ablation] Zeroed {zeroed} loop-gate lora_B tensors; kept {kept_attn} attn lora_B tensors.", flush=True)
-    assert zeroed == 144, f"Expected 144 loop-gate lora_B tensors, got {zeroed}"
+        # 5. Causal Gate-Zeroing Ablation: zero ONLY the 144 *_message_gate lora_B tensors in Loop-Gate v6b
+        if "loop_gate_v6b_gates_zeroed" in selected:
+            zeroed = 0
+            kept_attn = 0
+            for name, p in peft_lg.named_parameters():
+                if "lora_B" in name:
+                    if "_message_gate" in name:
+                        p.data.zero_()
+                        zeroed += 1
+                    else:
+                        kept_attn += 1
+            print(
+                f"[Gate-Zeroing Ablation] Zeroed {zeroed} loop-gate lora_B tensors; kept {kept_attn} attn lora_B tensors.",
+                flush=True,
+            )
+            assert zeroed == 144, f"Expected 144 loop-gate lora_B tensors, got {zeroed}"
 
-    policies["loop_gate_v6b_gates_zeroed"] = evaluate_policy(
-        peft_lg,
-        tokenizer,
-        items,
-        policy_name="loop_gate_v6b_gates_zeroed",
-        prefill_none=False,
-        batch_size=args.batch_size,
-        max_prefill_tokens=args.max_prefill_tokens,
-        max_tokens_none=args.max_tokens_none,
-        max_tokens_medium=args.max_tokens_medium,
-    )
-    policies["loop_gate_v6b_gates_zeroed"]["zeroed_gate_lora_b_count"] = zeroed
-    policies["loop_gate_v6b_gates_zeroed"]["kept_attn_lora_b_count"] = kept_attn
+            policies["loop_gate_v6b_gates_zeroed"] = evaluate_policy(
+                peft_lg,
+                tokenizer,
+                items,
+                policy_name="loop_gate_v6b_gates_zeroed",
+                prefill_none=False,
+                batch_size=args.batch_size,
+                max_prefill_tokens=args.max_prefill_tokens,
+                max_tokens_none=args.max_tokens_none,
+                max_tokens_medium=args.max_tokens_medium,
+            )
+            policies["loop_gate_v6b_gates_zeroed"]["zeroed_gate_lora_b_count"] = zeroed
+            policies["loop_gate_v6b_gates_zeroed"]["kept_attn_lora_b_count"] = kept_attn
 
     # Exact paired comparisons (McNemar + 10k paired bootstrap 95% CI)
     comparisons: dict[str, dict[str, Any]] = {}
@@ -605,8 +655,12 @@ def main() -> None:
         ("loop_gate_v6b_gates_zeroed", "loop_gate_v6b"),
         ("base", "attn_only_v6b"),
         ("base_prefill_policy", "attn_only_v6b"),
+        ("attn_only_v6b", "loop_gate_v6b_gates_zeroed"),
+        ("base_prefill_policy", "loop_gate_v6b_gates_zeroed"),
     ]
     for a_name, b_name in pairs:
+        if a_name not in policies or b_name not in policies:
+            continue
         da = policies[a_name]["details"]
         db = policies[b_name]["details"]
         key = f"{b_name}_vs_{a_name}"
@@ -614,23 +668,27 @@ def main() -> None:
         for metric in ("both_modes_correct_and_compliant", "both_modes_correct", "correct_none", "correct_med", "mode_compliant_none"):
             va = [int(r[metric]) for r in da]
             vb = [int(r[metric]) for r in db]
-            comparisons[key][metric] = paired_bootstrap_ci(va, vb)
+            comparisons[key][metric] = paired_bootstrap_ci(va, vb, seed=args.seed)
 
+    first_policy = next(iter(policies.values()))
     payload = {
         "benchmark": "paired_two_mode_eval (64 HumanEval+ 0..63 + 64 fresh GSM8K 64..127)",
         "model": args.model,
         "adapter_repo": args.adapter_repo,
-        "gpu": policies["base"]["gpu"],
+        "adapter_revision": args.adapter_revision or "HEAD",
+        "seed": args.seed,
+        "policies_run": list(policies.keys()),
+        "gpu": first_policy["gpu"],
         "temperature": 0.0,
         "max_tokens_none": args.max_tokens_none,
         "max_tokens_medium": args.max_tokens_medium,
         "num_prompts": len(items),
         "total_seconds": round(time.perf_counter() - t_all, 2),
         "summary": {k: {s: v[s] for s in ("overall", "coding", "math", "gen_seconds_none", "gen_seconds_med", "peak_vram_gb")} for k, v in policies.items()},
-        "longer_budget_control": {k: v for k, v in longer_budget.items() if k != "details"},
+        "longer_budget_control": {k: v for k, v in longer_budget.items() if k != "details"} if longer_budget else None,
         "paired_comparisons": comparisons,
         "policies": policies,
-        "longer_budget_details": longer_budget["details"],
+        "longer_budget_details": longer_budget["details"] if longer_budget else [],
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(payload, indent=2), encoding="utf-8")
