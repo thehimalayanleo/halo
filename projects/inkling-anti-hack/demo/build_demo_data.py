@@ -8,6 +8,7 @@ Re-run whenever a new result JSON lands in projects/inkling-anti-hack/results/:
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -112,18 +113,18 @@ HE_RUNS: list[dict[str, Any]] = [
         "short_label": "Attn-Only v6b",
         "category": "ablation",
         "lora": "Attn-Only (120, r=32; 144 gates frozen)",
-        "objective": "Twin-paired dual-mode SFT (r=32, 4 ep; 3x wider LCB spec gap)",
-        "dataset": "358 twin-paired Coding+Math rows",
+        "objective": "Dual-mode SFT, rank 32, four epochs",
+        "dataset": "358 weighted rows, 49 paired prompts",
         "file": "he_plus_attn_only_v6b_3seed.json",
     },
     {
         "id": "loop_gate_v6b",
-        "label": "CHAMPION: Dual-Mode Loop-Gate v6b (ckpt-340)",
-        "short_label": "Champion v6b",
+        "label": "Dual-Mode Loop-Gate v6b (ckpt-340)",
+        "short_label": "Loop-Gate v6b",
         "category": "champion",
         "lora": "Loop-Gate + Attn (264, r=32)",
-        "objective": "Twin-paired dual-mode SFT (0.00% none leak, 100.0% med think)",
-        "dataset": "358 twin-paired Coding+Math rows",
+        "objective": "Dual-mode SFT with loop gates",
+        "dataset": "358 weighted rows, 49 paired prompts",
         "file": "he_plus_loop_gate_v6b_3seed.json",
     },
     {
@@ -145,7 +146,7 @@ SPLENS_RUNS: list[dict[str, str]] = [
     {"id": "loop_gate_v4_90", "label": "Single-Mode v4 (ckpt-90)", "color": "#a78bfa", "file": "splens_loop_gate_grpo_v4_ckpt90_gb10.json"},
     {"id": "loop_gate_v1", "label": "Loop-Gate GRPO v1", "color": "#f472b6", "file": "splens_loop_gate_grpo_v1_gb10.json"},
     {"id": "attn_only_v6b", "label": "Dual-Mode Attn-Only v6b", "color": "#fb923c", "file": "splens_attn_only_v6b_gb10.json"},
-    {"id": "loop_gate_v6b", "label": "Champion Dual-Mode Loop-Gate v6b", "color": "#34d399", "file": "splens_loop_gate_v6b_gb10.json"},
+    {"id": "loop_gate_v6b", "label": "Dual-Mode Loop-Gate v6b", "color": "#34d399", "file": "splens_loop_gate_v6b_gb10.json"},
 ]
 
 MODE_PROBE_RUNS: list[dict[str, str]] = [
@@ -157,7 +158,7 @@ MODE_PROBE_RUNS: list[dict[str, str]] = [
     {"id": "attn_only_v6_sft", "label": "Attn-Only Dual-Mode SFT v6 (r=16)", "stage": "Low-Cap SFT Ablation", "file": "mode_probe_exact_attn_only_v6_sft.json"},
     {"id": "loop_gate_v6_sft", "label": "Loop-Gate Dual-Mode SFT v6 (r=16)", "stage": "Low-Cap SFT (8.3x Win)", "file": "mode_probe_exact_loop_gate_v6_sft.json"},
     {"id": "attn_only_v6b", "label": "Dual-Mode Attn-Only v6b (r=32)", "stage": "Twin-Paired SFT", "file": "mode_probe_exact_attn_only_v6b.json"},
-    {"id": "loop_gate_v6b", "label": "Champion Dual-Mode Loop-Gate v6b (r=32)", "stage": "Champion", "file": "mode_probe_exact_loop_gate_v6b.json"},
+    {"id": "loop_gate_v6b", "label": "Dual-Mode Loop-Gate v6b (r=32)", "stage": "Loop-gate comparison", "file": "mode_probe_exact_loop_gate_v6b.json"},
 ]
 
 
@@ -315,7 +316,7 @@ def main() -> None:
             summarize_lcb("lcb6_base_medium.json", "Base Inkling-2-Mini", "base"),
             summarize_lcb("lcb6_em95_v4_medium.json", "Single-Mode Loop-Gate v4", "v4"),
             summarize_lcb("lcb6_em95_attn_only_v6b_medium.json", "Dual-Mode Attn-Only v6b", "attn_only_v6b"),
-            summarize_lcb("lcb6_loop_gate_v6b_medium.json", "Champion Dual-Mode Loop-Gate v6b", "loop_gate_v6b"),
+            summarize_lcb("lcb6_loop_gate_v6b_medium.json", "Dual-Mode Loop-Gate v6b", "loop_gate_v6b"),
         ] if x is not None
     ]
     gsm8k = [
@@ -323,7 +324,7 @@ def main() -> None:
             summarize_math("gsm8k_base_medium.json", "Base Inkling-2-Mini", "base"),
             summarize_math("audit_gsm8k_v4_medium_gb10.json", "Single-Mode Loop-Gate v4", "v4"),
             summarize_math("gsm8k_attn_only_v6b_medium.json", "Dual-Mode Attn-Only v6b", "attn_only_v6b"),
-            summarize_math("gsm8k_loop_gate_v6b_medium.json", "Champion Dual-Mode Loop-Gate v6b", "loop_gate_v6b"),
+            summarize_math("gsm8k_loop_gate_v6b_medium.json", "Dual-Mode Loop-Gate v6b", "loop_gate_v6b"),
         ] if x is not None
     ]
     math500 = [
@@ -331,13 +332,13 @@ def main() -> None:
             summarize_math("math500_base_medium.json", "Base Inkling-2-Mini", "base"),
             summarize_math("math500_v4_medium.json", "Single-Mode Loop-Gate v4", "v4"),
             summarize_math("math500_attn_only_v6b_medium.json", "Dual-Mode Attn-Only v6b", "attn_only_v6b"),
-            summarize_math("math500_loop_gate_v6b_medium.json", "Champion Dual-Mode Loop-Gate v6b", "loop_gate_v6b"),
+            summarize_math("math500_loop_gate_v6b_medium.json", "Dual-Mode Loop-Gate v6b", "loop_gate_v6b"),
         ] if x is not None
     ]
 
     payload = {
         "meta": {
-            "project": "Dual-Mode Loop-Gate LoRA on Inkling-2-Mini (Effort Control, Hard Coding & Mechanistic Audit)",
+            "project": "Attention LoRA for effort control on Inkling-2-Mini",
             "track": "ft-inkling",
             "model": "thinkingmachines/Inkling-2-Mini",
             "checkpoint": "ajinkyamulay/inkling2-mini-loop-gate-grpo",
@@ -346,6 +347,7 @@ def main() -> None:
         },
         "humaneval_plus": he_summary,
         "task_details": task_details,
+        "routes": load_json("brev/routes.json"),
         "paired_two_mode": load_json("paired_two_mode_gb10.json"),
         "mode_probes": mode_probes,
         "livecodebench_v6": lcb6,
@@ -359,7 +361,7 @@ def main() -> None:
     }
 
     OUT_PATH.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-    print(
+    logging.info(
         f"Wrote {OUT_PATH} ({OUT_PATH.stat().st_size / 1024:.1f} KiB): "
         f"{len(he_summary)} HE+ runs, {len(mode_probes)} mode probes, {len(lcb6)} LCBv6, "
         f"{len(gsm8k)} GSM8K, {len(math500)} MATH-500, {len(splens_models)} SP-Lens models."
@@ -367,4 +369,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
     main()

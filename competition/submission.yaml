@@ -11,9 +11,9 @@ track: "ft-inkling"
 partner_tracks:
   - modal
 
-title: "Learned Dual-Mode Reasoning-Effort Control on Inkling-2-Mini via 358-Row Twin-Paired SFT in Halo"
+title: "Effort control in Inkling-2-Mini with attention LoRA"
 
-description: "With 358 weighted, prompt-text-audited, 100% on-policy twin-paired SFT rows in Halo 1.3.0, we teach thinkingmachines/Inkling-2-Mini (24 text layers, layers 6-17 looped x3, 128-expert MoE) native reasoning_effort control that matches a serving-side prefill policy without serving-side prefix hacks. On a frozen paired suite of 128 identical Coding+Math prompts (64 HumanEval+ + 64 fresh GSM8K test indices 64..127, GB10, T=0.0), Attn-Only v6b (120 attn linears, 15.43M params) achieves 108/128 (84.38%) both_modes_correct_and_compliant versus 102/128 (79.69%) for the zero-training serving-side prefill policy (+4.69 pp, 95% CI [-2.34, +11.72], McNemar p=0.286) and 0/128 (0.00%, p<1e-6; 62.50% raw both_modes_correct) for unprefilled base, while Loop-Gate v6b (264 linears, 29.88M params) achieves 105/128 (82.03%). Under a 512-token cap on 3-seed HumanEval+ (effort=none), unprefilled accuracy rises from 41.26% to 88.82% (Attn-Only v6b, 0.20% leak) and 86.18% (Loop-Gate v6b, 0.00% leak, 0/492), matching the 87.20% forced-prefix oracle (1 seed); against a 2,048-token unprefilled base control (90.62%, 730.8 avg tok, 100% leak), both the prefill policy (139.3 tok) and our adapters (148.6-158.7 tok, 4.6x-4.9x shorter) eliminate reasoning-budget waste. A direct causal inference-time gate-zeroing ablation (zeroing only the 144 loop-gate lora_B deltas in Loop-Gate v6b) preserves 100.0% none compliance and reaches 109/128 (85.16%; vs Attn-Only v6b +0.78 pp, p=1.000; vs prefill +5.47 pp, p=0.143), showing that the learned gate deltas were dispensable at inference on this suite while attention LoRA carries the routing switch. Unlike single-mode zero-CoT RL (v4 Offline GRPO, which bleeds thinking suppression into effort=medium at 16.8%-54.7%), both dual-mode SFT adapters show no detected regression on LiveCodeBench v6 (Jan-Apr 2025), GSM8K, and MATH-500."
+description: "We trained a 15.43M-parameter attention adapter with rank 32 across 120 projections. In a GB10 greedy test, 108/128 prompts were solved correctly in both requested modes. The unprefilled base solved 80/128 twice but never complied with both modes. A zero-training direct prefix solved 102/128 with compliance. The 14 wins and 8 losses versus the prefix give a 4.69 point difference (95% paired bootstrap interval -2.34 to +11.72, exact McNemar p=0.286). The advantage over prefill is uncertain."
 
 base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 
@@ -22,7 +22,7 @@ base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 # ------------------------------------------------------------------------------------------------------------
 
 run:
-  command: "python projects/inkling-anti-hack/eval/paired_two_mode_eval.py --model thinkingmachines/Inkling-2-Mini --adapter-repo ajinkyamulay/inkling2-mini-loop-gate-grpo --adapter-revision 429ecda233d7dd970ea0c0d9fe5527dd848bf809 --attn-only-subfolder attn_only_v6b --seed 42 --n-code 64 --n-math 64 --math-offset 64 --batch-size 32 --max-prefill-tokens 14000 --out /tmp/paired_two_mode.json"
+  command: "PYTHONPATH=. python projects/inkling-anti-hack/eval/paired_two_mode_eval.py --model thinkingmachines/Inkling-2-Mini --adapter-repo ajinkyamulay/inkling2-mini-loop-gate-grpo --adapter-revision 429ecda233d7dd970ea0c0d9fe5527dd848bf809 --attn-only-subfolder attn_only_v6b --seed 42 --n-code 64 --n-math 64 --math-offset 64 --batch-size 32 --max-prefill-tokens 14000 --out /tmp/paired_two_mode.json"
   config: "projects/inkling-anti-hack/configs/inkling2-mini-attn-only-v6b-twin-sft.yaml"
   gpus: 1
   hardware: "GB10"
@@ -33,24 +33,30 @@ run:
 # ------------------------------------------------------------------------------------------------------------
 
 result:
-  metric: "Paired two-mode accuracy & compliance (both_modes_correct_and_compliant across 128 identical Coding+Math prompts vs zero-training serving-side prefill policy)"
+  metric: "Both effort settings correct and compliant on the same prompt, native base vs attention LoRA"
   unit: "percent"
-  baseline: 79.69
+  baseline: 0.0
   value: 84.38
   repeats: 1
   seed: 42
-  conditions: "thinkingmachines/Inkling-2-Mini on 1x NVIDIA GB10 (128 GB Blackwell, T=0.0 greedy, recorded runtime 31,505.4s = 525 min for all 5 policies + 2,048-tok control). Primary paired suite evaluates 128 identical prompts (64 EvalPlus HumanEval+ 0..63 + 64 fresh openai/gsm8k test 64..127) under BOTH reasoning_effort=none (512 tok) and reasoning_effort=medium (1024 tok) across Base + serving-side prefill policy (102/128 = 79.69%; 0/128 none-leaks empirically parsed in prefill_compliance_parsed_gb10.json), unprefilled Base (0/128 = 0.00% compliant; 62.50% raw both_modes_correct), Attn-Only v6b (108/128 = 84.38%, +4.69 pp vs prefill, p=0.286; +84.38 pp vs unprefilled base, p<1e-6), Loop-Gate v6b (105/128 = 82.03%), and causal gate-zeroed Loop-Gate v6b (109/128 = 85.16%, p=1.000 vs Attn-Only v6b), plus a 2,048-tok unprefilled Base control (90.62% coding, 730.8 avg tok, 100% leak). Secondary 3-seed HumanEval+ (164 tasks, T=0.2, 512 tok, 99.39% canonical sanity) and effort=medium suites (LiveCodeBench v6 test6.jsonl, GSM8K 0..63, MATH-500 0..63) show no detected regression."
+  conditions: "Historical single greedy run on one GB10, Halo 1.3.0. HumanEval+ 0..63 and GSM8K test 64..127, math and code system instructions, 512 direct and 1024 medium tokens. Batch up to 32, prefill limit 14000. Both-mode compliance requires no thinking marker or reasoning in none, and a marker with nonempty reasoning in medium. Code must pass original and extended tests plus static checks. Math uses numeric match. Five policies and longer control took 31505.4 seconds. Seed 42 was fixed in the historical code."
   points:
-    - {label: "Paired 128-prompt both_modes_correct_and_compliant (%) — Serving-Side Prefill Policy (102/128, 0/128 parsed leaks) vs Attn-Only v6b (108/128, +4.69 pp, p=0.286)", baseline: 79.69, value: 84.38}
-    - {label: "Paired 128-prompt both_modes_correct_and_compliant (%) — Unprefilled Base (0/128) vs Attn-Only v6b (108/128, McNemar p<1e-6, 95% CI [+78.1, +90.6])", baseline: 0.00, value: 84.38}
-    - {label: "Paired 128-prompt both_modes_correct_and_compliant (%) — Loop-Gate v6b (105/128) vs Causal Gate-Zeroed Loop-Gate v6b (109/128, p=0.388; vs Attn-Only p=1.000)", baseline: 82.03, value: 85.16}
-    - {label: "Paired 128-prompt raw both_modes_correct (%) — Unprefilled Base vs Attn-Only v6b (+22.66 pp, p<1e-6)", baseline: 62.50, value: 85.16}
-    - {label: "Paired 128-prompt effort=medium accuracy (%) — Base vs Attn-Only v6b (99.2% think, -29.5 avg tok, p=0.503)", baseline: 84.38, value: 87.50}
-    - {label: "HumanEval+ 3-seed (effort=none, 512 tok, 164 tasks) — Unprefilled Base vs Attn-Only v6b (forced-prefix oracle 1-seed: 87.20%)", baseline: 41.26, value: 88.82}
-    - {label: "HumanEval+ 3-seed (effort=none, 512 tok, 164 tasks) — Unprefilled Base vs Loop-Gate v6b (0/492 leaks, 2.64% gap)", baseline: 41.26, value: 86.18}
-    - {label: "HumanEval+ 64-task effort=none token efficiency — 2,048-tok Base (90.62%, 100% leak) vs Attn-Only v6b (93.75%, 0% leak, 4.6x shorter; Loop-Gate 4.9x, prefill 139.3 tok)", baseline: 730.8, value: 158.7}
-    - {label: "Exact <|message_model|> mode-routing delta_P (%) — Base vs Loop-Gate v6b (0.25%->99.60%, Attn-Only v6b 1.99%->99.83%)", baseline: 0.00, value: 99.35}
-    - {label: "LiveCodeBench v6 All-175 (Jan-Apr 2025, effort=medium, 1536 tok, up to 25 private tests) — Base (H200) vs Loop-Gate v6b (GB10, p=0.727)", baseline: 30.86, value: 32.00}
+    - {label: "GB10 joint score, native base vs attention (%)", baseline: 0.0, value: 84.38}
+    - {label: "GB10 joint score, serving prefix vs attention (%)", baseline: 79.69, value: 84.38}
+    - {label: "GB10 both correct before mode checks, base vs attention (%)", baseline: 62.5, value: 85.16}
+    - {label: "GB10 medium accuracy, base vs attention (%)", baseline: 84.38, value: 87.5}
+    - {label: "GB10 joint score, loop-gate 105/128 vs zeroing its 144 gate B matrices 109/128, p=0.388 (%)", baseline: 82.03, value: 85.16}
+    - {label: "GB10 joint score, prefill vs offline replay with adapter only at none, 106/128, p=0.125 (%)", baseline: 79.69, value: 82.81}
+    - {label: "GB10 HumanEval+ 164, seeds 42 to 44, T=0.2 top_p=0.95, none 512, base vs attention (%)", baseline: 41.26, value: 88.82}
+    - {label: "GB10 HumanEval+ 164, none, seed 42 only, prefill vs attention (%)", baseline: 87.2, value: 88.41}
+    - {label: "GB10 coding first 64, base at 2048 vs attention at 512, average tokens", baseline: 730.8, value: 158.7}
+    - {label: "GB10 coding first 64, base at 2048 vs attention at 512, accuracy (%)", baseline: 90.62, value: 93.75}
+    - {label: "LiveCodeBench v6 easy and medium, H200 base vs GB10 attention, correct out of 95", baseline: 53, value: 53}
+    - {label: "GSM8K first 64, medium, base vs attention correct", baseline: 59, value: 62}
+    - {label: "MATH-500 first 64, medium, base vs attention correct", baseline: 45, value: 45}
+    - {label: "H200 math instructions, routing only, base vs attention out of 512", baseline: 0, value: 511}
+    - {label: "H200 generic assistant, routing only, base vs attention out of 512", baseline: 0, value: 67}
+    - {label: "H200 no system, routing only, base vs attention out of 512", baseline: 0, value: 134}
 
 # ------------------------------------------------------------------------------------------------------------
 # 4. Optimization tracks                                                                         (opt-* only)
@@ -76,8 +82,8 @@ finetune:
   generated_with:
     - "local-gb10: thinkingmachines/Inkling-2-Mini (MBPP, GSM8K-train, MATH-train L3-5)"
     - "modal-h200: thinkingmachines/Inkling-2-Mini (Open-R1 hard coding medium-effort rollouts)"
-  eval_command: "python projects/inkling-anti-hack/eval/paired_two_mode_eval.py --model thinkingmachines/Inkling-2-Mini --adapter-repo ajinkyamulay/inkling2-mini-loop-gate-grpo --adapter-revision 429ecda233d7dd970ea0c0d9fe5527dd848bf809 --attn-only-subfolder attn_only_v6b --seed 42 --n-code 64 --n-math 64 --math-offset 64 --batch-size 32 --max-prefill-tokens 14000 --out /tmp/paired_two_mode.json"
-  eval_data: "Paired 128-prompt suite (64 openai/openai_humaneval + evalplus/humanevalplus 0..63 + 64 fresh openai/gsm8k test 64..127 under both effort=none and effort=medium); plus 3-seed HumanEval+ (164), LiveCodeBench v6 test6.jsonl (175), GSM8K (0..63), and MATH-500 (0..63)"
+  eval_command: "PYTHONPATH=. python projects/inkling-anti-hack/eval/paired_two_mode_eval.py --model thinkingmachines/Inkling-2-Mini --adapter-repo ajinkyamulay/inkling2-mini-loop-gate-grpo --adapter-revision 429ecda233d7dd970ea0c0d9fe5527dd848bf809 --attn-only-subfolder attn_only_v6b --seed 42 --n-code 64 --n-math 64 --math-offset 64 --batch-size 32 --max-prefill-tokens 14000 --out /tmp/paired_two_mode.json"
+  eval_data: "64 openai/openai_humaneval plus evalplus/humanevalplus 0..63 and 64 openai/gsm8k test 64..127. Separate routing-only check on 700..1211."
   post: ""
 
 # ------------------------------------------------------------------------------------------------------------
@@ -98,11 +104,11 @@ trajectories: []
 builds_on:
   - "thinkingmachines/Inkling-2-Mini (base looped MoE model)"
   - "whitecircle/halo (Halo 1.3.0 training framework, SFT & Offline GRPO / DAPO trainers)"
-  - "google-research-datasets/mbpp (Austin et al., 2021 — disjoint coding training tasks)"
+  - "google-research-datasets/mbpp (Austin et al., 2021 · disjoint coding training tasks)"
   - "open-r1/verifiable-coding-problems-python_decontaminated (hard algorithmic Python training tasks, auto-filtered against HumanEval & LiveCodeBench v6)"
   - "openai/gsm8k (Cobbe et al., 2021) & Hendrycks MATH train split (disjoint math twin-pairing & L3-5 reasoning)"
-  - "openai/openai_humaneval (Chen et al., 2021) and evalplus/humanevalplus (Liu et al., 2023 — held-out evaluation)"
-  - "livecodebench/code_generation_lite (test6.jsonl, Jan-Apr 2025 — unseen competitive programming evaluation)"
+  - "openai/openai_humaneval (Chen et al., 2021) and evalplus/humanevalplus (Liu et al., 2023 · held-out evaluation)"
+  - "livecodebench/code_generation_lite (test6.jsonl, Jan-Apr 2025 · unseen competitive programming evaluation)"
   - "HuggingFaceH4/MATH-500 (held-out competition math evaluation)"
   - "Tuned Lens / SP-Lens closed-form linear probing methodology"
 writeup: ""
@@ -140,14 +146,30 @@ artifacts:
   - "projects/inkling-anti-hack/results/splens_loop_gate_v6b_gb10.json"
   - "projects/inkling-anti-hack/results/splens_attn_only_v6b_gb10.json"
   - "projects/inkling-anti-hack/results/v6b_contamination_audit.json"
+  - "projects/inkling-anti-hack/results/recipe_counts.json"
+  - "projects/inkling-anti-hack/results/gb10_replay.json"
+  - "projects/inkling-anti-hack/results/brev/benchmark.json"
+  - "projects/inkling-anti-hack/results/brev/controls.json"
+  - "projects/inkling-anti-hack/results/brev/neutral.json"
+  - "projects/inkling-anti-hack/results/brev/plus_controls.json"
+  - "projects/inkling-anti-hack/results/brev/routes.json"
+  - "projects/inkling-anti-hack/results/brev/transfer.json"
 agents:
+  - {name: "Codex", model: "GPT-6"}
+  - {name: "Codex CLI", model: "gpt-6.2-astra (review)"}
+  - {name: "Claude Code", model: "Review only, exact model unrecorded"}
   - {name: "Antigravity", model: "Google DeepMind Antigravity"}
-notes: "Note on naming: the HuggingFace repo slug ajinkyamulay/inkling2-mini-loop-gate-grpo reflects our earlier Offline GRPO lineage (v4 preserved in subfolder v4_single_mode/); both v6b dual-mode adapters (Loop-Gate v6b at root and Attn-Only v6b in subfolder attn_only_v6b/) are trained with Twin-Paired SFT in Halo 1.3.0. Both HF model and dataset repos remain private until final_review: true. Appendix artifacts (earlier GRPO v1-v3 ablations, 7-model 3-pass SP-Lens, GB10 8.79x MoE fix, and B200 Triton Split-KV Decode) remain in projects/inkling-anti-hack/results/ and the zero-CDN viewer projects/inkling-anti-hack/demo/index.html."
-limitations: "1) Forced-prefix zero-training control: base Inkling-2-Mini with a serving-side <|message_model|><|content_text|> prefix already scores 87.20% on 1-seed HumanEval+ and 79.69% on our 128-prompt paired two-mode suite; our adapters add native learned effort routing without serving-side prefix hacks and edge past the prefill policy by +4.69 pp (Attn-Only v6b, p=0.286) and +2.34 pp (Loop-Gate v6b, p=0.629). 2) Causal gate-zeroing ablation: zeroing the 144 loop-gate lora_B deltas in Loop-Gate v6b at inference preserves 100.0% none compliance and improves paired accuracy from 82.03% to 85.16% (p=0.388), showing that at r=32 twin SFT, Attn-Only v6b (15.43M params) is the stronger, leaner adapter. 3) Secondary medium-mode diffs (LiveCodeBench v6 all-175 56 vs 54, p=0.727; GSM8K 0..63 62 vs 59, p=0.250; MATH-500 0..63 45 vs 45, p=1.000) are within single-seed sampling noise and establish no detected regression on the tested slices; LiveCodeBench v6 caps private tests at 25 per task, with 111/175 (63.4%) no-code rows on both models and 116/175 base vs 117/175 loop-gate hitting the 1,536-token cap (Base on H200, Loop-Gate v6b on GB10). 4) Training dataset v6b_twin_mode_sft.jsonl contains 358 weighted SFT rows (including duplicated twin pairs); prompt-text audit shows 0 exact and 0 13-gram matches against HumanEval, LiveCodeBench v6, and MATH-500, and 0 exact matches on GSM8K test (1 13-gram wording match at gsm8k_632, outside both 0..63 and 64..127 eval slices)."
+notes: "Use the attention adapter at attn_only_v6b. The root holds a different 29.88M parameter loop-gate adapter. The v6b_twin_mode_sft file has 358 weighted rows (162 direct and 196 reasoning), 221 distinct rows, 163 unique prompts, 49 paired, 64 direct only and 50 reasoning only. H200 first-token checks used greedy decoding of the first two tokens. Replaying attention for none and base for medium gave 511/512 with math instructions, 512/512 for generic and absent instructions. The replay combines recorded outputs. The H200 coding scorer accepted all 64 EvalPlus references and 53 of the original 64 HumanEval solutions on IDs 64..127. No exception-only function passed."
+limitations: "The GB10 paired score is a single run. The separate three-seed GB10 coding experiment has no medium mode. A three-seed H200 joint-answer run was interrupted before the first seed completed. The H200 routing checks measure only the opening tokens and depend strongly on the system prompt. LiveCodeBench uses different GPUs, with three exclusive wins each. Single-seed controls do not establish the absence of regression. Prompt audit found no exact matches, one GSM8K 13-gram at index 632 outside the panels and three HumanEval 8-gram overlaps involving digit sequences."
 extra:
   model: "thinkingmachines/Inkling-2-Mini"
   training_hardware: "1x NVIDIA GB10 (128 GB Blackwell unified memory)"
   modal_hardware: "1x NVIDIA H200 (SXM, 141 GB) & 1x NVIDIA B200 (SM100, 180 GB)"
   adapter_revision: "429ecda233d7dd970ea0c0d9fe5527dd848bf809"
   dataset_revision: "47ac2e1bbb092c751d40416fa7363326ee5700b3"
-  best_dual_mode_adapter: "ajinkyamulay/inkling2-mini-loop-gate-grpo (subfolder attn_only_v6b: 15.43M params, 84.38% paired 2-mode, 88.82% 3-seed HE+; root loop_gate_v6b: 29.88M params, 82.03% paired 2-mode, 86.18% 3-seed HE+)"
+  adapter_subfolder: "attn_only_v6b"
+  adapter_sha256: "aedb96ddd1c1e8b47cf1fa107f5cb0698dbc94168167436d316a92c3ab4994dd"
+  training_sha256: "8e795618dfbc74bc8faf0c7558918f158558606efb47bab91839e9131f4d5e24"
+  model_revision: "fcd43a4241eb71e9f56f5f4d4bb125438cc613d9"
+  evaluation_revisions: "openai/openai_humaneval 7dce6050, evalplus/humanevalplus d32357cf, openai/gsm8k 740312ad"
+  repeat_command: "bash projects/inkling-anti-hack/eval/reproduce.sh /tmp/halo-paired"

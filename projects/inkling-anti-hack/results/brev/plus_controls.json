@@ -1,0 +1,6 @@
+{
+  "reference": "evalplus/humanevalplus",
+  "tasks": 64,
+  "canonical_failures": [],
+  "exception_passes": []
+}

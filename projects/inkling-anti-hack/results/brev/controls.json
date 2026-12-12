@@ -1,0 +1,17 @@
+{
+  "tasks": 64,
+  "canonical_failures": [
+    "HumanEval/64",
+    "HumanEval/76",
+    "HumanEval/91",
+    "HumanEval/95",
+    "HumanEval/97",
+    "HumanEval/111",
+    "HumanEval/122",
+    "HumanEval/123",
+    "HumanEval/124",
+    "HumanEval/125",
+    "HumanEval/127"
+  ],
+  "exception_passes": []
+}

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "project": "Dual-Mode Loop-Gate LoRA on Inkling-2-Mini (Effort Control, Hard Coding & Mechanistic Audit)",
+    "project": "Attention LoRA for effort control on Inkling-2-Mini",
     "track": "ft-inkling",
     "model": "thinkingmachines/Inkling-2-Mini",
     "checkpoint": "ajinkyamulay/inkling2-mini-loop-gate-grpo",
@@ -866,8 +866,8 @@
       "short_label": "Attn-Only v6b",
       "category": "ablation",
       "lora": "Attn-Only (120, r=32; 144 gates frozen)",
-      "objective": "Twin-paired dual-mode SFT (r=32, 4 ep; 3x wider LCB spec gap)",
-      "dataset": "358 twin-paired Coding+Math rows",
+      "objective": "Dual-mode SFT, rank 32, four epochs",
+      "dataset": "358 weighted rows, 49 paired prompts",
       "file": "he_plus_attn_only_v6b_3seed.json",
       "gpu": "NVIDIA GB10",
       "seeds": [
@@ -974,12 +974,12 @@
     },
     {
       "id": "loop_gate_v6b",
-      "label": "CHAMPION: Dual-Mode Loop-Gate v6b (ckpt-340)",
-      "short_label": "Champion v6b",
+      "label": "Dual-Mode Loop-Gate v6b (ckpt-340)",
+      "short_label": "Loop-Gate v6b",
       "category": "champion",
       "lora": "Loop-Gate + Attn (264, r=32)",
-      "objective": "Twin-paired dual-mode SFT (0.00% none leak, 100.0% med think)",
-      "dataset": "358 twin-paired Coding+Math rows",
+      "objective": "Dual-mode SFT with loop gates",
+      "dataset": "358 weighted rows, 49 paired prompts",
       "file": "he_plus_loop_gate_v6b_3seed.json",
       "gpu": "NVIDIA GB10",
       "seeds": [
@@ -25095,6 +25095,29 @@
       }
     ]
   },
+  "routes": {
+    "transfer": {
+      "system": "no system message",
+      "n": 512,
+      "base": 0,
+      "attention": 134,
+      "replay_adapter_only_for_none": 512
+    },
+    "neutral": {
+      "system": "You are a helpful assistant.",
+      "n": 512,
+      "base": 0,
+      "attention": 67,
+      "replay_adapter_only_for_none": 512
+    },
+    "benchmark": {
+      "system": "You are a careful mathematical problem solver. Solve the problem step by step and put your final numeric answer inside \\boxed{...}.",
+      "n": 512,
+      "base": 0,
+      "attention": 511,
+      "replay_adapter_only_for_none": 511
+    }
+  },
   "paired_two_mode": {
     "benchmark": "paired_two_mode_eval (64 HumanEval+ 0..63 + 64 fresh GSM8K 64..127)",
     "model": "/home/ajinkya/halo-ft-inkling/hf_cache/hub/models--thinkingmachines--Inkling-2-Mini/snapshots/fcd43a4241eb71e9f56f5f4d4bb125438cc613d9",
@@ -41988,8 +42011,8 @@
     },
     {
       "id": "loop_gate_v6b",
-      "label": "Champion Dual-Mode Loop-Gate v6b (r=32)",
-      "stage": "Champion",
+      "label": "Dual-Mode Loop-Gate v6b (r=32)",
+      "stage": "Loop-gate comparison",
       "file": "mode_probe_exact_loop_gate_v6b.json",
       "final_overall": {
         "count": 32,
@@ -42223,7 +42246,7 @@
     },
     {
       "id": "loop_gate_v6b",
-      "label": "Champion Dual-Mode Loop-Gate v6b",
+      "label": "Dual-Mode Loop-Gate v6b",
       "file": "lcb6_loop_gate_v6b_medium.json",
       "num_tasks": 175,
       "all_175_pass_at_1": 0.32,
@@ -42283,7 +42306,7 @@
     },
     {
       "id": "loop_gate_v6b",
-      "label": "Champion Dual-Mode Loop-Gate v6b",
+      "label": "Dual-Mode Loop-Gate v6b",
       "file": "gsm8k_loop_gate_v6b_medium.json",
       "num_tasks": 64,
       "accuracy": 0.9688,
@@ -42333,7 +42356,7 @@
     },
     {
       "id": "loop_gate_v6b",
-      "label": "Champion Dual-Mode Loop-Gate v6b",
+      "label": "Dual-Mode Loop-Gate v6b",
       "file": "math500_loop_gate_v6b_medium.json",
       "num_tasks": 64,
       "accuracy": 0.7031,
@@ -44407,7 +44430,7 @@
     },
     {
       "id": "loop_gate_v6b",
-      "label": "Champion Dual-Mode Loop-Gate v6b",
+      "label": "Dual-Mode Loop-Gate v6b",
       "color": "#34d399",
       "file": "splens_loop_gate_v6b_gb10.json",
       "gpu": "NVIDIA GB10",

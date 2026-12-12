@@ -1,0 +1,18 @@
+{
+  "policy": "Offline replay, attention for none and unprefilled base for medium",
+  "seed": null,
+  "n": 128,
+  "joint": 106,
+  "base_prefill_policy": {
+    "wins": 4,
+    "losses": 0,
+    "ties": 124,
+    "paired_p": 0.125
+  },
+  "attn_only_v6b": {
+    "wins": 8,
+    "losses": 10,
+    "ties": 110,
+    "paired_p": 0.8145294189453125
+  }
+}
