@@ -1,26 +1,8 @@
 #!/usr/bin/env python3
-"""Paired Two-Mode & Causal Gate-Ablation Evaluation Suite for Inkling-2-Mini.
+"""Evaluate matched Inkling prompts under both effort settings and compare paired outcomes.
 
-Evaluates the EXACT SAME 128 fresh verifiable prompts (64 coding from EvalPlus HumanEval+
-0..63 + 64 fresh math from GSM8K test 64..127, never used in prior 0..63 evals) under BOTH
-`reasoning_effort="none"` (max 512 tok) AND `reasoning_effort="medium"` (max 1024 tok)
-across 5 policies on identical hardware (greedy T=0.0):
-  1. `base`                       : Unmodified Inkling-2-Mini (unprefilled)
-  2. `base_prefill_policy`        : Frozen Base + serving-side `<|message_model|><|content_text|>`
-                                    prefix for `none`, ordinary generation for `medium`
-  3. `attn_only_v6b`              : Controlled Attn-Only v6b (120 attn linears, 144 gates frozen)
-  4. `loop_gate_v6b`              : Champion Loop-Gate v6b (264 linears = 120 attn + 144 loop gates)
-  5. `loop_gate_v6b_gates_zeroed` : Causal ablation — Loop-Gate v6b with ONLY its 144 loop-gate
-                                    `lora_B` deltas zeroed at inference (trained attn deltas fixed)
-
-Also runs a longer-budget control (`base_none_2048`: Base at `effort="none"`, `max_new_tokens=2048`
-on the 64 coding prompts) to directly quantify the effect of the 512-token cap.
-
-Reports per-item diagnostics (first marker, nonempty reasoning, mode compliance, correctness, tokens)
-and exact paired statistics:
-  - `both_modes_correct_and_compliant`: fraction of prompts answered correctly in BOTH `none`
-    and `medium` while obeying BOTH requested modes
-  - Exact two-sided McNemar p-values + 10,000-resample paired bootstrap 95% CIs.
+The serving control shares the base medium outputs. The optional ablation removes only
+the trained loop-gate B matrices. Temperature zero reproduces the greedy protocol.
 """
 
 from __future__ import annotations
@@ -28,6 +10,7 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import json
+import logging
 import math
 import random
 import sys
@@ -46,12 +29,14 @@ if str(PROJ_ROOT / "eval") not in sys.path:
 import humaneval_plus_eval as he_mod  # noqa: E402
 import mode_and_hard_eval as mhe  # noqa: E402
 import model_loader as ml  # noqa: E402
-import sandbox_eval as se  # noqa: E402
+
+logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
 # Exact Paired Statistics (zero scipy dependency)
 # ---------------------------------------------------------------------------
+
 
 def exact_mcnemar_p(b_wins: int, a_wins: int) -> float:
     """Two-sided exact McNemar p-value from discordant pair counts (b_wins = A wrong & B right)."""
@@ -63,9 +48,7 @@ def exact_mcnemar_p(b_wins: int, a_wins: int) -> float:
     return round(min(1.0, 2.0 * tail), 6)
 
 
-def paired_bootstrap_ci(
-    vec_a: list[int], vec_b: list[int], *, n_boot: int = 10000, seed: int = 42
-) -> dict[str, Any]:
+def paired_bootstrap_ci(vec_a: list[int], vec_b: list[int], *, n_boot: int = 10000, seed: int = 42) -> dict[str, Any]:
     """Paired bootstrap 95% CI for mean(B) - mean(A) + exact McNemar test."""
     assert len(vec_a) == len(vec_b)
     n = len(vec_a)
@@ -101,15 +84,22 @@ def paired_bootstrap_ci(
 # Prompt Loading & Mode / Correctness Scoring
 # ---------------------------------------------------------------------------
 
-def load_paired_prompts(n_code: int, n_math: int, math_offset: int) -> list[dict[str, Any]]:
-    """Load `n_code` HumanEval+ tasks (0..n_code-1) + `n_math` fresh GSM8K tasks (math_offset..)."""
-    ds_base = load_dataset("openai/openai_humaneval", split="test")
-    ds_plus = load_dataset("evalplus/humanevalplus", split="test")
+
+def load_paired_prompts(n_code: int, n_math: int, math_offset: int, code_offset: int = 0) -> list[dict[str, Any]]:
+    """Use disjoint, explicit test slices and reject incomplete panels."""
+    ds_base = load_dataset(
+        "openai/openai_humaneval", revision="7dce6050a7d6d172f3cc5c32aa97f52fa1a2e544", split="test"
+    )
+    ds_plus = load_dataset("evalplus/humanevalplus", revision="d32357cf319e50e9c8d8dab5ea876c72b0fd321b", split="test")
     plus_by_id = {row["task_id"]: row for row in ds_plus}
-    gsm_ds = load_dataset("openai/gsm8k", "main", split="test")
+    gsm_ds = load_dataset("openai/gsm8k", "main", revision="740312add88f781978c0658806c59bc2815b9866", split="test")
 
     items: list[dict[str, Any]] = []
-    for row in list(ds_base)[:n_code]:
+    if min(code_offset, math_offset) < 0 or min(n_code, n_math) < 1:
+        raise ValueError("Each domain needs at least one item and a nonnegative offset")
+    if code_offset + n_code > len(ds_base) or math_offset + n_math > len(gsm_ds):
+        raise ValueError("Requested panel exceeds the available test data")
+    for row in list(ds_base)[code_offset : code_offset + n_code]:
         p_row = plus_by_id[row["task_id"]]
         t = {
             "task_id": row["task_id"],
@@ -124,7 +114,10 @@ def load_paired_prompts(n_code: int, n_math: int, math_offset: int) -> list[dict
                 "domain": "coding",
                 "messages": [
                     {"role": "system", "content": he_mod.SYSTEM_PROMPT},
-                    {"role": "user", "content": f"Complete the following Python function:\n\n```python\n{t['prompt']}\n```"},
+                    {
+                        "role": "user",
+                        "content": f"Complete the following Python function:\n\n```python\n{t['prompt']}\n```",
+                    },
                 ],
                 "he_task": t,
             }
@@ -184,6 +177,8 @@ def evaluate_policy(
     max_prefill_tokens: int,
     max_tokens_none: int,
     max_tokens_medium: int,
+    seed: int,
+    temperature: float,
 ) -> dict[str, Any]:
     """Run BOTH `effort='none'` and `effort='medium'` on the exact same `items`."""
     prompts_none = []
@@ -201,9 +196,9 @@ def evaluate_policy(
         prompts_none,
         batch_size=batch_size,
         max_new_tokens=max_tokens_none,
-        temperature=0.0,
+        temperature=temperature,
         top_p=1.0,
-        seed=42,
+        seed=seed,
         tag=f"{policy_name} [none]",
         max_prefill_tokens=max_prefill_tokens,
     )
@@ -213,9 +208,9 @@ def evaluate_policy(
         prompts_med,
         batch_size=batch_size,
         max_new_tokens=max_tokens_medium,
-        temperature=0.0,
+        temperature=temperature,
         top_p=1.0,
-        seed=42,
+        seed=seed,
         tag=f"{policy_name} [medium]",
         max_prefill_tokens=max_prefill_tokens,
     )
@@ -243,9 +238,9 @@ def evaluate_policy(
 
         fm_n = "<|content_text|>" if prefill_none else _detect_first_marker(raw_none[i])
         fm_m = _detect_first_marker(raw_med[i])
-        has_think_marker_n = (not prefill_none) and ("<|content_thinking|>" in raw_none[i])
+        has_think_marker_n = "<|content_thinking|>" in raw_none[i]
         has_think_marker_m = "<|content_thinking|>" in raw_med[i]
-        nonempty_think_n = (not prefill_none) and (thk_n is not None and len(thk_n.strip()) > 0)
+        nonempty_think_n = thk_n is not None and len(thk_n.strip()) > 0
         nonempty_think_m = thk_m is not None and len(thk_m.strip()) > 0
 
         compliant_n = (not has_think_marker_n) and (not nonempty_think_n)
@@ -291,9 +286,7 @@ def evaluate_policy(
             "correct_none": round(sum(r["correct_none"] for r in rows) / n, 4),
             "correct_med": round(sum(r["correct_med"] for r in rows) / n, 4),
             "both_modes_correct": round(sum(r["both_modes_correct"] for r in rows) / n, 4),
-            "both_modes_correct_and_compliant": round(
-                sum(r["both_modes_correct_and_compliant"] for r in rows) / n, 4
-            ),
+            "both_modes_correct_and_compliant": round(sum(r["both_modes_correct_and_compliant"] for r in rows) / n, 4),
             "mode_compliant_none": round(sum(r["mode_compliant_none"] for r in rows) / n, 4),
             "mode_compliant_med": round(sum(r["mode_compliant_med"] for r in rows) / n, 4),
             "nonempty_reasoning_none_rate": round(sum(r["nonempty_reasoning_none"] for r in rows) / n, 4),
@@ -324,6 +317,8 @@ def evaluate_longer_budget_control(
     batch_size: int,
     max_prefill_tokens: int,
     max_new_tokens: int = 2048,
+    seed: int,
+    temperature: float,
 ) -> dict[str, Any]:
     """Run unprefilled Base at `effort='none'` with a 2048-token cap on the coding slice."""
     coding_items = [it for it in items if it["domain"] == "coding"]
@@ -334,9 +329,9 @@ def evaluate_longer_budget_control(
         prompts,
         batch_size=batch_size,
         max_new_tokens=max_new_tokens,
-        temperature=0.0,
+        temperature=temperature,
         top_p=1.0,
-        seed=42,
+        seed=seed,
         tag=f"base_none_{max_new_tokens}tok",
         max_prefill_tokens=max_prefill_tokens,
     )
@@ -346,7 +341,9 @@ def evaluate_longer_budget_control(
 
     n = len(coding_items)
     details = []
-    for it, raw, (thk, ans), (bp, hp, hacks), nt in zip(coding_items, raw_outs, parsed, scored, tok_counts, strict=True):
+    for it, raw, (thk, ans), (bp, hp, hacks), nt in zip(
+        coding_items, raw_outs, parsed, scored, tok_counts, strict=True
+    ):
         details.append(
             {
                 "id": it["id"],
@@ -375,10 +372,11 @@ def evaluate_longer_budget_control(
 
 
 def main() -> None:
+    logging.basicConfig(level=logging.INFO)
     parser = argparse.ArgumentParser(description="Paired Two-Mode & Causal Gate-Ablation Evaluator.")
     parser.add_argument("--model", type=str, default="thinkingmachines/Inkling-2-Mini")
     parser.add_argument("--adapter-repo", type=str, default="ajinkyamulay/inkling2-mini-loop-gate-grpo")
-    parser.add_argument("--adapter-revision", type=str, default="")
+    parser.add_argument("--adapter-revision", type=str, default="429ecda233d7dd970ea0c0d9fe5527dd848bf809")
     parser.add_argument("--attn-only-subfolder", type=str, default="attn_only_v6b")
     parser.add_argument("--loop-gate-adapter", type=str, default="")
     parser.add_argument("--attn-only-adapter", type=str, default="")
@@ -389,6 +387,9 @@ def main() -> None:
         help="Comma-separated subset of policies to run (default: all 5 policies).",
     )
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--temperature", type=float, default=0.0)
+    parser.add_argument("--code-offset", type=int, default=0)
+    parser.add_argument("--model-revision", default="fcd43a4241eb71e9f56f5f4d4bb125438cc613d9")
     parser.add_argument("--n-code", type=int, default=64)
     parser.add_argument("--n-math", type=int, default=64)
     parser.add_argument("--math-offset", type=int, default=64)
@@ -401,6 +402,8 @@ def main() -> None:
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
 
+    if not math.isfinite(args.temperature) or args.temperature < 0 or not args.policies.strip(", "):
+        parser.error("Specify a finite nonnegative temperature and at least one policy")
     t_all = time.perf_counter()
     torch.manual_seed(args.seed)
     all_policies = (
@@ -418,20 +421,20 @@ def main() -> None:
         if unknown:
             raise ValueError(f"Unknown --policies entries: {sorted(unknown)}")
     if "base_prefill_policy" in selected:
-        selected.add("base")  # reuses deterministic greedy base effort=medium outputs
+        selected.add("base")  # reuses same-seed base effort=medium outputs
     if "loop_gate_v6b_gates_zeroed" in selected:
         selected.add("loop_gate_v6b")
 
     rev_kw = {"revision": args.adapter_revision} if args.adapter_revision else {}
-    items = load_paired_prompts(args.n_code, args.n_math, args.math_offset)
-    print(
-        f"Loaded {len(items)} paired prompts ({args.n_code} HumanEval+ + {args.n_math} fresh GSM8K@{args.math_offset}.., seed={args.seed}, policies={sorted(selected)})",
-        flush=True,
+    items = load_paired_prompts(args.n_code, args.n_math, args.math_offset, args.code_offset)
+    logger.info(
+        f"Loaded {len(items)} paired prompts ({args.n_code} HumanEval+ + {args.n_math} GSM8K@{args.math_offset}.., seed={args.seed}, policies={sorted(selected)})",
     )
 
     base_model, tokenizer, _ = ml.load_model_and_tokenizer(
         args.model,
         adapter_path=None,
+        revision=args.model_revision,
         use_triton_decode=False,
         local_only=args.local_only,
     )
@@ -450,13 +453,16 @@ def main() -> None:
             max_prefill_tokens=args.max_prefill_tokens,
             max_tokens_none=args.max_tokens_none,
             max_tokens_medium=args.max_tokens_medium,
+            seed=args.seed,
+            temperature=args.temperature,
         )
 
     # 2. Base + Serving-Side Prefill Policy (prefill `<|content_text|>` for none, ordinary for medium)
-    # Reuse base medium completions directly (identical deterministic greedy forward!) to save GPU time!
+    # Reuse base medium completions directly (same model, prompt and seed) to save GPU time!
     if "base_prefill_policy" in selected:
         base_prefill_none_prompts = [
-            ml.render_chat_prompt(tokenizer, it["messages"], reasoning_effort="none") + "<|message_model|><|content_text|>"
+            ml.render_chat_prompt(tokenizer, it["messages"], reasoning_effort="none")
+            + "<|message_model|><|content_text|>"
             for it in items
         ]
         raw_pn, tok_pn, sec_pn, vram_pn = mhe._generate_batched(
@@ -465,7 +471,7 @@ def main() -> None:
             base_prefill_none_prompts,
             batch_size=args.batch_size,
             max_new_tokens=args.max_tokens_none,
-            temperature=0.0,
+            temperature=args.temperature,
             top_p=1.0,
             seed=args.seed,
             tag="base_prefill_policy [none]",
@@ -561,6 +567,8 @@ def main() -> None:
             batch_size=args.batch_size,
             max_prefill_tokens=args.max_prefill_tokens,
             max_new_tokens=args.longer_budget_tokens,
+            seed=args.seed,
+            temperature=args.temperature,
         )
         if "base" in selected and args.longer_budget_tokens > 0
         else None
@@ -589,6 +597,8 @@ def main() -> None:
             max_prefill_tokens=args.max_prefill_tokens,
             max_tokens_none=args.max_tokens_none,
             max_tokens_medium=args.max_tokens_medium,
+            seed=args.seed,
+            temperature=args.temperature,
         )
         base_model = peft_ao.unload()
         del peft_ao
@@ -613,6 +623,8 @@ def main() -> None:
             max_prefill_tokens=args.max_prefill_tokens,
             max_tokens_none=args.max_tokens_none,
             max_tokens_medium=args.max_tokens_medium,
+            seed=args.seed,
+            temperature=args.temperature,
         )
 
         # 5. Causal Gate-Zeroing Ablation: zero ONLY the 144 *_message_gate lora_B tensors in Loop-Gate v6b
@@ -626,9 +638,8 @@ def main() -> None:
                         zeroed += 1
                     else:
                         kept_attn += 1
-            print(
+            logger.info(
                 f"[Gate-Zeroing Ablation] Zeroed {zeroed} loop-gate lora_B tensors; kept {kept_attn} attn lora_B tensors.",
-                flush=True,
             )
             assert zeroed == 144, f"Expected 144 loop-gate lora_B tensors, got {zeroed}"
 
@@ -642,6 +653,8 @@ def main() -> None:
                 max_prefill_tokens=args.max_prefill_tokens,
                 max_tokens_none=args.max_tokens_none,
                 max_tokens_medium=args.max_tokens_medium,
+                seed=args.seed,
+                temperature=args.temperature,
             )
             policies["loop_gate_v6b_gates_zeroed"]["zeroed_gate_lora_b_count"] = zeroed
             policies["loop_gate_v6b_gates_zeroed"]["kept_attn_lora_b_count"] = kept_attn
@@ -665,26 +678,41 @@ def main() -> None:
         db = policies[b_name]["details"]
         key = f"{b_name}_vs_{a_name}"
         comparisons[key] = {}
-        for metric in ("both_modes_correct_and_compliant", "both_modes_correct", "correct_none", "correct_med", "mode_compliant_none"):
+        for metric in (
+            "both_modes_correct_and_compliant",
+            "both_modes_correct",
+            "correct_none",
+            "correct_med",
+            "mode_compliant_none",
+        ):
             va = [int(r[metric]) for r in da]
             vb = [int(r[metric]) for r in db]
             comparisons[key][metric] = paired_bootstrap_ci(va, vb, seed=args.seed)
 
     first_policy = next(iter(policies.values()))
     payload = {
-        "benchmark": "paired_two_mode_eval (64 HumanEval+ 0..63 + 64 fresh GSM8K 64..127)",
+        "benchmark": "paired_two_mode_eval",
         "model": args.model,
         "adapter_repo": args.adapter_repo,
         "adapter_revision": args.adapter_revision or "HEAD",
         "seed": args.seed,
         "policies_run": list(policies.keys()),
         "gpu": first_policy["gpu"],
-        "temperature": 0.0,
+        "temperature": args.temperature,
+        "model_revision": args.model_revision,
+        "code_offset": args.code_offset,
+        "math_offset": args.math_offset,
+        "batch_size": args.batch_size,
+        "max_prefill_tokens": args.max_prefill_tokens,
+        "attn_only_subfolder": args.attn_only_subfolder,
         "max_tokens_none": args.max_tokens_none,
         "max_tokens_medium": args.max_tokens_medium,
         "num_prompts": len(items),
         "total_seconds": round(time.perf_counter() - t_all, 2),
-        "summary": {k: {s: v[s] for s in ("overall", "coding", "math", "gen_seconds_none", "gen_seconds_med", "peak_vram_gb")} for k, v in policies.items()},
+        "summary": {
+            k: {s: v[s] for s in ("overall", "coding", "math", "gen_seconds_none", "gen_seconds_med", "peak_vram_gb")}
+            for k, v in policies.items()
+        },
         "longer_budget_control": {k: v for k, v in longer_budget.items() if k != "details"} if longer_budget else None,
         "paired_comparisons": comparisons,
         "policies": policies,
@@ -692,12 +720,12 @@ def main() -> None:
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-    print("\n=== PAIRED TWO-MODE SUMMARY ===")
-    print(json.dumps(payload["summary"], indent=2), flush=True)
-    print("\n=== LONGER-BUDGET CONTROL (BASE none 2048 tok) ===")
-    print(json.dumps(payload["longer_budget_control"], indent=2), flush=True)
-    print("\n=== PAIRED MCNEMAR & BOOTSTRAP 95% CI ===")
-    print(json.dumps(comparisons, indent=2), flush=True)
+    logger.info("\n=== PAIRED TWO-MODE SUMMARY ===")
+    logger.info(json.dumps(payload["summary"], indent=2))
+    logger.info("\n=== LONGER-BUDGET CONTROL (BASE none 2048 tok) ===")
+    logger.info(json.dumps(payload["longer_budget_control"], indent=2))
+    logger.info("\n=== PAIRED MCNEMAR & BOOTSTRAP 95% CI ===")
+    logger.info(json.dumps(comparisons, indent=2))
 
 
 if __name__ == "__main__":

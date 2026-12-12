@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Build v6b Twin-Paired Mode-Conditional On-Policy SFT dataset across BOTH Coding and Math.
 
-100% on-policy Inkling-2-Mini completions, sandbox/exact-verified, 0 contamination across
-HumanEval, LiveCodeBench v6, GSM8K test, and MATH-500:
+Verified Inkling-2-Mini completions. See results/v6b_contamination_audit.json for the
+prompt-text checks, including one GSM8K test 13-gram match outside the evaluated slices.
   1. Exact Identical-Prompt CODING Twin Pairs (MBPP):
      Same prompt under BOTH `effort="none"` (direct `<|content_text|>` verified code)
      and `effort="medium"` (verified `<|content_thinking|>` + code) [upweighted 2x for crisp mode routing].
@@ -21,10 +21,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import random
 import sys
 from pathlib import Path
 from typing import Any
+
+from datasets import load_dataset
 
 PROJ_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJ_ROOT / "eval") not in sys.path:
@@ -63,10 +66,8 @@ def _generate_gsm8k_train_twins(
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     if cache_path.exists():
         cached = json.loads(cache_path.read_text(encoding="utf-8"))
-        print(f"[v6b] Loaded cached GSM8K-train twins ({len(cached['none'])} pairs) from {cache_path}", flush=True)
+        logging.info(f"[v6b] Loaded cached GSM8K-train twins ({len(cached['none'])} pairs) from {cache_path}")
         return cached["none"], cached["medium"]
-
-    from datasets import load_dataset
 
     ds = load_dataset("openai/gsm8k", "main", split="train")
     items = [ds[i] for i in range(min(num_tasks, len(ds)))]
@@ -118,11 +119,12 @@ def _generate_gsm8k_train_twins(
 
     cache_path.parent.mkdir(parents=True, exist_ok=True)
     cache_path.write_text(json.dumps({"none": twin_none, "medium": twin_med}, indent=2), encoding="utf-8")
-    print(f"[v6b] Generated {len(twin_none)}/{len(items)} verified exact GSM8K-train twin pairs!", flush=True)
+    logging.info(f"[v6b] Generated {len(twin_none)}/{len(items)} verified exact GSM8K-train twin pairs!")
     return twin_none, twin_med
 
 
 def main() -> None:
+    logging.basicConfig(level=logging.INFO)
     parser = argparse.ArgumentParser(description="Build v6b Twin-Paired Coding+Math Mode-Conditional SFT dataset.")
     parser.add_argument("--model", type=str, default="thinkingmachines/Inkling-2-Mini")
     parser.add_argument("--mbpp-none-jsonl", type=Path, required=True)
@@ -219,7 +221,7 @@ def main() -> None:
         for _, m in winners[:2]:
             math_med_rows.append(_make_sft_row(row["prompt"], m["content"], m["reasoning_content"], "medium"))
 
-    # Balanced 50/50 dual-mode mix with 2x weight on exact Coding & Math twin pairs + Open-R1 hard coding
+    # Dual-mode mix (162 none and 196 medium in the pinned file) with 2x weight on exact Coding & Math twin pairs + Open-R1 hard coding
     none_pool = (coding_twin_none * 2) + (gsm_none * 2) + other_mbpp_none[:64]
     med_pool = (coding_twin_med * 2) + (gsm_med * 2) + (openr1_rows * 2) + math_med_rows
 
@@ -245,7 +247,7 @@ def main() -> None:
         "out": str(args.out),
     }
     args.out.with_suffix(".summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    print(json.dumps(summary, indent=2), flush=True)
+    logging.info(json.dumps(summary, indent=2))
 
 
 if __name__ == "__main__":

@@ -19,12 +19,19 @@ from pathlib import Path
 from typing import Any
 
 import torch
+from peft import PeftModel
 from transformers import (
     AutoConfig,
     AutoModelForCausalLM,
     AutoModelForImageTextToText,
     AutoTokenizer,
 )
+
+from halo.models.attention.inkling2_relative_flex import (
+    INKLING2_RELATIVE_FLEX,
+    register_inkling2_relative_flex,
+)
+from halo.models.families.inkling2 import apply_inkling2_patches
 
 PROJ_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJ_ROOT / "kernels") not in sys.path:
@@ -41,16 +48,17 @@ def load_model_and_tokenizer(
     adapter_path: str | Path | None = None,
     *,
     local_only: bool = False,
+    revision: str | None = None,
     use_triton_decode: bool = False,
     keep_grouped_mm_decode: bool = True,
     merge_adapter: bool = True,
     device_map: str = "cuda",
 ) -> tuple[torch.nn.Module, AutoTokenizer, Any]:
     """Load Inkling-2-Mini (or any CausalLM) + optional PEFT LoRA adapter ready for inference/probing."""
-    cfg = AutoConfig.from_pretrained(model_id, local_files_only=local_only)
+    cfg = AutoConfig.from_pretrained(model_id, revision=revision, local_files_only=local_only)
     inkling2 = is_inkling2_config(cfg)
 
-    tokenizer = AutoTokenizer.from_pretrained(model_id, local_files_only=local_only)
+    tokenizer = AutoTokenizer.from_pretrained(model_id, revision=revision, local_files_only=local_only)
     tokenizer.padding_side = "left"
     if tokenizer.pad_token is None:
         if "<|endoftext|>" in tokenizer.get_vocab():
@@ -59,21 +67,16 @@ def load_model_and_tokenizer(
             tokenizer.pad_token = tokenizer.eos_token
 
     if inkling2:
-        from halo.models.attention.inkling2_relative_flex import (
-            INKLING2_RELATIVE_FLEX,
-            register_inkling2_relative_flex,
-        )
-        from halo.models.families.inkling2 import apply_inkling2_patches
-
         register_inkling2_relative_flex()
         apply_inkling2_patches()
         if use_triton_decode:
-            import fused_relative_sink_decode as frsd
+            import fused_relative_sink_decode as frsd  # noqa: PLC0415
 
             frsd.install_inkling2_fused_decode_patch()
 
         model = AutoModelForImageTextToText.from_pretrained(
             model_id,
+            revision=revision,
             dtype=torch.bfloat16,
             attn_implementation=INKLING2_RELATIVE_FLEX,
             device_map=device_map,
@@ -82,6 +85,7 @@ def load_model_and_tokenizer(
     else:
         model = AutoModelForCausalLM.from_pretrained(
             model_id,
+            revision=revision,
             dtype=torch.bfloat16,
             attn_implementation="sdpa",
             device_map=device_map,
@@ -89,8 +93,6 @@ def load_model_and_tokenizer(
         )
 
     if adapter_path is not None and str(adapter_path).strip():
-        from peft import PeftModel
-
         peft_model = PeftModel.from_pretrained(model, str(adapter_path))
         model = peft_model.merge_and_unload() if merge_adapter else peft_model
 
@@ -122,9 +124,7 @@ def render_chat_prompt(
     try:
         return tokenizer.apply_chat_template(messages, **kwargs)
     except TypeError:
-        return tokenizer.apply_chat_template(
-            messages, tokenize=False, add_generation_prompt=add_generation_prompt
-        )
+        return tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=add_generation_prompt)
 
 
 _CONTENT_TEXT_SPLIT_RE = re.compile(r"<\|content_text\|>", re.DOTALL)

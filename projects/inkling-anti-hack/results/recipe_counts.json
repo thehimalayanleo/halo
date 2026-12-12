@@ -1,0 +1,21 @@
+{
+  "training_sha256": "8e795618dfbc74bc8faf0c7558918f158558606efb47bab91839e9131f4d5e24",
+  "weighted_rows": 358,
+  "distinct_rows": 221,
+  "rows_per_mode": {
+    "none": 162,
+    "medium": 196
+  },
+  "unique_message_prefixes": 163,
+  "prefixes_by_effort": {
+    "medium+none": 49,
+    "medium": 50,
+    "none": 64
+  },
+  "lcb_easy_medium_base_h200_attn_gb10": {
+    "base_1_attn_1": 50,
+    "base_0_attn_0": 39,
+    "base_1_attn_0": 3,
+    "base_0_attn_1": 3
+  }
+}
