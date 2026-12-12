@@ -399,6 +399,7 @@ def main() -> None:
     parser.add_argument("--max-tokens-medium", type=int, default=1024)
     parser.add_argument("--longer-budget-tokens", type=int, default=2048)
     parser.add_argument("--local-only", action="store_true")
+    parser.add_argument("--save-controls", action="store_true", help="Write partial control results beside --out")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
 
@@ -441,6 +442,15 @@ def main() -> None:
 
     policies: dict[str, dict[str, Any]] = {}
 
+    def save_control(name: str) -> None:
+        if args.save_controls:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            target = args.out.with_suffix(f".{name}.json")
+            temp = target.with_suffix(".tmp")
+            data = {"partial": True, "seed": args.seed, "policy": policies[name]}
+            temp.write_text(json.dumps(data), encoding="utf-8")
+            temp.replace(target)
+
     # 1. Base (unprefilled)
     if "base" in selected:
         policies["base"] = evaluate_policy(
@@ -456,6 +466,8 @@ def main() -> None:
             seed=args.seed,
             temperature=args.temperature,
         )
+
+        save_control("base")
 
     # 2. Base + Serving-Side Prefill Policy (prefill `<|content_text|>` for none, ordinary for medium)
     # Reuse base medium completions directly (same model, prompt and seed) to save GPU time!
@@ -557,6 +569,8 @@ def main() -> None:
             "math": _agg_rows([r for r in bp_details if r["domain"] == "math"]),
             "details": bp_details,
         }
+
+        save_control("base_prefill_policy")
 
     # 2B. Longer-budget control on Base (effort="none", 2048 tok on 64 coding prompts)
     longer_budget = (
