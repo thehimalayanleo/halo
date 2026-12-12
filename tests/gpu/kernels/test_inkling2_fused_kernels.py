@@ -25,7 +25,7 @@ from halo.kernels.inkling2 import (
 )
 from halo.kernels.inkling2_attention import fused_relative_sink_flash_attention
 from halo.models.attention import inkling2_relative_flex as flex_mod
-from halo.models.families.inkling2 import apply_inkling2_patches
+from halo.models.families.inkling2 import _ChunkedSoftcapLinearCE, apply_inkling2_patches
 from tests.common.harness import gpu_test_main, record_check
 from tests.common.tiny_models import TINY_MOE_FAMILIES, TINY_MOE_VLM_FAMILIES, tiny_family_model
 
@@ -471,8 +471,6 @@ def test_fused_causal_lm_head() -> dict:
 
 def test_chunked_lm_head_boundary() -> dict:
     """Verify _ChunkedSoftcapLinearCE exact loss, d_hidden, and d_weight parity across the 2048-row chunk boundary."""
-    from halo.models.families.inkling2 import _ChunkedSoftcapLinearCE
-
     torch.manual_seed(23)
     d_model, vocab, softcap = 128, 1024, 30.0
     results = {}

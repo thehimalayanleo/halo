@@ -26,7 +26,6 @@ INKLING2_RELATIVE_FLEX = "inkling2_relative_flex"
 # with the forward.
 _BLOCK_MASKS_ATTR = "_inkling2_relative_flex_block_masks"
 _FIRST_KEYS_ATTR = "_inkling2_relative_flash_first_keys"
-_RESTARTS_ATTR = "_inkling2_relative_flash_restarts"
 
 # Inkling-2-Mini's are transformers' copies of Inkling 2's, classes of their own.
 _ATTENTION_CLASSES = (
@@ -77,23 +76,23 @@ def _first_keys(position_ids: torch.Tensor, window: int | None, batch: int, leng
 def _cached_flash_first_keys(
     position_ids: torch.Tensor, window: int | None, batch: int, length: int
 ) -> torch.Tensor | None:
-    """None when no row restarts (so the Triton kernel skips first_keys loads), else cached ``[batch, seq]`` int32."""
-    restarts = getattr(position_ids, _RESTARTS_ATTR, None)
-    if restarts is None:
-        restarts = bool(length > 1 and (position_ids[..., 1:] == 0).any().item())
-        setattr(position_ids, _RESTARTS_ATTR, restarts)
-    if not restarts:
-        return None
-    cache = getattr(position_ids, _FIRST_KEYS_ATTR, None)
+    """Reuse document bounds only while the position tensor is unchanged."""
+    # Inference tensors have no version counter. A reused buffer can acquire new document boundaries.
+    if torch.is_inference(position_ids):
+        return _first_keys(position_ids, window, batch, length)
+    version = position_ids._version
+    cached = getattr(position_ids, _FIRST_KEYS_ATTR, None)
+    if cached is None or cached[0] != version:
+        restarts = length > 1 and bool((position_ids[..., 1:] == 0).any().item())
+        cached = (version, {} if restarts else None)
+        setattr(position_ids, _FIRST_KEYS_ATTR, cached)
+    cache = cached[1]
     if cache is None:
-        cache = {}
-        setattr(position_ids, _FIRST_KEYS_ATTR, cache)
+        return None
     key = (window, batch, length)
-    entry = cache.get(key)
-    if entry is None:
-        entry = _first_keys(position_ids, window, batch, length)
-        cache[key] = entry
-    return entry
+    if key not in cache:
+        cache[key] = _first_keys(position_ids, window, batch, length)
+    return cache[key]
 
 
 def _row_block_mask(first: torch.Tensor, valid: torch.Tensor) -> BlockMask:

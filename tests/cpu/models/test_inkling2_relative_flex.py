@@ -429,5 +429,20 @@ def test_a_pin_the_kernel_replaces_is_named_in_a_warning(monkeypatch, caplog):
         assert "ignoring attn_implementation" not in caplog.text
 
 
+@pytest.mark.parametrize("inference", [False, True])
+def test_flash_document_bounds_follow_reused_positions(inference):
+    with torch.inference_mode(inference):
+        positions = torch.arange(8).unsqueeze(0)
+        for split in (8, 3, 5, 8):
+            positions.copy_(torch.cat((torch.arange(split), torch.arange(8 - split))))
+            for window in (None, 3):
+                first = kernel._cached_flash_first_keys(positions, window, 2, 8)
+                if first is None:
+                    assert split == 8
+                    continue
+                expected = [max(split if i >= split else 0, i - (window or 8) + 1) for i in range(8)]
+                assert first.tolist() == [expected, expected]
+
+
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-v"]))
