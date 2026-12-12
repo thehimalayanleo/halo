@@ -113,7 +113,12 @@ def _measure_fwd_bwd(fn, inputs, probe, iters: int = 20):
     torch.cuda.synchronize()
     ms = s.elapsed_time(e) / iters
     peak_mb = (torch.cuda.max_memory_allocated() - base) / 1e6
-    return y.detach(), [x.grad.detach().clone() if x is not None and x.grad is not None else None for x in inputs], ms, peak_mb
+    return (
+        y.detach(),
+        [x.grad.detach().clone() if x is not None and x.grad is not None else None for x in inputs],
+        ms,
+        peak_mb,
+    )
 
 
 def test_softcapped_swiglu() -> dict:
@@ -268,7 +273,11 @@ def test_message_gate() -> dict:
     torch.testing.assert_close(tri_cg[1], ref_cg[1], rtol=2e-3, atol=2e-3)
     print(
         "  [DualRMSNormCat]",
-        {"eager_ms": round(ref_cms, 3), "triton_ms": round(tri_cms, 3), "speedup": round(ref_cms / max(tri_cms, 1e-6), 2)},
+        {
+            "eager_ms": round(ref_cms, 3),
+            "triton_ms": round(tri_cms, 3),
+            "speedup": round(ref_cms / max(tri_cms, 1e-6), 2),
+        },
         flush=True,
     )
 
@@ -336,13 +345,19 @@ def test_relative_sink_flash_attention() -> dict:
         sink_share = torch.sigmoid(lse - sinks)
         return out * sink_share
 
-    for label, window, packed in (("sliding_1024", 1024, False), ("full", None, False), ("packed_sliding", 1024, True)):
+    for label, window, packed in (
+        ("sliding_1024", 1024, False),
+        ("full", None, False),
+        ("packed_sliding", 1024, True),
+    ):
         torch.manual_seed(30 + hash(label) % 100)
         b, h, hkv, n, d, ext = (1 if packed else 2), 24, 8, 1536, 128, 1024
         scale = d**-0.5
         fk = None
         if packed:
-            pos_ids = torch.cat([torch.arange(600, device=DEV), torch.arange(500, device=DEV), torch.arange(436, device=DEV)])
+            pos_ids = torch.cat(
+                [torch.arange(600, device=DEV), torch.arange(500, device=DEV), torch.arange(436, device=DEV)]
+            )
             idx = torch.arange(n, device=DEV, dtype=torch.int32)
             fk = torch.where(pos_ids == 0, idx, 0).cummax(dim=-1).values
             if window is not None:
@@ -368,7 +383,10 @@ def test_relative_sink_flash_attention() -> dict:
             name: ((t.grad.double() - r.grad).norm() / r.grad.norm()).item()
             for name, t, r in zip(("dq", "dk", "dv", "dbias", "dsinks"), tri_in, ref_in, strict=True)
         }
-        print(f"  [RelSinkFlash {label}] out_rel={out_rel:.2e} grads={ {k: round(v, 5) for k, v in grad_rels.items()} }", flush=True)
+        print(
+            f"  [RelSinkFlash {label}] out_rel={out_rel:.2e} grads={ {k: round(v, 5) for k, v in grad_rels.items()} }",
+            flush=True,
+        )
         assert out_rel < 2e-2, f"{label} out_rel={out_rel}"
         for gname, gval in grad_rels.items():
             assert gval < 3e-2, f"{label} {gname}={gval}"
@@ -388,7 +406,9 @@ def test_relative_sink_flash_attention() -> dict:
         pr = torch.randn(1, 24, seq, 128, device=DEV, dtype=torch.bfloat16)
         # Time Triton FlashAttention
         _, _, tri_ms, tri_mb = _measure_fwd_bwd(
-            lambda q_, k_, v_, b_, s_: fused_relative_sink_flash_attention(q_, k_, v_, b_, s_, None, 128**-0.5, window),
+            lambda q_, k_, v_, b_, s_: fused_relative_sink_flash_attention(
+                q_, k_, v_, b_, s_, None, 128**-0.5, window
+            ),
             [q, k, v, rb, sk],
             pr,
             iters=10,
@@ -418,7 +438,7 @@ def test_relative_sink_flash_attention() -> dict:
     return {"name": "relative_sink_flash_attention", **bench}
 
 
-def test_fused_causal_lm_head() -> dict:
+def test_fused_causal_lm_head(*, frozen: bool = False) -> dict:
     """Verify fused softcapped Liger CE + masked-token filtering matches upstream on CausalLM & ConditionalGeneration."""
     apply_inkling2_patches()
     results = {}
@@ -428,6 +448,8 @@ def test_fused_causal_lm_head() -> dict:
     ):
         torch.manual_seed(0)
         model = tiny_family_model(spec).to(device=DEV, dtype=torch.bfloat16).train()
+        if frozen:
+            model.lm_head.weight.requires_grad_(False)
         text_cfg = getattr(model.config, "text_config", model.config)
         vocab = getattr(text_cfg, "unpadded_vocab_size", text_cfg.vocab_size)
         g = torch.Generator(device=DEV).manual_seed(7)
@@ -454,8 +476,7 @@ def test_fused_causal_lm_head() -> dict:
         loss_diff = abs(fused_out.loss.item() - ref_out.loss.item())
         acc_diff = abs(fused_out.token_accuracy.item() - ref_acc.item())
         worst_grad = max(
-            ((fused_grads[n] - ref_grads[n]).norm() / ref_grads[n].norm().clamp(min=1e-6)).item()
-            for n in ref_grads
+            ((fused_grads[n] - ref_grads[n]).norm() / ref_grads[n].norm().clamp(min=1e-6)).item() for n in ref_grads
         )
         results[label] = {
             "loss_diff": round(loss_diff, 6),
@@ -466,7 +487,43 @@ def test_fused_causal_lm_head() -> dict:
         assert acc_diff < 0.05, f"{label} acc_diff={acc_diff}"
         assert worst_grad < 3e-2, f"{label} worst_grad={worst_grad}"
     print("  [FusedCausalLMHead]", results, flush=True)
-    return {"name": "fused_causal_lm_head", **results}
+    return {"name": "frozen_causal_lm_head" if frozen else "fused_causal_lm_head", **results}
+
+
+def test_frozen_boundary() -> dict:
+    """Exercise compacted chunks, masked gradients, inference and invalid labels."""
+    torch.manual_seed(14)
+    w = torch.randn(1024, 128, device=DEV, dtype=torch.bfloat16) / 8
+    results = {}
+    for count, cap in [(0, 30.0), (1, None), (2047, 30.0), (2048, None), (2049, 30.0)]:
+        h = torch.randn(4100, 128, device=DEV, dtype=w.dtype, requires_grad=True)
+        y = torch.full((4100, 2), -100, device=DEV, dtype=torch.long)[:, 1]
+        y[: 2 * count : 2] = torch.randint(1024, (count,), device=DEV)
+        logits = F.linear(h, w).float()
+        if cap:
+            logits = cap * torch.tanh(logits / cap)
+        # Ensure the accuracy comparison includes some true positives.
+        y[: min(32, 2 * count) : 2] = logits[: min(32, 2 * count) : 2].argmax(-1)
+        ref = F.cross_entropy(logits, y, reduction="sum")
+        loss, correct = _ChunkedSoftcapLinearCE.apply(h, w, y, cap, 2048)
+        dx = torch.autograd.grad(loss, h)[0]
+        expected = torch.autograd.grad(ref, h)[0]
+        rel = (dx.float() - expected.float()).norm() / expected.float().norm().clamp_min(1e-6)
+        torch.testing.assert_close(loss, ref, rtol=1e-4, atol=1e-6)
+        assert rel < 0.01 and not dx[y == -100].count_nonzero()
+        assert correct == (logits.argmax(-1) == y).sum()
+        val, hits = _ChunkedSoftcapLinearCE.apply(h.detach(), w, y, cap, 2048)
+        torch.testing.assert_close(val, loss)
+        assert hits == correct
+        results[str(count)] = float(rel)
+    for bad in (-1, len(w)):
+        y[1] = bad
+        try:
+            _ChunkedSoftcapLinearCE.apply(h, w, y, cap, 2048)
+        except ValueError:
+            continue
+        raise AssertionError("out-of-range target accepted")
+    return {"name": "frozen_boundary", "dh_rel": results}
 
 
 def test_chunked_lm_head_boundary() -> dict:
@@ -588,6 +645,8 @@ def run(ctx) -> dict:
     _run_case("relative_sink_flash_attention", test_relative_sink_flash_attention)
     _run_case("fused_causal_lm_head", test_fused_causal_lm_head)
     _run_case("chunked_lm_head_boundary", test_chunked_lm_head_boundary)
+    _run_case("frozen_causal_lm_head", lambda: test_fused_causal_lm_head(frozen=True))
+    _run_case("frozen_boundary", test_frozen_boundary)
 
     out = {"gpu": torch.cuda.get_device_name(0), "checks": checks, "kernels": results}
     if len(sys.argv) > 1 and not sys.argv[1].startswith("-"):

@@ -45,6 +45,10 @@ Reusing a position or padding buffer could reuse an obsolete FlexAttention block
 
 All seven reference checks passed. The separate [GB10 routing audit](artifacts/gb10_boundary_and_grad_audit.json) used different inputs and cannot establish the cause. No multi-GPU or longer-context claim. The implementation builds on White Circle Halo, Thinking Machines Inkling-2-Mini and Liger cross-entropy.
 
+## Follow-up on the frozen head
+
+After the H200 sweep we skipped ignored labels at the final projection and reused BF16 logits for gradients. On an RTX 5090 the [reduced 25-step LoRA test](artifacts/head5090) was faster in 65 of 72 timed pairs across three seeds (1.0264× pooled). The new head still needs a full H200 sweep.
+
 ## Acknowledgment
 
 - Rules read and accepted by: @thehimalayanleo, 2026-12-01

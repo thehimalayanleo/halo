@@ -12,6 +12,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 import transformers.models.inkling2.modeling_inkling2 as inkling2_modeling
 import transformers.models.inkling2_loop.modeling_inkling2_loop as inkling2_loop_modeling
+from liger_kernel.ops.fused_linear_cross_entropy import fused_linear_cross_entropy_forward
 from liger_kernel.transformers import LigerCrossEntropyLoss
 from liger_kernel.transformers.model.output_classes import LigerMoeCausalLMOutputWithPast
 from torch.autograd.function import once_differentiable
@@ -432,6 +433,39 @@ def _softcap_ce_loss(softcap: float | None) -> LigerCrossEntropyLoss:
     )
 
 
+def _frozen_head_ce(hidden, weight, targets, softcap, chunk_size):
+    """Only supervised rows need logits. All context tokens remain in the transformer."""
+    keep = torch.nonzero(targets != -100, as_tuple=True)[0]
+    labels = targets.index_select(0, keep)
+    grad = torch.zeros_like(hidden) if hidden.requires_grad else None
+    loss = hidden.new_zeros((), dtype=torch.float32)
+    correct = targets.new_zeros((), dtype=torch.int64)
+    if labels.numel() and not bool(((labels >= 0) & (labels < weight.shape[0])).all()):
+        raise ValueError("Inkling target outside the output vocabulary")
+    # The outer loop bounds the number of logits. Keep Liger's inner chunk intact so
+    # the BF16 matmuls stay large. It reuses logits for dlogits and accumulates loss in fp32.
+    budget = math.ceil(weight.shape[0] / hidden.shape[1])
+    for start in range(0, keep.numel(), chunk_size):
+        rows = keep[start : start + chunk_size]
+        y = labels[start : start + chunk_size]
+        x = hidden.index_select(0, rows)
+        value, _, _, pred, dx, _, _ = fused_linear_cross_entropy_forward(
+            x,
+            weight,
+            y,
+            reduction="sum",
+            softcap=softcap,
+            return_predicted_tokens=True,
+            compute_gradients=hidden.requires_grad,
+            chunk_mem_const=budget,
+        )
+        loss.add_(value)
+        correct.add_((pred == y).sum())
+        if grad is not None:
+            grad.index_copy_(0, rows, dx)
+    return loss, correct, grad
+
+
 class _ChunkedSoftcapLinearCE(torch.autograd.Function):
     """Fixed-chunk softcapped LM-head + Liger CE avoiding `[N, V]` logits while saturating Tensor Core GEMMs."""
 
@@ -444,6 +478,16 @@ class _ChunkedSoftcapLinearCE(torch.autograd.Function):
         softcap: float | None,
         chunk_size: int,
     ) -> tuple[torch.Tensor, torch.Tensor]:
+        if (
+            not weight.requires_grad
+            and hidden.is_cuda
+            and hidden.dtype == torch.bfloat16
+            and weight.dtype == hidden.dtype
+        ):
+            loss, correct, dh = _frozen_head_ce(hidden, weight, targets, softcap, chunk_size)
+            ctx.save_for_backward(dh, None)
+            ctx.weight_dtype = weight.dtype
+            return loss, correct
         n_rows = hidden.shape[0]
         need_dh = hidden.requires_grad
         need_dw = weight.requires_grad
