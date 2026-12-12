@@ -3,7 +3,8 @@
 import copy
 import unittest
 
-from summarize_paired import ADAPTER, POLICIES, PRIMARY, sign_flip, summarize
+from effort_ablation import replay
+from summarize_paired import ADAPTER, CONTROL, POLICIES, PRIMARY, sign_flip, summarize
 
 
 def fixture(seed):
@@ -65,3 +66,23 @@ class MatchedTasks(unittest.TestCase):
         b["policies"][ADAPTER]["details"][0]["mode_compliant_none"] = False
         with self.assertRaises(ValueError):
             summarize([a, b])
+
+
+class EffortReplay(unittest.TestCase):
+    def test_fixed_modes(self):
+
+        runs = [fixture(42), fixture(43)]
+        result = replay(runs)
+        self.assertEqual(result["different_seed_pairs"], 4)
+        self.assertEqual([sum(p["joint_by_seed"]) for p in result["policies"]], [0, 0, 4, 4])
+        self.assertEqual([p["joint_different_seeds"] for p in result["policies"]], [0, 0, 4, 4])
+        self.assertEqual(result["policies"][3]["successes_per_task_histogram"], [0, 0, 2])
+        self.assertEqual(result["policies"][0]["generated_tokens"], 24)
+
+    def test_reject_broken_control_or_budget(self):
+
+        for policy, key, value in ((CONTROL, "tokens_med", 5), (ADAPTER, "tokens_none", 6)):
+            run = fixture(42)
+            run["policies"][policy]["details"][1][key] = value
+            with self.assertRaises(ValueError):
+                replay([run])

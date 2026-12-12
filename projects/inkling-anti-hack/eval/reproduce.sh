@@ -12,3 +12,4 @@ for seed in 42 43 44; do
         --max-prefill-tokens 64000 --longer-budget-tokens 0 --out "$out/paired_$seed.json"
 done
 python "$dir/summarize_paired.py" "$out"/paired_{42,43,44}.json --out "$out/summary.json"
+python "$dir/effort_ablation.py" "$out"/paired_{42,43,44}.json --out "$out/effort_ablation.json"

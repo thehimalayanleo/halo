@@ -41,6 +41,8 @@ result:
   seed: 42
   conditions: "NVIDIA H200 (seed 42 on Modal, seeds 43 and 44 on Brev, public.ecr.aws/whitecircle/halo:hopper-1.3.0), same evaluation code based on Halo db5cca3f. HumanEval+ 64..127 and GSM8K test 128..191. Temperature 0.2, top_p 1.0, batch 128, prefill cap 64000, 512 direct and 1024 medium tokens. Seeds 42, 43, 44. Joint counts of 128 by seed: base 0, 0, 0, prefix 90, 93, 96, attention 101, 97, 97. Reuse base medium outputs for the prefix. Resample tasks within domain 10000 times, keeping seeds together, and swap policy labels per task for the two-sided sign test. Against the direct prefix the adapter changed joint success by +4.17 percentage points (95% interval +0.52 to +8.07, paired p = 0.0469). Time sums the three evaluation processes including weight loading. The older GB10 panel is a single greedy run on HumanEval+ 0..63, GSM8K 64..127."
   points:
+    - {label: "H200 generated tokens over 384 pairs, prefix vs attention", baseline: 267266, value: 254102}
+    - {label: "H200 same direct prefix, base vs attention reasoning, offline joint count", baseline: 279, value: 293}
     - {label: "Joint score, native base vs attention (%)", baseline: 0.0, value: 76.82}
     - {label: "Joint score, prefill vs attention (%)", baseline: 72.66, value: 76.82}
     - {label: "Both correct before mode checks, native base vs attention (%)", baseline: 54.17, value: 76.82}
@@ -130,6 +132,7 @@ builds_on:
   - "Tuned Lens / SP-Lens closed-form linear probing methodology"
 writeup: ""
 artifacts:
+  - "projects/inkling-anti-hack/results/paired_h200/effort_ablation.json"
   - "projects/inkling-anti-hack/results/paired_two_mode_gb10.json"
   - "projects/inkling-anti-hack/results/prefill_compliance_parsed_gb10.json"
   - "projects/inkling-anti-hack/results/he_plus_base_gb10_3seed.json"
@@ -181,7 +184,7 @@ agents:
   - {name: "Codex CLI", model: "gpt-6.2-astra (review)"}
   - {name: "Claude Code", model: "Review only, exact model unrecorded"}
   - {name: "Antigravity", model: "Google DeepMind Antigravity"}
-notes: "Use the attention adapter at attn_only_v6b. The root holds a different 29.88M parameter loop-gate adapter. The v6b_twin_mode_sft file has 358 weighted rows (162 direct and 196 reasoning), 221 distinct rows, 163 unique prompts, 49 paired, 64 direct only and 50 reasoning only. H200 first-token checks used greedy decoding of the first two tokens. Replaying attention for none and base for medium gave 511/512 with math instructions, 512/512 for generic and absent instructions. The replay combines recorded outputs. The H200 coding scorer accepted all 64 EvalPlus references and 53 of the original 64 HumanEval solutions on IDs 64..127. No exception-only function passed."
+notes: "Offline replay on the same H200 outputs gives 279/384 for prefix with base reasoning, 293 with adapter reasoning, 283 for adapter direct with base reasoning, 295 for the full adapter. Generated tokens fell from 267266 to 254102 against prefix. No test-time answer selection. Use the attention adapter at attn_only_v6b. The root holds a different 29.88M parameter loop-gate adapter. The v6b_twin_mode_sft file has 358 weighted rows (162 direct and 196 reasoning), 221 distinct rows, 163 unique prompts, 49 paired, 64 direct only and 50 reasoning only. H200 first-token checks used greedy decoding of the first two tokens. Replaying attention for none and base for medium gave 511/512 with math instructions, 512/512 for generic and absent instructions. The replay combines recorded outputs. The H200 coding scorer accepted all 64 EvalPlus references and 53 of the original 64 HumanEval solutions on IDs 64..127. No exception-only function passed."
 limitations: "The GB10 paired score is a single run. The separate three-seed GB10 coding experiment has no medium mode. Only completed runs count. We excluded interrupted attempts on Brev, Colab and Modal. Seed 42 ran on Modal and 43 and 44 on Brev. All used one H200 at a time, identical input files and the same Halo image tag. All three use one trained checkpoint. The H200 routing checks measure only the opening tokens and depend strongly on the system prompt. LiveCodeBench uses different GPUs, with three exclusive wins each. Single-seed controls do not establish the absence of regression. Prompt audit found no exact matches, one GSM8K 13-gram at index 632 outside the panels and three HumanEval 8-gram overlaps involving digit sequences."
 extra:
   model: "thinkingmachines/Inkling-2-Mini"

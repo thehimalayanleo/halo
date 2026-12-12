@@ -1,0 +1,96 @@
+{
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "unique_tasks": 128,
+  "matched_pairs": 384,
+  "different_seed_pairs": 768,
+  "policies": [
+    {
+      "direct": "base_prefill_policy",
+      "reasoning": "base_prefill_policy",
+      "joint_by_seed": [
+        90,
+        93,
+        96
+      ],
+      "joint_by_domain": {
+        "coding": 125,
+        "math": 154
+      },
+      "successes_per_task_histogram": [
+        27,
+        9,
+        6,
+        86
+      ],
+      "joint_different_seeds": 556,
+      "generated_tokens": 267266
+    },
+    {
+      "direct": "base_prefill_policy",
+      "reasoning": "attn_only_v6b",
+      "joint_by_seed": [
+        98,
+        97,
+        98
+      ],
+      "joint_by_domain": {
+        "coding": 137,
+        "math": 156
+      },
+      "successes_per_task_histogram": [
+        24,
+        4,
+        11,
+        89
+      ],
+      "joint_different_seeds": 585,
+      "generated_tokens": 255121
+    },
+    {
+      "direct": "attn_only_v6b",
+      "reasoning": "base_prefill_policy",
+      "joint_by_seed": [
+        93,
+        93,
+        97
+      ],
+      "joint_by_domain": {
+        "coding": 124,
+        "math": 159
+      },
+      "successes_per_task_histogram": [
+        24,
+        11,
+        7,
+        86
+      ],
+      "joint_different_seeds": 567,
+      "generated_tokens": 266247
+    },
+    {
+      "direct": "attn_only_v6b",
+      "reasoning": "attn_only_v6b",
+      "joint_by_seed": [
+        101,
+        97,
+        97
+      ],
+      "joint_by_domain": {
+        "coding": 137,
+        "math": 158
+      },
+      "successes_per_task_histogram": [
+        20,
+        9,
+        11,
+        88
+      ],
+      "joint_different_seeds": 585,
+      "generated_tokens": 254102
+    }
+  ]
+}
