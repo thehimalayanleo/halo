@@ -45,3 +45,9 @@ python scripts/benchmarks/reference/compare.py run inkling2-mini-sft-lora-1gpu -
 ```
 
 Only a whole row with all required controls can replace the submitted headline. A single reference point is a diagnostic.
+
+In the saved evidence directory, run `python3 verify_reference.py` to check the six timed recordings against the reference result. The two warm-up recordings are included separately. To reproduce the additional single-launch checks, use separate fresh containers and clean checkouts at d1860ea85077236e2cfd1d2e504e583befacbe47 and ee0425c64da16a6669e86d4d690881bc2da1b6da, in that order. Keep the same data root. Change the output directory to /results/candidate-check on the second run.
+
+```bash
+python scripts/benchmarks/reference/compare.py measure inkling2-mini-sft-lora-1gpu --point 8192x1 --root /cache/root-8k --out /results/release-check
+```
