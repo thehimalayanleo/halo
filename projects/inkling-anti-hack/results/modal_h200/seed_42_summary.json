@@ -1,0 +1,106 @@
+{
+  "config": {
+    "model": "thinkingmachines/Inkling-2-Mini",
+    "model_revision": "fcd43a4241eb71e9f56f5f4d4bb125438cc613d9",
+    "adapter_revision": "429ecda233d7dd970ea0c0d9fe5527dd848bf809",
+    "adapter_repo": "ajinkyamulay/inkling2-mini-loop-gate-grpo",
+    "attn_only_subfolder": "attn_only_v6b",
+    "gpu": "NVIDIA H200",
+    "temperature": 0.2,
+    "max_tokens_none": 512,
+    "max_tokens_medium": 1024,
+    "batch_size": 128,
+    "max_prefill_tokens": 64000
+  },
+  "seeds": [
+    42
+  ],
+  "unique_tasks": 128,
+  "task_seed_pairs": 128,
+  "policies": {
+    "base": {
+      "wins_by_seed": [
+        0
+      ],
+      "joint_pct": 0.0,
+      "joint_pct_by_domain": {
+        "coding": 0.0,
+        "math": 0.0
+      },
+      "means": {
+        "correct_none": 0.578125,
+        "correct_med": 0.78125,
+        "mode_compliant_none": 0,
+        "mode_compliant_med": 1,
+        "tokens_none": 393.71875,
+        "tokens_med": 555.953125,
+        "both_modes_correct": 0.546875
+      }
+    },
+    "base_prefill_policy": {
+      "wins_by_seed": [
+        90
+      ],
+      "joint_pct": 70.3125,
+      "joint_pct_by_domain": {
+        "coding": 62.5,
+        "math": 78.125
+      },
+      "means": {
+        "correct_none": 0.8359375,
+        "correct_med": 0.78125,
+        "mode_compliant_none": 1,
+        "mode_compliant_med": 1,
+        "tokens_none": 141.6640625,
+        "tokens_med": 555.953125,
+        "both_modes_correct": 0.703125
+      }
+    },
+    "attn_only_v6b": {
+      "wins_by_seed": [
+        101
+      ],
+      "joint_pct": 78.90625,
+      "joint_pct_by_domain": {
+        "coding": 75.0,
+        "math": 82.8125
+      },
+      "means": {
+        "correct_none": 0.859375,
+        "correct_med": 0.8359375,
+        "mode_compliant_none": 1,
+        "mode_compliant_med": 1,
+        "tokens_none": 135.3671875,
+        "tokens_med": 516.4375,
+        "both_modes_correct": 0.7890625
+      }
+    }
+  },
+  "comparisons": {
+    "base_prefill_policy": {
+      "delta_pp": 8.59375,
+      "stratified_task_ci95_pp": [
+        3.125,
+        14.0625
+      ],
+      "paired_task_sign_flip_p": 0.00738525390625,
+      "task_deltas_in_successes": {
+        "-1": 2,
+        "0": 113,
+        "1": 13
+      }
+    },
+    "base": {
+      "delta_pp": 78.90625,
+      "stratified_task_ci95_pp": [
+        71.875,
+        85.9375
+      ],
+      "paired_task_sign_flip_p": 7.888609052210118e-31,
+      "task_deltas_in_successes": {
+        "0": 27,
+        "1": 101
+      }
+    }
+  }
+}
