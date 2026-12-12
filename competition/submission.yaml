@@ -11,9 +11,9 @@ track: "opt-inkling"
 partner_tracks:
   - modal
 
-title: "Fused Triton Relative-Sink FlashAttention, SoftcappedSwiGLU, AttnRes, ShortConv, L2Clip, and Chunked Softcap LM Head for Inkling 2 (+90.24% SFT geomean)"
+title: "Inkling-2-Mini SFT on one H200: 1.9024x throughput and 32k context"
 
-description: "Added halo/kernels/inkling2.py and halo/kernels/inkling2_attention.py and wired them into halo/models/families/inkling2.py and halo/models/attention/inkling2_relative_flex.py (guarded by HALO_INKLING2_KERNELS, default on; with SM120/SM121 shared-memory tile fallback): (1) Fused Triton Relative-Sink FlashAttention fwd+bwd replacing FlexAttention while reading compact relative-position bias on the fly, (2) Fused SoftcappedSwiGLU fwd+bwd eliminating 7 fp32 expert GLU intermediates, (3) Streaming Block/Message AttentionResidual fwd+bwd avoiding fp32 stacked_states materialization, (4) Fused ShortConv & packed DynamicShortConv fwd+bwd, (5) Fused L2Clip, DualRMSNormCat, and MessageGate/SigmoidMul kernels, (6) Fixed 2048-row chunked softcapped Liger CE LM head across SFT training with zero host sync and zero shape recompiles, and (7) Per-model cached resolve_head_transform avoiding repeated per-step head metadata probing. Delivers 1.9024x (+90.24%) geometric mean speedup across all 9 measured points on H200 (up to 2.521x and -52.3 GiB peak VRAM), unlocks 32k sequence length (105.3 GiB) where base OOMs, and passes all 7 Halo equivalence checks on every repeat."
+description: "The 2f2609e0 H200 sweep improved every comparable point. The output head processes 2048 rows at a time. Triton attention reads compact relative bias and incorporates learned sinks. Fused SwiGLU, attention residuals, short convolutions, clipping, normalization and message gates reduce temporary storage. At 4096x5 peak allocation dropped by 52.3 GiB. At 32768x1 the base ran out of memory and the optimized run sustained 4825.6 tokens/s/GPU at 105.3 GiB. The latter is a capacity result excluded from the geomean."
 
 base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 
@@ -26,7 +26,7 @@ run:
   config: "scripts/benchmarks/reference/configs/inkling2-mini-sft-lora-1gpu.yaml"
   gpus: 1
   hardware: "H200"
-  minutes: 8
+  minutes: 4
 
 # ------------------------------------------------------------------------------------------------------------
 # 3. What you measured                                                                          (every track)
@@ -132,7 +132,7 @@ finetune:
 # ------------------------------------------------------------------------------------------------------------
 
 partner:
-  used: "Modal (1x NVIDIA H200 141 GB Hopper via public.ecr.aws/whitecircle/halo:hopper-1.3.0, run ap-52I1qtKLPbjCZaCDZJMj4C; earlier kernel profiling and B200 checks on Modal 1x B200): ran ruff, Halo convention & Inkling-2 CPU/GPU parity tests, the full official 12-point x 3-repeat compare.py run inkling2-mini-sft-lora-1gpu sweep, compare.py report, and compare.py measure --point 8192x1."
+  used: "Modal (1x NVIDIA H200 141 GB Hopper via public.ecr.aws/whitecircle/halo:hopper-1.3.0, run ap-52I1qtKLPbjCZaCDZJMj4C; earlier kernel profiling and B200 checks on Modal 1x B200): ran ruff, Halo convention & Inkling-2 CPU/GPU parity tests, the full official 12-label, 10-shape, 3-repeat compare.py run inkling2-mini-sft-lora-1gpu sweep, compare.py report, and compare.py measure --point 8192x1."
   url: ""
   video: ""
 
@@ -145,6 +145,7 @@ trajectories: []
 builds_on:
   - "whitecircle/halo (Halo 1.3.0 training framework, reference benchmark kit, and Inkling 2 model integration)"
   - "thinkingmachines/Inkling-2-Mini (base looped MoE model)"
+  - "HuggingFaceH4/ultrachat_200k (train_sft, revision fixed by the reference row)"
   - "Liger-Kernel (LigerCrossEntropyLoss softcap CE primitive used inside the chunked LM head)"
 writeup: ""
 artifacts:
@@ -153,11 +154,18 @@ artifacts:
   - "competition/artifacts/h200/measure_8192x1_head.txt"
   - "competition/artifacts/h200/h200_kernels.json"
   - "competition/artifacts/gb10_boundary_and_grad_audit.json"
+  - "competition/artifacts/brev/base.json"
+  - "competition/artifacts/brev/kernels.json"
+  - "competition/artifacts/brev/opt.json"
 agents:
+  - {name: "Codex", model: "GPT-6"}
+  - {name: "Codex CLI", model: "gpt-6.2-astra (review)"}
+  - {name: "Claude Code", model: "Review only, exact model unrecorded"}
   - {name: "Antigravity", model: "Google DeepMind Antigravity"}
-notes: "Measured at commit 2f2609e023fb against base_commit db5cca3f2f529557a50dc9c76d116469dfbbdb32 on Modal 1x NVIDIA H200 (141 GB). Zero kit files or .github/sensitive-paths modified. All ruff, convention, Inkling-2 CPU, and GPU kernel parity tests pass; GB10 boundary + 1024x1 grad/router & BF16 noise-floor audit committed in competition/artifacts/gb10_boundary_and_grad_audit.json (13.93% kernel router flips vs 13.09% upstream PyTorch BF16 reduction-order noise floor, 0.9951x grad norm, 0.055% loss diff)."
-limitations: "1) Official sweep measured on 1x NVIDIA H200 (141 GB) for inkling2-mini-sft-lora-1gpu (10 distinct shapes: 9 comparable + 32k capacity unlock); multi-GPU EP4 (inkling2-small-sft-lora-ep4) was not swept due to single-GPU budget, though all fused kernels are per-rank local ops. 2) The auxiliary Split-KV Triton decode path is guarded to batch==1 to preserve left-padded batched decode masks (SFT training uses full batched Triton FlashAttention fwd+bwd). 3) 64k and 128k long-context points were not included because inkling2-mini-sft-lora-1gpu defines the standard 1k..32k sweep."
+notes: "Measured at commit 2f2609e023fb against base_commit db5cca3f2f529557a50dc9c76d116469dfbbdb32 on Modal 1x NVIDIA H200 (141 GB). Zero kit files or .github/sensitive-paths modified. Later commits guard masked decode, extend warm-up, register the kernel suite and invalidate cached document boundaries on position changes. The 1024x1 first-step gradient norm differed by +16.56%. The separate diagnostic used different inputs and does not establish its cause. GB10 boundary + 1024x1 grad/router & BF16 noise-floor audit committed in competition/artifacts/gb10_boundary_and_grad_audit.json (13.93% kernel router flips vs 13.09% upstream PyTorch BF16 reduction-order noise floor, 0.9951x grad norm, 0.055% loss diff)."
+limitations: "1) Official sweep measured on 1x NVIDIA H200 (141 GB) for inkling2-mini-sft-lora-1gpu (10 distinct shapes: 9 comparable + 32k capacity unlock); multi-GPU EP4 (inkling2-small-sft-lora-ep4) was not swept due to single-GPU budget, though all fused kernels are per-rank local ops. 2) The auxiliary Split-KV Triton decode path is guarded to batch==1 and attention_mask is None to preserve left-padded batched decode masks (SFT training uses full batched Triton FlashAttention fwd+bwd). 3) 64k and 128k long-context points were not included because inkling2-mini-sft-lora-1gpu defines the standard 1k..32k sweep."
 extra:
   model: "thinkingmachines/Inkling-2-Mini"
   reference_row: "inkling2-mini-sft-lora-1gpu"
   measured_commit: "2f2609e023fb"
+  brev_check: "Brev H200, db5cca3f vs 8d76a665, separate Hopper 1.3.0 containers with independent scratch roots and a shared download cache. A separate 8k × 1 check on the Brev H200 measured 2,723.4 → 5,618.9 tokens/s/GPU and 84.2 → 64.0 GiB. The reference kit, data and batch hashes matched. These two single launches include startup effects. First loss 1.079123 to 1.079276, last loss 0.926628 to 0.926881. The training launches took 143.2 and 97.5 seconds. This check is separate from the official result block."
