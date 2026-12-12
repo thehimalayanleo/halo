@@ -113,14 +113,18 @@ def _row_block_masks(
 ) -> list[BlockMask]:
     """One mask per batch row, each over ``max(length, _MIN_ROW_LENGTH)`` tokens: a padding token past ``length``
     reaches itself alone. ``position_ids`` is ``[batch, seq]`` or one ``[1, seq]`` row every batch row shares."""
-    cache = getattr(position_ids, _BLOCK_MASKS_ATTR, None)
-    if cache is None:
-        cache = {}
-        setattr(position_ids, _BLOCK_MASKS_ATTR, cache)
+    # Both buffers can be filled in place between forwards. Inference tensors lack version counters.
+    cacheable = not torch.is_inference(position_ids) and (padding_mask is None or not torch.is_inference(padding_mask))
     key = (window, batch, length)
-    entry = cache.get(key)
-    if entry is not None and entry[0] is padding_mask:
-        return entry[1]
+    if cacheable:
+        versions = (position_ids._version, padding_mask._version if padding_mask is not None else None)
+        cache = getattr(position_ids, _BLOCK_MASKS_ATTR, None)
+        if cache is None:
+            cache = {}
+            setattr(position_ids, _BLOCK_MASKS_ATTR, cache)
+        entry = cache.get(key)
+        if entry is not None and entry[0] is padding_mask and entry[1] == versions:
+            return entry[2]
 
     first = _first_keys(position_ids, window, batch, length)
     if padding_mask is None:
@@ -136,7 +140,8 @@ def _row_block_masks(
         _row_block_mask(row_first.clone(), row_valid.clone())
         for row_first, row_valid in zip(first, valid, strict=True)
     ]
-    cache[key] = (padding_mask, block_masks)
+    if cacheable:
+        cache[key] = (padding_mask, versions, block_masks)
     return block_masks
 
 

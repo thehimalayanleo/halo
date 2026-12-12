@@ -31,9 +31,19 @@ A separate [8k × 1 check](artifacts/brev) on the Brev H200 measured 2,723.4 →
 python scripts/benchmarks/reference/compare.py measure inkling2-mini-sft-lora-1gpu --point 8192x1
 ```
 
+## Do the slowest repeats still win?
+
+Matching the slowest optimized repeat against the fastest base repeat at every shape gives **1.8864×** geometrically, with a minimum of 1.2062×. All nine observed ranges are disjoint. This descriptive stress test uses the existing launches. The reference score remains 1.9024×.
+
+At 1k × 1, the first gradient norm rose 16.56%, while the median gradient norm fell 2.15% and mean loss rose 0.033%. The maximum absolute relative change in mean loss across shapes was 0.062%. The initial gradient discrepancy remains unexplained. Run `python competition/repeat_audit.py` to rebuild the [per-shape diagnostics](artifacts/h200/repeat_audit.json).
+
+## Mask safety
+
+Reusing a position or padding buffer could reuse an obsolete FlexAttention block mask. We now check both version counters and bypass reuse for inference tensors. An isolated CPU comparison against dense masks on PyTorch 2.11.0 reproduced the issue in 16/16 cases and passed all 16 after the fix, with both eager and compiled mask building. This covers two lengths, full and sliding attention, changes to each buffer and both inference settings. The H200 measurements predate this fallback fix.
+
 ## Limits and prior work
 
-All seven reference checks passed. At 1k × 1, the first gradient norm differed by 16.56%. The separate [GB10 routing audit](artifacts/gb10_boundary_and_grad_audit.json) used different inputs and cannot establish the cause. No multi-GPU or longer-context claim. The implementation builds on White Circle Halo, Thinking Machines Inkling-2-Mini and Liger cross-entropy.
+All seven reference checks passed. The separate [GB10 routing audit](artifacts/gb10_boundary_and_grad_audit.json) used different inputs and cannot establish the cause. No multi-GPU or longer-context claim. The implementation builds on White Circle Halo, Thinking Machines Inkling-2-Mini and Liger cross-entropy.
 
 ## Acknowledgment
 

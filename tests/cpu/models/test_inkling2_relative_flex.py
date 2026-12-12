@@ -174,6 +174,25 @@ def test_one_forward_builds_each_block_mask_once():
     assert kernel._row_block_masks(position_ids, None, None, 1, sum(DOCUMENTS)) is not first
 
 
+@pytest.mark.parametrize("inference", [False, True])
+@pytest.mark.parametrize("change", ["positions", "padding"])
+def test_block_masks_follow_in_place_updates(inference, change):
+    length = 260
+    with torch.inference_mode(inference):
+        positions = torch.arange(length).unsqueeze(0)
+        padding = torch.ones(2, length, dtype=torch.long)
+        kernel._row_block_masks(positions, padding, 16, 2, length)
+        if change == "positions":
+            positions[:, 128:] -= 128
+        else:
+            padding[1, :5] = 0
+        expected = _dense_reference(positions, padding, 16, 2, length)
+        masks = kernel._row_block_masks(positions, padding, 16, 2, length)
+        for index, mask in enumerate(masks):
+            actual = create_mask(mask.mask_mod, 1, 1, length, length, device="cpu")
+            assert torch.equal(actual[0, 0], expected[index])
+
+
 def test_a_padded_batch_matches_eager():
     model = _model()
     input_ids = _ids(model, 2, LENGTH)
