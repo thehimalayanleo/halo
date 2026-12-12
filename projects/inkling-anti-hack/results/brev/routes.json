@@ -1,0 +1,23 @@
+{
+  "transfer": {
+    "system": "no system message",
+    "n": 512,
+    "base": 0,
+    "attention": 134,
+    "replay_adapter_only_for_none": 512
+  },
+  "neutral": {
+    "system": "You are a helpful assistant.",
+    "n": 512,
+    "base": 0,
+    "attention": 67,
+    "replay_adapter_only_for_none": 512
+  },
+  "benchmark": {
+    "system": "You are a careful mathematical problem solver. Solve the problem step by step and put your final numeric answer inside \\boxed{...}.",
+    "n": 512,
+    "base": 0,
+    "attention": 511,
+    "replay_adapter_only_for_none": 511
+  }
+}
