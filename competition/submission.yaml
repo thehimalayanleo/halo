@@ -149,6 +149,11 @@ builds_on:
   - "Liger-Kernel (LigerCrossEntropyLoss softcap CE primitive used inside the chunked LM head)"
 writeup: ""
 artifacts:
+  - "competition/artifacts/rtx5090/before.json"
+  - "competition/artifacts/rtx5090/after.json"
+  - "competition/artifacts/rtx5090/bench.json"
+  - "competition/artifacts/rtx5090/shared.json"
+  - "competition/artifacts/rtx5090/kernels.json"
   - "competition/artifacts/h200/repeat_audit.json"
   - "competition/artifacts/h200/result.json"
   - "competition/artifacts/h200/report.txt"
@@ -163,8 +168,8 @@ agents:
   - {name: "Codex CLI", model: "gpt-6.2-astra (review)"}
   - {name: "Claude Code", model: "Review only, exact model unrecorded"}
   - {name: "Antigravity", model: "Google DeepMind Antigravity"}
-notes: "The slowest optimized repeat beat the fastest base repeat at all nine comparable shapes (1.8864x geometric mean of those ratios). Later FlexAttention fallback changes invalidate the block mask on position or padding mutation. Isolated CPU mask tests passed. GPU results predate that fix. Measured at commit 2f2609e023fb against base_commit db5cca3f2f529557a50dc9c76d116469dfbbdb32 on Modal 1x NVIDIA H200 (141 GB). Zero kit files or .github/sensitive-paths modified. Later commits guard masked decode, extend warm-up, register the kernel suite and invalidate cached document boundaries on position changes. The 1024x1 first-step gradient norm differed by +16.56%. The separate diagnostic used different inputs and does not establish its cause. GB10 boundary + 1024x1 grad/router & BF16 noise-floor audit committed in competition/artifacts/gb10_boundary_and_grad_audit.json (13.93% kernel router flips vs 13.09% upstream PyTorch BF16 reduction-order noise floor, 0.9951x grad norm, 0.055% loss diff)."
-limitations: "1) Official sweep measured on 1x NVIDIA H200 (141 GB) for inkling2-mini-sft-lora-1gpu (10 distinct shapes: 9 comparable + 32k capacity unlock); multi-GPU EP4 (inkling2-small-sft-lora-ep4) was not swept due to single-GPU budget, though all fused kernels are per-rank local ops. 2) The auxiliary Split-KV Triton decode path is guarded to batch==1 and attention_mask is None to preserve left-padded batched decode masks (SFT training uses full batched Triton FlashAttention fwd+bwd). 3) 64k and 128k long-context points were not included because inkling2-mini-sft-lora-1gpu defines the standard 1k..32k sweep."
+notes: "The slowest optimized repeat beat the fastest base repeat at all nine comparable shapes (1.8864x geometric mean of those ratios). Later FlexAttention fallback changes invalidate the block mask on position or padding mutation. After the sweep, restored eager cached decode and versioned the convolution boundary cache. RTX 5090 diagnostics passed 12/12 boundary checks and all nine GPU kernel checks. All H200 timings predate these changes. Measured at commit 2f2609e023fb against base_commit db5cca3f2f529557a50dc9c76d116469dfbbdb32 on Modal 1x NVIDIA H200 (141 GB). Zero kit files or .github/sensitive-paths modified. Later commits guard masked decode, extend warm-up, register the kernel suite and invalidate cached document boundaries on position changes. The 1024x1 first-step gradient norm differed by +16.56%. The separate diagnostic used different inputs and does not establish its cause. GB10 boundary + 1024x1 grad/router & BF16 noise-floor audit committed in competition/artifacts/gb10_boundary_and_grad_audit.json (13.93% kernel router flips vs 13.09% upstream PyTorch BF16 reduction-order noise floor, 0.9951x grad norm, 0.055% loss diff)."
+limitations: "1) Official sweep measured on 1x NVIDIA H200 (141 GB) for inkling2-mini-sft-lora-1gpu (10 distinct shapes: 9 comparable + 32k capacity unlock); multi-GPU EP4 (inkling2-small-sft-lora-ep4) was not swept due to single-GPU budget, though all fused kernels are per-rank local ops. 2) KV-cache decode runs eager attention. The 5090 short-convolution comparison is component-level only. The revised code has no new H200 sweep. 3) 64k and 128k long-context points were not included because inkling2-mini-sft-lora-1gpu defines the standard 1k..32k sweep."
 extra:
   model: "thinkingmachines/Inkling-2-Mini"
   reference_row: "inkling2-mini-sft-lora-1gpu"

@@ -46,8 +46,7 @@ UPSTREAM_MESSAGE_ATTENTION_RESIDUAL_FORWARD = inkling2_loop_modeling.Inkling2Loo
 
 # Set on the forward's ``position_ids``: per kernel size, the convolution taps that cross a document start, and
 # whether a row restarts.
-_CROSSING_TAPS_ATTR = "_inkling2_crossing_taps"
-_RESTARTS_ATTR = "_inkling2_restarts"
+_CONV_CACHE_ATTR = "_inkling2_conv_boundaries"
 
 
 def _router_forward(self, hidden_states: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
@@ -148,17 +147,9 @@ def _relative_position_bias_forward(upstream):
     ``[batch, heads, q_len, kv_len]`` bias the eager path adds."""
 
     def forward(self, hidden_states, relative_distance, position_ids):
-        # Emit compact logits on full-sequence forwards and on unbatched (B=1) q_len == 1 decode steps served by
-        # Triton decode; batched left-padded decode (B > 1) requires per-row masking on the eager path.
+        # Cached decode always uses the upstream bias in key order, even when kv_len equals rel_extent.
         q_len, kv_len = relative_distance.shape[-2:]
-        compact_decode = (
-            inkling2_kernels_enabled()
-            and hidden_states.is_cuda
-            and hidden_states.shape[0] == 1
-            and q_len == 1
-            and kv_len > 1
-        )
-        if not getattr(self, "emits_compact_logits", False) or (q_len != kv_len and not compact_decode):
+        if not getattr(self, "emits_compact_logits", False) or q_len != kv_len:
             if relative_distance.stride() == (0, 0):  # get_relative_distance's stand-in for an uncached forward
                 positions = torch.arange(q_len, device=relative_distance.device)
                 relative_distance = positions[:, None] - positions[None, :]
@@ -210,13 +201,21 @@ def _decoder_layer_forward(upstream):
     return forward
 
 
+def _conv_boundaries(position_ids: torch.Tensor) -> dict:
+    """Positions may be refilled in place between forwards. Inference tensors have no version counter."""
+    if torch.is_inference(position_ids):
+        return {}
+    entry = getattr(position_ids, _CONV_CACHE_ATTR, None)
+    if entry is None or entry[0] != position_ids._version:
+        entry = (position_ids._version, {})
+        setattr(position_ids, _CONV_CACHE_ATTR, entry)
+    return entry[1]
+
+
 def crossing_taps(position_ids: torch.Tensor, kernel_size: int) -> tuple[tuple[int, torch.Tensor], ...]:
     """Per lag, the tokens of a one-row ``position_ids`` whose tap at that lag reaches into the previous document:
     ``position < lag <= token index``. Empty on a row holding one document."""
-    cache = getattr(position_ids, _CROSSING_TAPS_ATTR, None)
-    if cache is None:
-        cache = {}
-        setattr(position_ids, _CROSSING_TAPS_ATTR, cache)
+    cache = _conv_boundaries(position_ids)
     if kernel_size not in cache:
         positions = position_ids[0]
         index = torch.arange(positions.shape[0], device=positions.device)
@@ -230,11 +229,21 @@ def crossing_taps(position_ids: torch.Tensor, kernel_size: int) -> tuple[tuple[i
 
 
 def _has_restart(position_ids: torch.Tensor) -> bool:
-    restarts = getattr(position_ids, _RESTARTS_ATTR, None)
-    if restarts is None:
-        restarts = positions_restart(position_ids)
-        setattr(position_ids, _RESTARTS_ATTR, restarts)
-    return restarts
+    cache = _conv_boundaries(position_ids)
+    if "restart" not in cache:
+        cache["restart"] = positions_restart(position_ids)
+    return cache["restart"]
+
+
+def _fused_positions(convolution, hidden_states: torch.Tensor) -> torch.Tensor | None:
+    """The fused kernels read positions directly. Avoid building a nonzero index list for each lag."""
+    positions = getattr(convolution, "document_positions", None)
+    if positions is None or positions.ndim != 2:
+        return None
+    if positions.shape[0] != 1 or hidden_states.shape[0] != 1:
+        _layer_crossing_taps(convolution, hidden_states)  # Validate unsupported packed batches.
+        return None
+    return positions[0] if _has_restart(positions) else None
 
 
 def _layer_crossing_taps(convolution, hidden_states: torch.Tensor) -> tuple[tuple[int, torch.Tensor], ...]:
@@ -263,7 +272,6 @@ def _short_convolution_forward(upstream):
 
     @takes_legacy_cache_names
     def forward(self, hidden_states, dynamic_input=None, cache=None, conv_mask=None, cache_offset=0, **kwargs):
-        taps = () if cache is not None else _layer_crossing_taps(self, hidden_states)
         if (
             inkling2_kernels_enabled()
             and hidden_states.is_cuda
@@ -275,10 +283,11 @@ def _short_convolution_forward(upstream):
             and not self.conv1d._forward_hooks
             and not self.conv1d._forward_pre_hooks
         ):
-            pos = self.document_positions[0] if taps else None
+            pos = _fused_positions(self, hidden_states)
             return fused_short_conv(
                 hidden_states, self.conv1d.weight.squeeze(1), self.conv1d.bias, pos, self.conv_kernel_size
             )
+        taps = () if cache is not None else _layer_crossing_taps(self, hidden_states)
         if not taps:
             return upstream(
                 self,
@@ -310,7 +319,6 @@ def _dynamic_short_convolution_forward(upstream):
 
     @takes_legacy_cache_names
     def forward(self, hidden_states, dynamic_input, cache=None, conv_mask=None, cache_offset=0, **kwargs):
-        taps = () if cache is not None else _layer_crossing_taps(self, hidden_states)
         kernel_size = self.conv_kernel_size
         input_dtype = hidden_states.dtype
         batch_size, seq_len, hidden_size = hidden_states.shape
@@ -326,8 +334,9 @@ def _dynamic_short_convolution_forward(upstream):
         ):
             dyn_w = self.weight_proj(dynamic_input).float().view(batch_size, seq_len, self.num_heads, kernel_size)
             static_w_t = self.static_weight.float().T
-            pos = self.document_positions[0] if taps else None
+            pos = _fused_positions(self, hidden_states)
             return fused_dynamic_short_conv(hidden_states, dyn_w, static_w_t, pos, self.num_heads, kernel_size)
+        taps = () if cache is not None else _layer_crossing_taps(self, hidden_states)
         if not taps:
             return upstream(
                 self,

@@ -23,7 +23,7 @@ The Halo reference sweep on `thinkingmachines/Inkling-2-Mini` measured **2,422.8
 
 ## Reproduction and platforms used
 
-Modal ran the sweep on one H200 using Halo 1.3.0, UltraChat `train_sft`, seed 42, 25 steps, one discarded warm-up per side and three interleaved repeats. [Full report](artifacts/h200/report.txt) and [raw results](artifacts/h200/result.json) compare `db5cca3f` with `2f2609e0`. The current branch also guards masked decode, expands warm-up and invalidates cached document boundaries when positions change.
+Modal ran the sweep on one H200 using Halo 1.3.0, UltraChat `train_sft`, seed 42, 25 steps, one discarded warm-up per side and three interleaved repeats. [Full report](artifacts/h200/report.txt) and [raw results](artifacts/h200/result.json) compare `db5cca3f` with `2f2609e0`. The current branch restores eager KV-cache decode, expands warm-up and invalidates cached document boundaries when positions change.
 
 A separate [8k × 1 check](artifacts/brev) on the Brev H200 measured 2,723.4 → 5,618.9 tokens/s/GPU and 84.2 → 64.0 GiB. The reference kit, data and batch hashes matched. These two single launches include startup effects.
 
@@ -39,7 +39,7 @@ At 1k × 1, the first gradient norm rose 16.56%, while the median gradient norm 
 
 ## Mask safety
 
-Reusing a position or padding buffer could reuse an obsolete FlexAttention block mask. We now check both version counters and bypass reuse for inference tensors. An isolated CPU comparison against dense masks on PyTorch 2.11.0 reproduced the issue in 16/16 cases and passed all 16 after the fix, with both eager and compiled mask building. This covers two lengths, full and sliding attention, changes to each buffer and both inference settings. The H200 measurements predate this fallback fix.
+Reusing a position or padding buffer could reuse an obsolete FlexAttention block mask. We now check both version counters and bypass reuse for inference tensors. An isolated CPU comparison against dense masks on PyTorch 2.11.0 reproduced the issue in 16/16 cases and passed all 16 after the fix, with both eager and compiled mask building. This covers two lengths, full and sliding attention, changes to each buffer and both inference settings. On an RTX 5090 the [decode and convolution checks](artifacts/rtx5090/README.md) went from 5/12 to 12/12. All nine GPU kernel checks passed. The H200 measurements predate these fixes.
 
 ## Limits and prior work
 

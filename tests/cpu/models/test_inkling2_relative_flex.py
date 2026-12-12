@@ -23,7 +23,12 @@ from halo.models.attention.inkling2_relative_flex import (
     warm_inkling2_relative_flex_kernels,
 )
 from halo.models.attention.selection import _TOOLKIT_ATTENTION_REGISTRARS, resolve_attn_implementation
-from halo.models.families.inkling2 import UPSTREAM_GET_RELATIVE_DISTANCE, apply_inkling2_patches
+from halo.models.families.inkling2 import (
+    UPSTREAM_GET_RELATIVE_DISTANCE,
+    _has_restart,
+    apply_inkling2_patches,
+    crossing_taps,
+)
 from halo.models.introspection.loops import layer_passes
 from halo.models.moe.family_specs import MOE_FAMILY_SPECS, find_moe_family_spec
 from tests.common.composite_rows import composite_model_and_rows
@@ -461,6 +466,33 @@ def test_flash_document_bounds_follow_reused_positions(inference):
                     continue
                 expected = [max(split if i >= split else 0, i - (window or 8) + 1) for i in range(8)]
                 assert first.tolist() == [expected, expected]
+
+
+@pytest.mark.parametrize("inference", [False, True])
+def test_convolution_boundaries_follow_reused_positions(inference):
+    with torch.inference_mode(inference):
+        pos = torch.arange(12).unsqueeze(0)
+        for split in (12, 4, 7, 12):
+            pos[0].copy_(torch.cat((torch.arange(split), torch.arange(12 - split))))
+            assert _has_restart(pos) == (split < 12)
+            for width in (2, 4):
+                expected = [] if split == 12 else [(i, list(range(split, split + i))) for i in range(1, width)]
+                assert [(i, ids.tolist()) for i, ids in crossing_taps(pos, width)] == expected
+
+
+@pytest.mark.parametrize("family", FAMILIES)
+def test_in_place_document_split_matches_fresh_positions(family):
+    """Refilling a position buffer must invalidate the convolutions as well as the attention mask."""
+    model = _model(family=family).eval()
+    ids = _ids(model, 1, sum(DOCUMENTS), seed=2)
+    positions = torch.arange(sum(DOCUMENTS)).unsqueeze(0)
+    with kernel_on_cpu():
+        initial = _logits(model, INKLING2_RELATIVE_FLEX, ids, position_ids=positions)
+        positions.copy_(_packed_positions())
+        reused = _logits(model, INKLING2_RELATIVE_FLEX, ids, position_ids=positions)
+        fresh = _logits(model, INKLING2_RELATIVE_FLEX, ids, position_ids=positions.clone())
+    assert _gap(initial, fresh) > 100 * TOLERANCE
+    torch.testing.assert_close(reused, fresh, rtol=0, atol=0)
 
 
 if __name__ == "__main__":

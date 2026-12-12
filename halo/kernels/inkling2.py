@@ -1,5 +1,5 @@
-"""Fused Triton training and decode kernels for Inkling 2 and Inkling-2-Mini: softcapped SwiGLU, streaming block and
-message attention residuals, short and dynamic short convolutions, message gates, and split-KV relative-sink decode."""
+"""Fused Triton training kernels for Inkling 2 and Inkling-2-Mini: softcapped SwiGLU, streaming block and
+message attention residuals, short and dynamic short convolutions, and message gates."""
 
 from __future__ import annotations
 
@@ -585,10 +585,9 @@ def _attnres_bwd_dq_kernel(
                 x = tl.load(blocks_ptr + row64 * stride_bn + blk * stride_bb + cols, mask=mask, other=0.0).to(
                     tl.float32
                 )
-            dz = (
-                tl.load(dz_ptr + row64 * stride_dzn + blk * stride_dzb + q_idx * stride_dzm, mask=q_mask, other=0.0)
-                * (rstd * scale)
-            )
+            dz = tl.load(
+                dz_ptr + row64 * stride_dzn + blk * stride_dzb + q_idx * stride_dzm, mask=q_mask, other=0.0
+            ) * (rstd * scale)
             acc += dz[:, None] * x[None, :]
 
     tl.store(
@@ -1428,258 +1427,7 @@ def fused_dynamic_short_conv(
 
 
 # ---------------------------------------------------------------------------
-# 4. Split-KV Fused Triton Decode Attention (relative bias + sliding window + sinks)
-# ---------------------------------------------------------------------------
-
-
-@triton.jit
-def _relative_sink_decode_split_kernel(
-    Q_ptr,
-    K_ptr,
-    V_ptr,
-    Bias_ptr,
-    PartialOut_ptr,
-    PartialLse_ptr,
-    stride_qb,
-    stride_qh,
-    stride_qd,
-    stride_kb,
-    stride_kh,
-    stride_kn,
-    stride_kd,
-    stride_vb,
-    stride_vh,
-    stride_vn,
-    stride_vd,
-    stride_bb,
-    stride_bh,
-    stride_be,
-    stride_pob,
-    stride_poh,
-    stride_pos,
-    stride_pod,
-    stride_plb,
-    stride_plh,
-    stride_pls,
-    gqa_group_size: tl.constexpr,
-    kv_len,
-    q_pos_offset,
-    rel_extent: tl.constexpr,
-    sliding_window: tl.constexpr,
-    has_window: tl.constexpr,
-    scale,
-    NUM_SPLITS: tl.constexpr,
-    HEAD_DIM: tl.constexpr,
-    BLOCK_N: tl.constexpr,
-):
-    b = tl.program_id(0)
-    h = tl.program_id(1)
-    s = tl.program_id(2)
-    kv_h = h // gqa_group_size
-
-    q_pos = q_pos_offset
-    end_n = tl.minimum(kv_len, q_pos + 1)
-    start_n = tl.maximum(0, q_pos - sliding_window + 1) if has_window else 0
-    total_active = tl.maximum(0, end_n - start_n)
-
-    chunk = (total_active + NUM_SPLITS - 1) // NUM_SPLITS
-    chunk = ((chunk + BLOCK_N - 1) // BLOCK_N) * BLOCK_N
-    split_start = start_n + s * chunk
-    split_end = tl.minimum(end_n, split_start + chunk)
-
-    offs_d = tl.arange(0, HEAD_DIM)
-    po_off = b * stride_pob + h * stride_poh + s * stride_pos + offs_d * stride_pod
-    pl_off = b * stride_plb + h * stride_plh + s * stride_pls
-
-    if split_start >= split_end:
-        tl.store(PartialOut_ptr + po_off, tl.zeros([HEAD_DIM], dtype=tl.float32))
-        tl.store(PartialLse_ptr + pl_off, -float("inf"))
-        return
-
-    q = tl.load(Q_ptr + b * stride_qb + h * stride_qh + offs_d * stride_qd).to(tl.float32) * scale
-    m_i = -float("inf")
-    l_i = 0.0
-    acc = tl.zeros([HEAD_DIM], dtype=tl.float32)
-
-    k_base = K_ptr + b * stride_kb + kv_h * stride_kh
-    v_base = V_ptr + b * stride_vb + kv_h * stride_vh
-    b_base = Bias_ptr + b * stride_bb + h * stride_bh
-
-    for block_start in range(split_start, split_end, BLOCK_N):
-        offs_n = block_start + tl.arange(0, BLOCK_N)
-        valid = offs_n < split_end
-        k = tl.load(
-            k_base + offs_n[:, None] * stride_kn + offs_d[None, :] * stride_kd, mask=valid[:, None], other=0.0
-        ).to(tl.float32)
-        qk = tl.sum(k * q[None, :], axis=1)
-        dist = q_pos - offs_n
-        in_rel = valid & (dist >= 0) & (dist < rel_extent)
-        safe_dist = tl.where(in_rel, dist, 0)
-        rel_bias = tl.load(b_base + safe_dist * stride_be, mask=in_rel, other=0.0).to(tl.float32)
-        qk = tl.where(valid, qk + rel_bias, -float("inf"))
-
-        m_ij = tl.max(qk, axis=0)
-        m_new = tl.maximum(m_i, m_ij)
-        alpha = tl.exp(m_i - m_new)
-        p = tl.where(valid, tl.exp(qk - m_new), 0.0)
-        v = tl.load(
-            v_base + offs_n[:, None] * stride_vn + offs_d[None, :] * stride_vd, mask=valid[:, None], other=0.0
-        ).to(tl.float32)
-        acc = acc * alpha + tl.sum(p[:, None] * v, axis=0)
-        l_i = l_i * alpha + tl.sum(p, axis=0)
-        m_i = m_new
-
-    lse = m_i + tl.log(tl.maximum(l_i, 1e-38))
-    inv_l = tl.where(l_i > 0.0, 1.0 / l_i, 0.0)
-    tl.store(PartialOut_ptr + po_off, acc * inv_l)
-    tl.store(PartialLse_ptr + pl_off, lse)
-
-
-@triton.jit
-def _relative_sink_combine_kernel(
-    PartialOut_ptr,
-    PartialLse_ptr,
-    Sinks_ptr,
-    Out_ptr,
-    stride_pob,
-    stride_poh,
-    stride_pos,
-    stride_pod,
-    stride_plb,
-    stride_plh,
-    stride_pls,
-    stride_sb,
-    stride_sh,
-    stride_ob,
-    stride_oh,
-    stride_od,
-    NUM_SPLITS: tl.constexpr,
-    HEAD_DIM: tl.constexpr,
-):
-    b = tl.program_id(0)
-    h = tl.program_id(1)
-    offs_s = tl.arange(0, NUM_SPLITS)
-    offs_d = tl.arange(0, HEAD_DIM)
-
-    lses = tl.load(PartialLse_ptr + b * stride_plb + h * stride_plh + offs_s * stride_pls)
-    m_max = tl.max(lses, axis=0)
-    w = tl.where(lses > -1e30, tl.exp(lses - m_max), 0.0)
-    l_tot = tl.sum(w, axis=0)
-    global_lse = tl.where(l_tot > 0.0, m_max + tl.log(tl.maximum(l_tot, 1e-38)), -float("inf"))
-
-    sink_val = tl.load(Sinks_ptr + b * stride_sb + h * stride_sh).to(tl.float32)
-    sink_scale = tl.sigmoid(global_lse - sink_val)
-    norm_w = tl.where(l_tot > 0.0, (w / l_tot) * sink_scale, 0.0)
-
-    po = tl.load(
-        PartialOut_ptr + b * stride_pob + h * stride_poh + offs_s[:, None] * stride_pos + offs_d[None, :] * stride_pod
-    )
-    out = tl.sum(norm_w[:, None] * po, axis=0)
-    tl.store(Out_ptr + b * stride_ob + h * stride_oh + offs_d * stride_od, out.to(Out_ptr.dtype.element_ty))
-
-
-def _choose_decode_splits(batch: int, num_heads: int, active_kv: int) -> int:
-    base_ctas = batch * num_heads
-    if active_kv <= 256:
-        return 1
-    if base_ctas <= 32:
-        return 16 if active_kv >= 2048 else 8
-    if base_ctas <= 128:
-        return 4 if active_kv >= 2048 else 2
-    return 2 if active_kv >= 4096 else 1
-
-
-def fused_relative_sink_decode(
-    query: torch.Tensor,
-    key: torch.Tensor,
-    value: torch.Tensor,
-    position_bias: torch.Tensor,
-    sinks: torch.Tensor,
-    scaling: float,
-    sliding_window: int | None = None,
-    q_pos: int | None = None,
-) -> torch.Tensor:
-    """Fused Split-KV decode attention for Inkling 2 (`[B, H, 1, D]`)."""
-    batch, num_heads, _, head_dim = query.shape
-    _, kv_heads, kv_len, _ = key.shape
-    pos = (kv_len - 1) if q_pos is None else int(q_pos)
-    active_kv = min(pos + 1, sliding_window) if sliding_window is not None else (pos + 1)
-    splits = _choose_decode_splits(batch, num_heads, active_kv)
-    rel_extent = position_bias.shape[-1]
-
-    q_2d = query.squeeze(2).contiguous()
-    b_2d = position_bias.squeeze(2).contiguous()
-    s_2d = sinks.squeeze(2).squeeze(-1).contiguous()
-    out_2d = torch.empty((batch, num_heads, head_dim), device=query.device, dtype=query.dtype)
-    partial_out = torch.empty((batch, num_heads, splits, head_dim), device=query.device, dtype=torch.float32)
-    partial_lse = torch.empty((batch, num_heads, splits), device=query.device, dtype=torch.float32)
-
-    _relative_sink_decode_split_kernel[(batch, num_heads, splits)](
-        q_2d,
-        key,
-        value,
-        b_2d,
-        partial_out,
-        partial_lse,
-        q_2d.stride(0),
-        q_2d.stride(1),
-        q_2d.stride(2),
-        key.stride(0),
-        key.stride(1),
-        key.stride(2),
-        key.stride(3),
-        value.stride(0),
-        value.stride(1),
-        value.stride(2),
-        value.stride(3),
-        b_2d.stride(0),
-        b_2d.stride(1),
-        b_2d.stride(2),
-        partial_out.stride(0),
-        partial_out.stride(1),
-        partial_out.stride(2),
-        partial_out.stride(3),
-        partial_lse.stride(0),
-        partial_lse.stride(1),
-        partial_lse.stride(2),
-        gqa_group_size=num_heads // kv_heads,
-        kv_len=kv_len,
-        q_pos_offset=pos,
-        rel_extent=rel_extent,
-        sliding_window=sliding_window if sliding_window is not None else 0,
-        has_window=sliding_window is not None,
-        scale=float(scaling),
-        NUM_SPLITS=splits,
-        HEAD_DIM=head_dim,
-        BLOCK_N=64,
-        num_warps=4,
-    )
-    _relative_sink_combine_kernel[(batch, num_heads)](
-        partial_out,
-        partial_lse,
-        s_2d,
-        out_2d,
-        partial_out.stride(0),
-        partial_out.stride(1),
-        partial_out.stride(2),
-        partial_out.stride(3),
-        partial_lse.stride(0),
-        partial_lse.stride(1),
-        partial_lse.stride(2),
-        s_2d.stride(0),
-        s_2d.stride(1),
-        out_2d.stride(0),
-        out_2d.stride(1),
-        out_2d.stride(2),
-        NUM_SPLITS=splits,
-        HEAD_DIM=head_dim,
-        num_warps=2,
-    )
-    return out_2d.unsqueeze(2)
-
-
-# ---------------------------------------------------------------------------
-# 5. Fused Inkling-2-Mini Message Gate (Dual RMSNorm-Cat + Gate-Proj-Tanh-Blend)
+# 4. Fused Inkling-2-Mini Message Gate (Dual RMSNorm-Cat + Gate-Proj-Tanh-Blend)
 # ---------------------------------------------------------------------------
 
 
@@ -1874,7 +1622,7 @@ def fused_tanh_message_blend(
 
 
 # ---------------------------------------------------------------------------
-# 6. Fused Sigmoid-Gated Output Projection Epilogue
+# 5. Fused Sigmoid-Gated Output Projection Epilogue
 # ---------------------------------------------------------------------------
 
 
@@ -1928,7 +1676,7 @@ def fused_sigmoid_mul(x: torch.Tensor, gate_logits: torch.Tensor) -> torch.Tenso
 
 
 # ---------------------------------------------------------------------------
-# 7. Fused L2-Clip & Scaled L2-Clip (Q / K / Relative-Bias Norms)
+# 6. Fused L2-Clip & Scaled L2-Clip (Q / K / Relative-Bias Norms)
 # ---------------------------------------------------------------------------
 
 
@@ -1958,9 +1706,9 @@ def _l2_clip_fwd_kernel(
     row_offsets = (t_offs.to(tl.int64) * num_heads + h) * dim
     x = tl.load(x_ptr + row_offsets[:, None] + cols[None, :], mask=mask, other=0.0).to(tl.float32)
     if HAS_SCALE:
-        s = tl.load(scale_ptr + h.to(tl.int64) * stride_sh + cols.to(tl.int64) * stride_sd, mask=col_mask, other=1.0).to(
-            tl.float32
-        )
+        s = tl.load(
+            scale_ptr + h.to(tl.int64) * stride_sh + cols.to(tl.int64) * stride_sd, mask=col_mask, other=1.0
+        ).to(tl.float32)
         u = x * s[None, :]
     else:
         u = x
@@ -2001,9 +1749,9 @@ def _l2_clip_bwd_kernel(
     x = tl.load(x_ptr + row_offsets[:, None] + cols[None, :], mask=mask, other=0.0).to(tl.float32)
     dout = tl.load(dout_ptr + row_offsets[:, None] + cols[None, :], mask=mask, other=0.0).to(tl.float32)
     if HAS_SCALE:
-        s = tl.load(scale_ptr + h.to(tl.int64) * stride_sh + cols.to(tl.int64) * stride_sd, mask=col_mask, other=1.0).to(
-            tl.float32
-        )
+        s = tl.load(
+            scale_ptr + h.to(tl.int64) * stride_sh + cols.to(tl.int64) * stride_sd, mask=col_mask, other=1.0
+        ).to(tl.float32)
         u = x * s[None, :]
     else:
         s = tl.full([BLOCK_D], 1.0, dtype=tl.float32)
@@ -2138,9 +1886,7 @@ class _FusedL2Clip(torch.autograd.Function):
         return dx, dscale, None, None
 
 
-def fused_l2_clip(
-    x: torch.Tensor, scale: torch.Tensor | None, threshold: float, eps: float = 1e-6
-) -> torch.Tensor:
+def fused_l2_clip(x: torch.Tensor, scale: torch.Tensor | None, threshold: float, eps: float = 1e-6) -> torch.Tensor:
     """Computes `((x * scale) * clamp(threshold / (||x * scale||_2 + eps), max=1)).to(x.dtype)` in one Triton pass."""
     dim = x.shape[-1]
     scale_ok = scale is None or (scale.ndim <= 2 or all(d == 1 for d in scale.shape[:-2]))
