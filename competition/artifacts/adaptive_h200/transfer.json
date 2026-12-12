@@ -1,0 +1,26 @@
+[
+  {
+    "tokens": 63,
+    "batch": 2,
+    "loss": 6.950882434844971,
+    "bridges": 8,
+    "exact_logits": true,
+    "exact_attention_grads": true
+  },
+  {
+    "tokens": 128,
+    "batch": 2,
+    "loss": 6.990387439727783,
+    "bridges": 8,
+    "exact_logits": true,
+    "exact_attention_grads": true
+  },
+  {
+    "tokens": 511,
+    "batch": 2,
+    "loss": 6.9949631690979,
+    "bridges": 8,
+    "exact_logits": true,
+    "exact_attention_grads": true
+  }
+]

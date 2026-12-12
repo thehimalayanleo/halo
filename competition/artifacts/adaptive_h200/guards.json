@@ -1,0 +1,54 @@
+{
+  "inkling2_loop_text": {
+    "retained": {
+      "bridges": 2,
+      "max_error": 0.0
+    },
+    "no_space": {
+      "bridges": 0,
+      "max_error": 0.0
+    },
+    "non_reentrant": {
+      "bridges": 0,
+      "max_error": 0.0
+    },
+    "trainable": {
+      "bridges": 0,
+      "max_error": 0.0
+    },
+    "world2": {
+      "bridges": 0,
+      "max_error": 0.0
+    },
+    "eval": {
+      "bridges": 0,
+      "max_error": 0.0
+    }
+  },
+  "qwen3_moe": {
+    "retained": {
+      "bridges": 2,
+      "max_error": 0.0
+    },
+    "no_space": {
+      "bridges": 0,
+      "max_error": 0.0
+    },
+    "non_reentrant": {
+      "bridges": 0,
+      "max_error": 0.0
+    },
+    "trainable": {
+      "bridges": 0,
+      "max_error": 0.0
+    },
+    "world2": {
+      "bridges": 0,
+      "max_error": 0.0
+    },
+    "eval": {
+      "bridges": 0,
+      "max_error": 0.0
+    }
+  }
+}

@@ -203,6 +203,16 @@ largest throughput lever ([Maximizing achieved TFLOPS](../optimization/throughpu
 With GC the trainer calls `enable_scoped_gradient_checkpointing()` and sets
 `args.gradient_checkpointing=False` so HF Trainer does not re-enable it.
 
+**Frozen expert replay.** In single-rank BF16 training, the Inkling-2-Mini and Qwen3 MoE layers can
+keep the derivative graph of a frozen grouped-GEMM call in its reentrant checkpoint frame. The
+recompute consumes the graph for that invocation and returns the gradient to the input. Each loop
+pass has its own slot. This first-order path trades higher peak allocation for fewer expert forwards.
+The admission estimate assumes a dedicated GPU and reserves room for the remaining layers and a
+sorted expert call. Other processes can still exhaust memory. A trainable router or expert, expert
+LoRA, frozen quantized banks, low-precision expert compute, forced routing, evaluation and
+multi-rank jobs keep the ordinary forward. See
+`halo/distributed/expert_parallel/moe_layer/frozen_replay.py`.
+
 **`fp32_grad_reduce`** upcasts the router gradient (always reduced) and the expert cross-replica
 gradient (only when `num_ep_groups > 1`) to fp32 for the collective and writes back bf16. A bf16
 reduction is lossy and its error grows with the rank count, so enable it for many-rank or multi-node EP.
