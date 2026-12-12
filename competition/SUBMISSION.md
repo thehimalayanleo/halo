@@ -10,27 +10,27 @@ The base model often spends its direct-answer budget reasoning. We trained rank-
 
 ## Results
 
-We tested each prompt twice on a GB10 with greedy decoding. HumanEval+ 0 to 63 and GSM8K test 64 to 127 each contributed 64 tasks. A joint success required correct answers in both modes, no thinking at `none` within 512 tokens and nonempty thinking at `medium` within 1,024 tokens.
+We ran the same 128 prompts on H200 hardware for seeds 42, 43 and 44 at temperature 0.2. HumanEval+ 64 to 127 and GSM8K 128 to 191 contributed equally. Joint success required both answers correct, no thinking at `none` within 512 tokens and nonempty thinking at `medium` within 1,024 tokens.
 
-| Policy | Correct twice | Correct twice with requested modes |
-|---|---:|---:|
-| Native base | 62.50% | 0.00% |
-| Base with direct prefix | 79.69% | 79.69% |
-| Attention LoRA | 85.16% | 84.38% |
+| Policy | Joint successes per seed | Both correct | Joint |
+|---|---:|---:|---:|
+| Base | 0, 0, 0 | 54.17% | 0.00% |
+| Base with direct prefix | 90, 93, 96 | 72.66% | 72.66% |
+| Attention LoRA | 101, 97, 97 | 76.82% | 76.82% |
 
-The adapter won 14 disagreements and lost eight against the prefix. The 4.69 point difference is inconclusive (95% interval −2.34 to +11.72, p = 0.286). Zeroing the larger adapter's 144 gate B matrices changed its score from 105/128 to 109/128 (p = 0.388).
+Against the direct prefix the adapter changed joint success by +4.17 percentage points (95% interval +0.52 to +8.07, paired p = 0.0469). This interval applies to this prompt panel and decoding protocol. We kept each task's seeds together in the bootstrap and paired test. The prefix forces direct text and reuses base reasoning outputs.
 
 ## Limits
 
-On 512 other GSM8K questions the H200 generated the requested opening tokens in both modes on 511 pairs with math instructions, 67 with generic instructions and 134 without a system message. This measures routing only. The three-seed H200 answer evaluation was interrupted. The GB10 result is a single run. A prompt audit found a 13-gram match at GSM8K 632, outside all panels.
+On 512 separate GSM8K prompts, H200 paired routing succeeded on 511 with math instructions, 67 with generic instructions and 134 without a system message. This measures only the opening tokens. We sampled one trained checkpoint. The prompt audit found a 13-gram match at GSM8K 632 outside all panels.
 
 ## Reproduce and platforms used
 
 ```bash
-PYTHONPATH=. python projects/inkling-anti-hack/eval/paired_two_mode_eval.py --model thinkingmachines/Inkling-2-Mini --adapter-repo ajinkyamulay/inkling2-mini-loop-gate-grpo --adapter-revision 429ecda233d7dd970ea0c0d9fe5527dd848bf809 --attn-only-subfolder attn_only_v6b --seed 42 --n-code 64 --n-math 64 --math-offset 64 --batch-size 32 --max-prefill-tokens 14000 --out /tmp/paired_two_mode.json
+bash projects/inkling-anti-hack/eval/reproduce.sh /tmp/halo-paired
 ```
 
-We used MBPP, Open-R1, GSM8K and MATH training problems. Modal supported rollouts, LiveCodeBench and earlier diagnostics. NVIDIA Brev hosted the routing and scorer checks. [Recorded results](../projects/inkling-anti-hack/results/).
+We used MBPP, Open-R1, GSM8K and MATH training problems. Modal supported rollouts, LiveCodeBench and earlier diagnostics. Brev hosted the routing checks. Modal ran [seed 42](../projects/inkling-anti-hack/results/modal_h200/paired_42.json). Brev ran seeds 43 and 44. Each run used one H200 with Halo hopper-1.3.0. [Paired results](../projects/inkling-anti-hack/results/paired_h200/summary.json).
 
 ## Acknowledgment
 

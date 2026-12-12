@@ -347,6 +347,7 @@ def main() -> None:
         },
         "humaneval_plus": he_summary,
         "task_details": task_details,
+        "h200": load_json("paired_h200/summary.json"),
         "routes": load_json("brev/routes.json"),
         "paired_two_mode": load_json("paired_two_mode_gb10.json"),
         "mode_probes": mode_probes,

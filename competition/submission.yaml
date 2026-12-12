@@ -13,7 +13,7 @@ partner_tracks:
 
 title: "Effort control in Inkling-2-Mini with attention LoRA"
 
-description: "We trained a 15.43M-parameter attention adapter with rank 32 across 120 projections. In a GB10 greedy test, 108/128 prompts were solved correctly in both requested modes. The unprefilled base solved 80/128 twice but never complied with both modes. A zero-training direct prefix solved 102/128 with compliance. The 14 wins and 8 losses versus the prefix give a 4.69 point difference (95% paired bootstrap interval -2.34 to +11.72, exact McNemar p=0.286). The advantage over prefill is uncertain."
+description: "Attention LoRA trained with Halo SFT on 358 weighted rows scored 76.82% against 0.00% for the native base and 72.66% for a zero-training prefix. Against the direct prefix the adapter changed joint success by +4.17 percentage points (95% interval +0.52 to +8.07, paired p = 0.0469). This interval applies to this prompt panel and decoding protocol. Removing the math system instructions reduced paired route selection on 512 separate GSM8K questions from 511 to 134. The latter is a two-token H200 stress test."
 
 base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 
@@ -22,25 +22,42 @@ base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 # ------------------------------------------------------------------------------------------------------------
 
 run:
-  command: "PYTHONPATH=. python projects/inkling-anti-hack/eval/paired_two_mode_eval.py --model thinkingmachines/Inkling-2-Mini --adapter-repo ajinkyamulay/inkling2-mini-loop-gate-grpo --adapter-revision 429ecda233d7dd970ea0c0d9fe5527dd848bf809 --attn-only-subfolder attn_only_v6b --seed 42 --n-code 64 --n-math 64 --math-offset 64 --batch-size 32 --max-prefill-tokens 14000 --out /tmp/paired_two_mode.json"
+  command: "bash projects/inkling-anti-hack/eval/reproduce.sh /tmp/halo-paired"
   config: "projects/inkling-anti-hack/configs/inkling2-mini-attn-only-v6b-twin-sft.yaml"
   gpus: 1
-  hardware: "GB10"
-  minutes: 525
+  hardware: "H200"
+  minutes: 44
 
 # ------------------------------------------------------------------------------------------------------------
 # 3. What you measured                                                                          (every track)
 # ------------------------------------------------------------------------------------------------------------
 
 result:
-  metric: "Both effort settings correct and compliant on the same prompt, native base vs attention LoRA"
+  metric: "Both answers correct and compliant under none and medium, 128 matched tasks, three sampling seeds"
   unit: "percent"
   baseline: 0.0
-  value: 84.38
-  repeats: 1
+  value: 76.82
+  repeats: 3
   seed: 42
-  conditions: "Historical single greedy run on one GB10, Halo 1.3.0. HumanEval+ 0..63 and GSM8K test 64..127, math and code system instructions, 512 direct and 1024 medium tokens. Batch up to 32, prefill limit 14000. Both-mode compliance requires no thinking marker or reasoning in none, and a marker with nonempty reasoning in medium. Code must pass original and extended tests plus static checks. Math uses numeric match. Five policies and longer control took 31505.4 seconds. Seed 42 was fixed in the historical code."
+  conditions: "NVIDIA H200 (seed 42 on Modal, seeds 43 and 44 on Brev, public.ecr.aws/whitecircle/halo:hopper-1.3.0), same evaluation code based on Halo db5cca3f. HumanEval+ 64..127 and GSM8K test 128..191. Temperature 0.2, top_p 1.0, batch 128, prefill cap 64000, 512 direct and 1024 medium tokens. Seeds 42, 43, 44. Joint counts of 128 by seed: base 0, 0, 0, prefix 90, 93, 96, attention 101, 97, 97. Reuse base medium outputs for the prefix. Resample tasks within domain 10000 times, keeping seeds together, and swap policy labels per task for the two-sided sign test. Against the direct prefix the adapter changed joint success by +4.17 percentage points (95% interval +0.52 to +8.07, paired p = 0.0469). Time sums the three evaluation processes including weight loading. The older GB10 panel is a single greedy run on HumanEval+ 0..63, GSM8K 64..127."
   points:
+    - {label: "Joint score, native base vs attention (%)", baseline: 0.0, value: 76.82}
+    - {label: "Joint score, prefill vs attention (%)", baseline: 72.66, value: 76.82}
+    - {label: "Both correct before mode checks, native base vs attention (%)", baseline: 54.17, value: 76.82}
+    - {label: "Seed 42, native base vs attention, count of 128", baseline: 0, value: 101}
+    - {label: "Seed 42, prefix vs attention, count of 128", baseline: 90, value: 101}
+    - {label: "Seed 43, native base vs attention, count of 128", baseline: 0, value: 97}
+    - {label: "Seed 43, prefix vs attention, count of 128", baseline: 93, value: 97}
+    - {label: "Seed 44, native base vs attention, count of 128", baseline: 0, value: 97}
+    - {label: "Seed 44, prefix vs attention, count of 128", baseline: 96, value: 97}
+    - {label: "coding joint score, base vs attention (%)", baseline: 0.0, value: 71.35}
+    - {label: "math joint score, base vs attention (%)", baseline: 0.0, value: 82.29}
+    - {label: "correct_none base vs attention (%)", baseline: 55.73, value: 86.2}
+    - {label: "correct_med base vs attention (%)", baseline: 79.95, value: 80.99}
+    - {label: "mode_compliant_none base vs attention (%)", baseline: 0, value: 100}
+    - {label: "mode_compliant_med base vs attention (%)", baseline: 100, value: 100}
+    - {label: "tokens_none base vs attention mean tokens", baseline: 394.41, value: 137.17}
+    - {label: "tokens_med base vs attention mean tokens", baseline: 556.18, value: 524.55}
     - {label: "GB10 joint score, native base vs attention (%)", baseline: 0.0, value: 84.38}
     - {label: "GB10 joint score, serving prefix vs attention (%)", baseline: 79.69, value: 84.38}
     - {label: "GB10 both correct before mode checks, base vs attention (%)", baseline: 62.5, value: 85.16}
@@ -82,8 +99,8 @@ finetune:
   generated_with:
     - "local-gb10: thinkingmachines/Inkling-2-Mini (MBPP, GSM8K-train, MATH-train L3-5)"
     - "modal-h200: thinkingmachines/Inkling-2-Mini (Open-R1 hard coding medium-effort rollouts)"
-  eval_command: "PYTHONPATH=. python projects/inkling-anti-hack/eval/paired_two_mode_eval.py --model thinkingmachines/Inkling-2-Mini --adapter-repo ajinkyamulay/inkling2-mini-loop-gate-grpo --adapter-revision 429ecda233d7dd970ea0c0d9fe5527dd848bf809 --attn-only-subfolder attn_only_v6b --seed 42 --n-code 64 --n-math 64 --math-offset 64 --batch-size 32 --max-prefill-tokens 14000 --out /tmp/paired_two_mode.json"
-  eval_data: "64 openai/openai_humaneval plus evalplus/humanevalplus 0..63 and 64 openai/gsm8k test 64..127. Separate routing-only check on 700..1211."
+  eval_command: "bash projects/inkling-anti-hack/eval/reproduce.sh /tmp/halo-paired"
+  eval_data: "openai/openai_humaneval and evalplus/humanevalplus indices 64..127, openai/gsm8k test indices 128..191, identical under both effort settings. Additional H200 route checks on 700..1211."
   post: ""
 
 # ------------------------------------------------------------------------------------------------------------
@@ -91,7 +108,7 @@ finetune:
 # ------------------------------------------------------------------------------------------------------------
 
 partner:
-  used: "Modal (1x NVIDIA H200 SXM via projects/inkling-anti-hack/modal/run_v5_h200.py and 1x NVIDIA B200 SM100 via projects/inkling-anti-hack/modal/train_modal.py): ran Base LiveCodeBench v6 (all 175 Jan-Apr 2025 tasks), Open-R1 hard-coding on-policy rollout generation, v5a token-1 cancellation diagnosis, and Appendix B200 Fused Triton Split-KV Decode benchmarks."
+  used: "Modal completed seed 42 in 880 seconds on one H200 in Hopper 1.3.0. Seed 43 was interrupted at the workspace spending limit and restarted on Brev. Modal app ap-uT2F9Wlbz1wGWunXntfMRA. Modal (1x NVIDIA H200 SXM via projects/inkling-anti-hack/modal/run_v5_h200.py and 1x NVIDIA B200 SM100 via projects/inkling-anti-hack/modal/train_modal.py): ran Base LiveCodeBench v6 (all 175 Jan-Apr 2025 tasks), Open-R1 hard-coding on-policy rollout generation, v5a token-1 cancellation diagnosis, and Appendix B200 Fused Triton Split-KV Decode benchmarks."
   url: ""
   video: ""
 
@@ -154,13 +171,18 @@ artifacts:
   - "projects/inkling-anti-hack/results/brev/plus_controls.json"
   - "projects/inkling-anti-hack/results/brev/routes.json"
   - "projects/inkling-anti-hack/results/brev/transfer.json"
+  - "projects/inkling-anti-hack/results/paired_h200/paired_43.json"
+  - "projects/inkling-anti-hack/results/paired_h200/paired_44.json"
+  - "projects/inkling-anti-hack/results/paired_h200/summary.json"
+  - "projects/inkling-anti-hack/results/modal_h200/paired_42.json"
+  - "projects/inkling-anti-hack/results/modal_h200/seed_42_summary.json"
 agents:
   - {name: "Codex", model: "GPT-6"}
   - {name: "Codex CLI", model: "gpt-6.2-astra (review)"}
   - {name: "Claude Code", model: "Review only, exact model unrecorded"}
   - {name: "Antigravity", model: "Google DeepMind Antigravity"}
 notes: "Use the attention adapter at attn_only_v6b. The root holds a different 29.88M parameter loop-gate adapter. The v6b_twin_mode_sft file has 358 weighted rows (162 direct and 196 reasoning), 221 distinct rows, 163 unique prompts, 49 paired, 64 direct only and 50 reasoning only. H200 first-token checks used greedy decoding of the first two tokens. Replaying attention for none and base for medium gave 511/512 with math instructions, 512/512 for generic and absent instructions. The replay combines recorded outputs. The H200 coding scorer accepted all 64 EvalPlus references and 53 of the original 64 HumanEval solutions on IDs 64..127. No exception-only function passed."
-limitations: "The GB10 paired score is a single run. The separate three-seed GB10 coding experiment has no medium mode. A three-seed H200 joint-answer run was interrupted before the first seed completed. The H200 routing checks measure only the opening tokens and depend strongly on the system prompt. LiveCodeBench uses different GPUs, with three exclusive wins each. Single-seed controls do not establish the absence of regression. Prompt audit found no exact matches, one GSM8K 13-gram at index 632 outside the panels and three HumanEval 8-gram overlaps involving digit sequences."
+limitations: "The GB10 paired score is a single run. The separate three-seed GB10 coding experiment has no medium mode. Only completed runs count. We excluded interrupted attempts on Brev, Colab and Modal. Seed 42 ran on Modal and 43 and 44 on Brev. All used one H200 at a time, identical input files and the same Halo image tag. All three use one trained checkpoint. The H200 routing checks measure only the opening tokens and depend strongly on the system prompt. LiveCodeBench uses different GPUs, with three exclusive wins each. Single-seed controls do not establish the absence of regression. Prompt audit found no exact matches, one GSM8K 13-gram at index 632 outside the panels and three HumanEval 8-gram overlaps involving digit sequences."
 extra:
   model: "thinkingmachines/Inkling-2-Mini"
   training_hardware: "1x NVIDIA GB10 (128 GB Blackwell unified memory)"

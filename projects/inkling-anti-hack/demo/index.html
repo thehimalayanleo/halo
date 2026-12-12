@@ -381,12 +381,15 @@
     <!-- TAB 1: DUAL-MODE EFFORT CONTROL & 4-BENCHMARK MATRIX -->
     <section class="pane active" id="pane-dualmode">
       <div class="card">
-        <h2>H200 routing and reproduction checks</h2>
-        <p class="muted">The three-seed answer run was interrupted before the first seed finished. The H200 tested route selection separately. All 64 EvalPlus reference answers on coding IDs 64 through 127 passed the scorer and all 64 exception-only controls failed.</p>
+        <h2>H200 · three decoding seeds</h2>
+        <p class="muted">HumanEval+ 64 to 127 and GSM8K 128 to 191. Success requires correct answers in both requested modes. Each of the 128 prompts was repeated at seeds 42, 43 and 44.</p>
+        <div class="table-wrap"><table><thead><tr><th>Policy</th><th>Pairs by seed</th><th>Both correct</th><th>Both + modes</th><th>Code joint</th><th>Math joint</th></tr></thead><tbody><tr><td>Native base</td><td>0 / 0 / 0</td><td>54.17%</td><td><b>0.00%</b></td><td>0.00%</td><td>0.00%</td></tr><tr><td>Base with prefix</td><td>90 / 93 / 96</td><td>72.66%</td><td><b>72.66%</b></td><td>65.10%</td><td>80.21%</td></tr><tr><td>Attention LoRA</td><td>101 / 97 / 97</td><td>76.82%</td><td><b>76.82%</b></td><td>71.35%</td><td>82.29%</td></tr></tbody></table></div>
+        <p>The change in joint success was +4.17 percentage points against prefill (95% interval +0.52 to +8.07, paired p = 0.0469). The interval excludes zero on this panel. It does not capture uncertainty from retraining or selecting different system prompts.</p>
+        <p class="muted">The paired analysis kept all three seeds together per prompt. The code scorer accepted all 64 EvalPlus references on this panel and rejected all 64 exception-only functions.</p>
         <h3>Does the switch depend on the system message?</h3>
         <p id="routeAudit"></p>
         <p class="muted">Only the first two tokens were scored for these 512 questions. This tests mode selection before any answer is generated. The replay uses the adapter for direct answers and the base for reasoning.</p>
-        <p>Command for the pending three-seed answer evaluation</p><pre>bash projects/inkling-anti-hack/eval/reproduce.sh /tmp/halo-paired</pre>
+        <p>Reproduce the three-seed answer evaluation</p><pre>bash projects/inkling-anti-hack/eval/reproduce.sh /tmp/halo-paired</pre>
       </div>
       <div class="card">
         <h2>
@@ -959,14 +962,14 @@ python scripts/training/sft.py \
         const r = DATA.routes[k];
         return "<b>"+routeNames[k]+"</b> · adapter "+r.attention+"/"+r.n+", base "+r.base+"/"+r.n+", replay "+r.replay_adapter_only_for_none+"/"+r.n;
       }).join("<br>");
-      const panel = DATA.paired_two_mode;
-      const score = id => fmtPct(panel.summary[id].overall.both_modes_correct_and_compliant);
-      const comp = panel.paired_comparisons.attn_only_v6b_vs_base_prefill_policy.both_modes_correct_and_compliant;
+      const group = DATA.h200.policies;
+      const score = id => group[id].joint_pct.toFixed(2)+"%";
+      const c = DATA.h200.comparisons.base_prefill_policy;
       document.getElementById("heroKpis").innerHTML = [
-        {cls:"highlight",label:"Attention LoRA · GB10",val:score("attn_only_v6b"),vcls:"",sub:"Correct and mode compliant twice per prompt"},
-        {cls:"",label:"Base with direct prefix",val:score("base_prefill_policy"),vcls:"cyan",sub:"Zero training, same medium outputs as base"},
-        {cls:"",label:"Paired wins / losses",val:comp.b_only_wins+" / "+comp.a_only_wins,vcls:"blue",sub:"Against prefill · McNemar p = "+comp.mcnemar_p.toFixed(3)},
-        {cls:"",label:"Unprefilled base",val:score("base"),vcls:"amber",sub:fmtPct(panel.summary.base.overall.both_modes_correct)+" correct twice before checking the mode"},
+        {cls:"highlight",label:"Attention LoRA · H200",val:score("attn_only_v6b"),vcls:"",sub:"Correct and compliant in both modes"},
+        {cls:"",label:"Base with direct prefix",val:score("base_prefill_policy"),vcls:"cyan",sub:"Same medium outputs as base"},
+        {cls:"",label:"Change vs prefix",val:c.delta_pp.toFixed(2)+" pp",vcls:"blue",sub:"Paired by prompt · p = "+c.paired_task_sign_flip_p.toPrecision(3)},
+        {cls:"",label:"Unprefilled base",val:score("base"),vcls:"amber",sub:fmtPct(group.base.means.both_modes_correct)+" correct twice before mode checks"},
       ].map(k => `
         <div class="kpi ${k.cls}">
           <div class="label">${k.label}</div>
