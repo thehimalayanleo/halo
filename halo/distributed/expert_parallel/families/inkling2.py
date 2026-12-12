@@ -8,6 +8,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from halo.distributed.expert_parallel.moe_layer.frozen_banks import EPFrozenBankMixin
+from halo.distributed.expert_parallel.moe_layer.frozen_replay import FrozenExpertReplayMixin
 from halo.distributed.expert_parallel.moe_layer.shared_experts_layer import EPGroupLimitedMoELayerBase
 from halo.models.moe.family_specs import INKLING2, INKLING2_LOOP
 
@@ -37,7 +38,7 @@ class EPInkling2MoELayer(EPFrozenBankMixin, EPGroupLimitedMoELayerBase):
         self._fused_glu_mul = experts.act_fn.forward
 
 
-class EPInkling2LoopMoELayer(EPInkling2MoELayer):
+class EPInkling2LoopMoELayer(FrozenExpertReplayMixin, EPInkling2MoELayer):
     """Inkling-2-Mini's ``Inkling2LoopSparseMoeBlock``, a copy of Inkling 2's block. A looped layer's block runs once
     per pass, each call its own dispatch and combine, and under gradient checkpointing its own frame, which the
     recompute replays."""

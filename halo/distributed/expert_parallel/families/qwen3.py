@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import torch
 
+from halo.distributed.expert_parallel.moe_layer.frozen_replay import FrozenExpertReplayMixin
 from halo.distributed.expert_parallel.moe_layer.shared_experts_layer import EPSharedExpertsMoELayerBase
 from halo.models.moe.family_specs import QWEN3
 
 
-class EPQwen3MoELayer(EPSharedExpertsMoELayerBase):
+class EPQwen3MoELayer(FrozenExpertReplayMixin, EPSharedExpertsMoELayerBase):
     """``Qwen3MoeExperts`` fuses ``gate_up_proj``/``down_proj``; gate_up splits into matmul-convention halves."""
 
     HF_MODULE_NAMES = ("Qwen3MoeSparseMoeBlock",)
