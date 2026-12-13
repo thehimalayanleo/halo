@@ -33,6 +33,7 @@ from halo.kernels.inkling2 import (
 from halo.models.attention.inkling2_relative_flex import INKLING2_RELATIVE_FLEX
 from halo.models.gradient_checkpointing import patch_layer_forward
 from halo.models.head_transform import resolve_head_transform
+from halo.models.inkling2_retention import training_body
 from halo.models.introspection.param_roles import FP32_INTERLAYER_RESIDUAL_ATTR
 from halo.models.segment_markers import positions_restart
 from halo.models.upstream.upstream_guard import takes_legacy_cache_names, verify_upstream_parameters
@@ -244,7 +245,7 @@ def _fused_positions(convolution, hidden_states: torch.Tensor) -> torch.Tensor |
     if positions.shape[0] != 1 or hidden_states.shape[0] != 1:
         _layer_crossing_taps(convolution, hidden_states)  # Validate unsupported packed batches.
         return None
-    return positions[0] if _has_restart(positions) else None
+    return positions[0] if torch.cuda.is_current_stream_capturing() or _has_restart(positions) else None
 
 
 def _layer_crossing_taps(convolution, hidden_states: torch.Tensor) -> tuple[tuple[int, torch.Tensor], ...]:
@@ -568,7 +569,7 @@ def _fused_causal_lm_forward(upstream):
         num_items_in_batch = model_kwargs.pop("num_items_in_batch", None)
         model_kwargs.pop("use_token_scaling", None)
 
-        outputs = self.model(**model_kwargs)
+        outputs = training_body(self.model, model_kwargs)
         hidden = transform.scale_hidden(outputs.last_hidden_state)
         if transform.logit_scale is not None:
             hidden = hidden * transform.logit_scale

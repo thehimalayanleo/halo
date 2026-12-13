@@ -83,7 +83,10 @@ def _cached_flash_first_keys(
     version = position_ids._version
     cached = getattr(position_ids, _FIRST_KEYS_ATTR, None)
     if cached is None or cached[0] != version:
-        restarts = length > 1 and bool((position_ids[..., 1:] == 0).any().item())
+        restarts = length > 1 and (
+            (position_ids.is_cuda and torch.cuda.is_current_stream_capturing())
+            or bool((position_ids[..., 1:] == 0).any().item())
+        )
         cached = (version, {} if restarts else None)
         setattr(position_ids, _FIRST_KEYS_ATTR, cached)
     cache = cached[1]

@@ -25,6 +25,8 @@ class _FrozenVJP(torch.autograd.Function):
 
 def _has_headroom(layer, x: torch.Tensor) -> bool:
     """Allow for the rest of the checkpointed backbone, the next block and allocator slack."""
+    if getattr(layer, "_recompute_experts", False):
+        return False
     tokens = x.numel() // x.shape[-1]
     total = torch.cuda.get_device_properties(x.device).total_memory
     total *= torch.cuda.memory.get_per_process_memory_fraction(x.device)
