@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import logging
 from bisect import bisect_right
+from collections.abc import Callable
 from contextlib import contextmanager
 from functools import partial
 from itertools import combinations
 from statistics import median
+from typing import NamedTuple
 
 import torch
 from transformers.modeling_outputs import MoeModelOutputWithPast
@@ -19,6 +21,7 @@ from halo.runtime.ranks import get_global_world_size
 logger = logging.getLogger(__name__)
 _ENABLED = env_flag("HALO_INKLING2_RETENTION", False)
 _LORA = env_flag("HALO_INKLING2_LORA", False)
+_MESSAGES = env_flag("HALO_INKLING2_MESSAGE_REPLAY", False)
 _GRAPH = env_flag("HALO_INKLING2_GRAPH", False)
 
 
@@ -112,10 +115,44 @@ def _projection(module, original, x, *args, **kwargs):
     return InklingLoRA.apply(x, w, a, b, 2.0)
 
 
+class _Message(NamedTuple):
+    project: Callable
+    blocks: torch.Tensor
+    hidden: torch.Tensor
+    index: int
+
+
+def _defer_messages(module):
+    if (
+        not _MESSAGES
+        or module is None
+        or "forward" in vars(module)
+        or module._forward_hooks
+        or module._forward_pre_hooks
+        or module._backward_hooks
+        or any(p.requires_grad for p in module.parameters())
+    ):
+        return False
+    module.forward = partial(_Message, module.forward)
+    return True
+
+
+def _expanded(fn, args):
+    """Only the two shared source tensors cross the checkpoint boundary."""
+    project, blocks, hidden, index = args[2]
+
+    def call(state, history, previous_blocks, previous_hidden):
+        return fn(state, history, project(previous_blocks, previous_hidden, index))
+
+    return call, (args[0], args[1], blocks, hidden)
+
+
 @contextmanager
-def _schedule(layers, run):
+def _schedule(layers, run, messages=None):
     originals = []
     wrapped = []
+    if _defer_messages(messages):
+        wrapped.append(messages)
     try:
         for layer in layers:
             if _LORA and hasattr(layer, "self_attn"):
@@ -134,6 +171,8 @@ def _schedule(layers, run):
             originals.append((layer, inner))
 
             def invoke(fn, *args, layer=layer, inner=inner):
+                if len(args) == 3 and isinstance(args[2], _Message):
+                    fn, args = _expanded(fn, args)
                 return run(layer, inner, fn, args)
 
             layer._gradient_checkpointing_func = invoke
@@ -143,6 +182,15 @@ def _schedule(layers, run):
             del m.forward
         for layer, inner in originals:
             layer._gradient_checkpointing_func = inner
+
+
+def _retention_cost(resident, replay, direct, room):
+    """Credit only replay storage already charged to the measured checkpoint baseline."""
+    if resident is None:
+        return room + 1
+    if direct or replay >= resident:
+        return resident
+    return resident - replay
 
 
 class _Plan:
@@ -162,6 +210,7 @@ class _Plan:
         )
         limit = min(limit, torch.cuda.mem_get_info(device)[0] + torch.cuda.memory_reserved(device))
         samples = []
+        replay_bytes = {}
         sizes = {}
         used = 0
 
@@ -174,21 +223,24 @@ class _Plan:
             start.record()
             out = fn(*args) if direct else _recompute(layer, inner, fn, args)
             end.record()
+            delta = max(1, torch.cuda.memory_allocated(device) - before)
             if direct:
-                delta = max(1, torch.cuda.memory_allocated(device) - before)
                 sizes[kind] = delta
                 used += delta
-            samples.append((kind, start, end))
+            elif _MESSAGES:
+                # The checkpoint input and replay buffers already occupy the measured baseline.
+                replay_bytes[kind] = min(delta, replay_bytes.get(kind, delta))
+            samples.append((kind, start, end, direct))
             return out
 
-        with _schedule(layers, profile):
+        with _schedule(layers, profile, getattr(body.language_model, "message_input", None)):
             out = body(**inputs)
         samples[-1][2].synchronize()
         # The remaining live storage includes checkpoint inputs, block histories and loop messages.
         reserve = (6 << 30) + tokens * (256 << 10)
         room = max(0, int(limit) - torch.cuda.memory_allocated(device) + used - reserve)
-        costs = [sizes.get(k, room + 1) for k, _, _ in samples]
-        times = [a.elapsed_time(b) for _, a, b in samples]
+        costs = [_retention_cost(sizes.get(k), replay_bytes.get(k, 0), direct, room) for k, _, _, direct in samples]
+        times = [a.elapsed_time(b) for _, a, b, _ in samples]
         # Suppress compilation outliers and keep a separate cost for each loop pass.
         ceiling = 2 * median(times)
         self.direct = choose_calls(costs, [min(t, ceiling) for t in times], room)
@@ -208,7 +260,7 @@ class _Plan:
             cursor += 1
             return fn(*args) if direct else _recompute(layer, inner, fn, args)
 
-        with _schedule(layers, invoke):
+        with _schedule(layers, invoke, getattr(body.language_model, "message_input", None)):
             out = body(**inputs)
         if cursor != self.count:
             raise RuntimeError("Inkling loop invocation count changed during checkpoint planning")
@@ -282,6 +334,7 @@ def _graphed(plan, body, inputs):
     if (
         plan.busy
         or ids.shape[0] != 1
+        or (_MESSAGES and ids.shape[1] > 4096)
         or inputs.get("use_cache")
         or any(
             v is not None and v is not False

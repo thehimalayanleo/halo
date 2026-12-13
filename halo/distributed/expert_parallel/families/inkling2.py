@@ -10,8 +10,17 @@ import torch.nn.functional as F
 from halo.distributed.expert_parallel.moe_layer.frozen_banks import EPFrozenBankMixin
 from halo.distributed.expert_parallel.moe_layer.frozen_replay import FrozenExpertReplayMixin
 from halo.distributed.expert_parallel.moe_layer.shared_experts_layer import EPGroupLimitedMoELayerBase
-from halo.kernels.inkling2 import packed_softcapped_swiglu
+from halo.env import env_flag
+from halo.kernels.inkling2 import inkling2_kernels_enabled, packed_softcapped_swiglu
+from halo.kernels.inkling2_experts import FrozenExpertDown
+from halo.kernels.inkling2_grouped import IndexedGate, expert_tiles
+from halo.kernels.moe_route_sort import sort_routing_by_expert
+from halo.models.gradient_checkpointing import active_recompute_scope
 from halo.models.moe.family_specs import INKLING2, INKLING2_LOOP
+from halo.runtime.ranks import get_global_world_size
+
+_INDEXED = env_flag("HALO_INKLING2_INDEXED_EXPERTS", False)
+_COMPACT = env_flag("HALO_INKLING2_COMPACT_EXPERTS", False)
 
 
 class EPInkling2MoELayer(EPFrozenBankMixin, EPGroupLimitedMoELayerBase):
@@ -63,3 +72,53 @@ class EPInkling2LoopMoELayer(FrozenExpertReplayMixin, EPInkling2MoELayer):
         ):
             return packed_softcapped_swiglu(gate_up, *caps)
         return super()._glu_combine_packed(gate_up)
+
+    def _compute_experts_grouped(self, tokens, experts, weights, output_dtype, *, recv_counts):
+        scope = active_recompute_scope() if _COMPACT else None
+        slot = scope.slot(self, "down") if scope and scope.grad_enabled else None
+        caps = getattr(self.act_fn, "_halo_verified_softcaps", None)
+        if not (
+            _COMPACT
+            and caps
+            and all(caps)
+            and self.training
+            and tokens.is_cuda
+            and 4096 <= tokens.shape[0] <= 24576
+            and (slot is None or not scope.is_recompute or slot.get("compact"))
+            and tokens.dtype == output_dtype == torch.bfloat16
+            and self.ep_size == self.expert_tp_size == get_global_world_size() == 1
+            and not self.has_expert_lora
+            and not self.frozen_bank_weight_count()
+            and self._lowp is None
+            and not self.gate_up_proj.requires_grad
+            and not self.down_proj.requires_grad
+            and self.gate_up_proj.dtype == self.down_proj.dtype == output_dtype
+            and self.down_proj.shape[1:] == (1152, 2304)
+            and inkling2_kernels_enabled()
+        ):
+            return super()._compute_experts_grouped(tokens, experts, weights, output_dtype, recv_counts=recv_counts)
+        if slot is not None:
+            slot["compact"] = True
+        plan = None
+        if (
+            _INDEXED
+            and self.experts_per_rank == 128
+            and tokens.is_contiguous()
+            and self.gate_up_proj.shape == (128, 2304, 2304)
+            and self.down_proj.shape[0] == 128
+        ):
+            indices, routing, _, ends, inverse = sort_routing_by_expert(experts, weights, 128, None)
+            plan = expert_tiles(ends, indices.numel())
+            gu = IndexedGate.apply(tokens, self.gate_up_proj, ends, plan, indices, inverse)
+        else:
+            x, ends, indices, routing, _, inverse = self._sort_tokens_for_grouped_mm(
+                tokens, experts, weights, recv_counts=recv_counts
+            )
+            gu = self._grouped_mm(x, self.gate_up_proj, offs=ends)
+        replay = slot.pop("value", None) if slot is not None and scope.is_recompute else None
+        out = FrozenExpertDown.apply(
+            gu, self.down_proj, ends.int(), routing.to(output_dtype).contiguous(), indices, inverse, caps, replay, plan
+        )
+        if slot is not None and not scope.is_recompute and not torch.is_grad_enabled():
+            slot["value"] = out.detach()
+        return out

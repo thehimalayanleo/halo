@@ -1,8 +1,12 @@
 """Layer selection under a byte budget and checkpoint restoration on failures."""
+
 from types import SimpleNamespace
 
 import pytest
+import torch
+from torch.utils.checkpoint import checkpoint
 
+from halo.models import inkling2_retention as hb
 from halo.models.inkling2_retention import _schedule, choose_calls
 
 
@@ -35,6 +39,46 @@ def test_restore_each_original_on_exception():
         assert layers[0]._gradient_checkpointing_func(sum, [2, 7]) == 9
         raise ValueError("failure")
     assert [m._gradient_checkpointing_func for m in layers] == before
+
+
+def test_checkpoint_shared_message_sources(monkeypatch):
+
+    class Messages(torch.nn.Module):
+        def forward(self, blocks, hidden, index):
+            return (blocks * hidden).sin() * (index + 1)
+
+    monkeypatch.setattr(hb, "_MESSAGES", True)
+    module = Messages()
+    layer = SimpleNamespace(_gradient_checkpointing_func=checkpoint)
+    sources = tuple(torch.randn(5, requires_grad=True) for _ in range(4))
+    expected = sum((sources[0] + sources[1] + module(*sources[2:], i)).square() for i in range(3))
+    expected.sum().backward()
+    grads = [v.grad.clone() for v in sources]
+    for v in sources:
+        v.grad = None
+
+    def invoke(layer, inner, fn, args):
+        assert len(args) == 4 and all(a is b for a, b in zip(args, sources, strict=True))
+        return inner(fn, *args, use_reentrant=True)
+
+    def decoder(x, y, message):
+        return (x + y + message).square()
+
+    with hb._schedule([layer], invoke, module):
+        out = sum(layer._gradient_checkpointing_func(decoder, *sources[:2], module(*sources[2:], i)) for i in range(3))
+    assert "forward" not in vars(module)
+    out.sum().backward()
+    assert torch.equal(expected, out)
+    for v, grad in zip(sources, grads, strict=True):
+        torch.testing.assert_close(v.grad, grad)
+
+
+def test_replay_refund_is_charged_once():
+    assert hb._retention_cost(75, 12, True, 90) == 75
+    assert hb._retention_cost(75, 12, False, 90) == 63
+    assert hb._retention_cost(75, 0, False, 90) == 75
+    assert hb._retention_cost(75, 81, False, 90) == 75
+    assert hb._retention_cost(None, 12, False, 90) > 90
 
 
 if __name__ == "__main__":

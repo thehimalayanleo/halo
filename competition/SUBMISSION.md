@@ -24,7 +24,7 @@ Run in the Halo Hopper 1.3.0 image at `444d1b625cd6` with a writable cache and o
 env HALO_INKLING2_RETENTION=1 HALO_INKLING2_GRAPH=1 HALO_INKLING2_ATTENTION_REPLAY=1 HALO_INKLING2_DISTANT_KEYS=1 HALO_INKLING2_LORA=1 python scripts/benchmarks/reference/compare.py measure inkling2-mini-sft-lora-1gpu --point 8192x1
 ```
 
-Built on White Circle Halo, Thinking Machines Inkling-2-Mini, UltraChat, FlashAttention-3 and Liger. [AdelZakirov’s team](https://huggingface.co/spaces/pilgrim008/inkling-2-mini-lora-sft-4x-faster) published the checkpoint scheduling, graph capture, attention replay, distant-key split and bias rematerialization ideas. We implemented these independently and used two-call exchanges inspired by our Humming Bird selection work.
+Built on White Circle Halo, Thinking Machines Inkling-2-Mini, UltraChat, FlashAttention-3 and Liger. [AdelZakirov’s team](https://huggingface.co/spaces/pilgrim008/inkling-2-mini-lora-sft-4x-faster) published the checkpoint scheduling, graph capture, attention replay, distant-key split, bias rematerialization, message replay and SwiGLU route derivative ideas. We implemented these independently and used two-call exchanges inspired by our Humming Bird selection work.
 
 ## Acknowledgment
 
