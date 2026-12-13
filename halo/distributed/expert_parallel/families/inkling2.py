@@ -10,6 +10,7 @@ import torch.nn.functional as F
 from halo.distributed.expert_parallel.moe_layer.frozen_banks import EPFrozenBankMixin
 from halo.distributed.expert_parallel.moe_layer.frozen_replay import FrozenExpertReplayMixin
 from halo.distributed.expert_parallel.moe_layer.shared_experts_layer import EPGroupLimitedMoELayerBase
+from halo.kernels.inkling2 import packed_softcapped_swiglu
 from halo.models.moe.family_specs import INKLING2, INKLING2_LOOP
 
 
@@ -45,3 +46,20 @@ class EPInkling2LoopMoELayer(FrozenExpertReplayMixin, EPInkling2MoELayer):
 
     HF_MODULE_NAMES = ("Inkling2LoopSparseMoeBlock",)
     FAMILY = INKLING2_LOOP
+
+    def _glu_combine_packed(self, gate_up: torch.Tensor) -> torch.Tensor:
+        caps = getattr(self.act_fn, "_halo_verified_softcaps", None)
+        if (
+            caps
+            and gate_up.is_cuda
+            and gate_up.dtype == torch.bfloat16
+            and self.ep_size == self.expert_tp_size == 1
+            and self._use_grouped_mm
+            and self._lowp is None
+            and not self.has_expert_lora
+            and not self.frozen_bank_weight_count()
+            and not self.gate_up_proj.requires_grad
+            and not self.down_proj.requires_grad
+        ):
+            return packed_softcapped_swiglu(gate_up, *caps)
+        return super()._glu_combine_packed(gate_up)

@@ -667,8 +667,10 @@ class _FusedRelativeSinkFlashAttention(torch.autograd.Function):
 
         large_smem = _has_large_smem(q.device)
         block_m, block_n = (64, 64) if large_smem else (32, 32)
-        bwd_warps = 8 if large_smem else 4
-        bwd_dq_stages = 3 if large_smem else 2
+        # Long full attention has more KV tiles to amortize per-CTA overhead.
+        wide = large_smem and (ctx.sliding_window is not None or seq_len < 4096 or head_dim != 128)
+        bwd_warps = 8 if wide else 4
+        bwd_dq_stages = 3 if wide else 2
         gqa = num_heads // num_kv_heads
         has_window = ctx.sliding_window is not None
         win = ctx.sliding_window if has_window else 0

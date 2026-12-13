@@ -21,6 +21,7 @@ from halo.kernels.inkling2 import (
     fused_sigmoid_mul,
     fused_softcapped_swiglu,
     fused_tanh_message_blend,
+    packed_softcapped_swiglu,
     softcapped_swiglu_eager,
 )
 from halo.kernels.inkling2_attention import fused_relative_sink_flash_attention
@@ -134,6 +135,11 @@ def test_softcapped_swiglu() -> dict:
     tri_y, tri_grads, tri_ms, tri_mb = _measure_fwd_bwd(
         lambda a, b: fused_softcapped_swiglu(a, b, 4.0, 25.0), [g, u], probe, iters=20
     )
+    packed = torch.cat([g, u], dim=-1).detach().requires_grad_()
+    joined = packed_softcapped_swiglu(packed, 4.0, 25.0)
+    torch.testing.assert_close(joined, tri_y, rtol=0, atol=0)
+    (grad,) = torch.autograd.grad(joined, packed, probe)
+    torch.testing.assert_close(grad, torch.cat(tri_grads, dim=-1), rtol=0, atol=0)
     torch.testing.assert_close(tri_y, ref_y, rtol=1e-2, atol=2e-2)
     torch.testing.assert_close(tri_grads[0], ref_grads[0], rtol=2e-2, atol=2e-2)
     torch.testing.assert_close(tri_grads[1], ref_grads[1], rtol=2e-2, atol=2e-2)

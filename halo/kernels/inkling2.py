@@ -136,8 +136,11 @@ def softcapped_swiglu_eager(
 class _FusedSoftcappedSwiGLU(torch.autograd.Function):
     @staticmethod
     def forward(
-        ctx, gate: torch.Tensor, up: torch.Tensor, gate_softcap: float | None, up_softcap: float | None
+        ctx, gate: torch.Tensor, up: torch.Tensor | None, gate_softcap: float | None, up_softcap: float | None
     ) -> torch.Tensor:
+        ctx.packed = up is None
+        if ctx.packed:
+            gate, up = gate.chunk(2, dim=-1)
         shape = gate.shape
         g2 = (gate if gate.stride(-1) == 1 else gate.contiguous()).reshape(-1, shape[-1])
         u2 = (up if up.stride(-1) == 1 else up.contiguous()).reshape(-1, shape[-1])
@@ -173,8 +176,11 @@ class _FusedSoftcappedSwiGLU(torch.autograd.Function):
     def backward(ctx, grad_out: torch.Tensor):
         g2, u2 = ctx.saved_tensors
         n_rows, width = g2.shape
-        dgate = torch.empty((n_rows, width), device=g2.device, dtype=g2.dtype)
-        dup = torch.empty((n_rows, width), device=u2.device, dtype=u2.dtype)
+        if ctx.packed:
+            packed = g2.new_empty((n_rows, 2 * width))
+            dgate, dup = packed.chunk(2, dim=-1)
+        else:
+            dgate, dup = g2.new_empty((n_rows, width)), u2.new_empty((n_rows, width))
         grid, tile = _swiglu_launch(n_rows, width)
         _softcapped_swiglu_bwd_kernel[grid](
             g2,
@@ -194,7 +200,16 @@ class _FusedSoftcappedSwiGLU(torch.autograd.Function):
             HAS_UP_CAP=ctx.has_u,
             **tile,
         )
+        if ctx.packed:
+            return packed.view(*ctx.shape[:-1], 2 * width), None, None, None
         return dgate.view(ctx.shape), dup.view(ctx.shape), None, None
+
+
+def packed_softcapped_swiglu(gate_up, gate_cap, up_cap):
+    """Write the two halves of the frozen expert input gradient into one allocation."""
+    if _FUSED_GLU_ENABLED and _INKLING2_KERNELS_ENABLED:
+        return _FusedSoftcappedSwiGLU.apply(gate_up, None, gate_cap, up_cap)
+    return softcapped_swiglu_eager(*gate_up.chunk(2, dim=-1), gate_cap, up_cap)
 
 
 def fused_softcapped_swiglu(
