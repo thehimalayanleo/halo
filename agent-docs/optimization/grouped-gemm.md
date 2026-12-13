@@ -8,6 +8,8 @@ On CUDA the sort is a counting sort in three Triton launches: a per-block histog
 
 The sort runs no chain of small aten ops between the dispatch and the first grouped GEMM ([DeepEP](../infrastructure/deepep.md#how-the-toolkit-drives-it)), and it compiles no kernel per size, where the torch construction's argsort picks its kernels by the slot count. Off CUDA the sort is the torch construction: a stable argsort and a `scatter_add_` histogram. The two give the same integers in the same order, gate-weight gradient included (`tests/cpu/kernels/test_moe_route_sort.py`).
 
+The BF16 autograd wrapper in `halo/kernels/grouped_mm.py` saves each operand only if the opposite operand needs a gradient. For frozen experts, backward computes the input gradient using the weight and offsets. It can release the sorted input and intermediate activations after the forward call when no other operation needs them.
+
 ## Performance
 
 Every figure on this page is from Halo 1.1.0 or earlier, except the 1.2.0 rows that open this section and Nemotron-H's backward below.

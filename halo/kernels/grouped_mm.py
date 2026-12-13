@@ -35,7 +35,9 @@ class _GroupedMMFunction(Function):
     def forward(ctx, mat_a, mat_b, offs):
         if offs is not None:
             offs = offs.to(torch.int32)
-        ctx.save_for_backward(mat_a, mat_b, offs)
+        # dA uses B alone, dB uses A alone. Frozen experts need no saved input activations.
+        need_a, need_b, _ = ctx.needs_input_grad
+        ctx.save_for_backward(mat_a if need_b else None, mat_b if need_a else None, offs)
         return F.grouped_mm(mat_a, mat_b, offs=offs)
 
     @staticmethod

@@ -46,5 +46,24 @@ def test_int64_offsets_are_normalized_and_grads_keep_input_dtype():
     assert mat_b.grad is not None and mat_b.grad.dtype == torch.bfloat16
 
 
+@pytest.mark.parametrize(("need_a", "need_b"), [(True, False), (False, True), (True, True)])
+def test_backward_retains_only_operands_needed_for_gradients(need_a, need_b):
+    a, b, offs = _inputs()
+    out = grouped_mm(a.requires_grad_(need_a), b.requires_grad_(need_b), offs=offs)
+    saved_a, saved_b, saved_offs = out.grad_fn.saved_tensors
+    assert saved_a is (a if need_b else None)
+    assert saved_b is (b if need_a else None)
+    assert saved_offs.dtype == torch.int32
+    seed = torch.randn_like(out)
+    out.backward(seed)
+    ref_a, ref_b = a.detach().requires_grad_(), b.detach().requires_grad_()
+    _reference_grouped_mm(ref_a, ref_b, offs.int()).backward(seed)
+    for x, ref, needed in ((a, ref_a, need_a), (b, ref_b, need_b)):
+        if needed:
+            assert torch.equal(x.grad, ref.grad)
+        else:
+            assert x.grad is None
+
+
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-v"]))
