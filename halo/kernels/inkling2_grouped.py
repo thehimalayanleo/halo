@@ -55,8 +55,8 @@ def _indexed_mm(
     tl.store(Y + i[:, None] * N + j[None, :], acc, i[:, None] < end)
 
 
-def expert_tiles(ends, rows):
-    height = 64 if rows < 16384 else 128
+def expert_tiles(ends):
+    height = 128
     tiles = torch.empty_like(ends)
     _prefix[(1,)](ends, tiles, ends.numel(), height)
     return tiles, height
@@ -86,14 +86,14 @@ def expert_mm(x, w, ends, plan, ids=None):
         ids is not None,
         height,
         128,
-        64,
+        32,
         num_warps=4,
-        num_stages=2,
+        num_stages=4,
     )
     return y
 
 
-class IndexedGate(torch.autograd.Function):
+class IndexedProjection(torch.autograd.Function):
     @staticmethod
     def forward(ctx, x, w, ends, plan, ids, inverse):
         ctx.save_for_backward(w, ends, inverse)
@@ -105,4 +105,4 @@ class IndexedGate(torch.autograd.Function):
     def backward(ctx, grad):
         w, ends, inverse = ctx.saved_tensors
         dx = expert_mm(grad.contiguous(), w.transpose(1, 2), ends, ctx.plan)
-        return gather_reduce_rows(dx, inverse), None, None, None, None, None
+        return (dx if inverse is None else gather_reduce_rows(dx, inverse)), None, None, None, None, None

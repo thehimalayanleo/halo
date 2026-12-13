@@ -13,7 +13,8 @@ from halo.distributed.expert_parallel.moe_layer.shared_experts_layer import EPGr
 from halo.env import env_flag
 from halo.kernels.inkling2 import inkling2_kernels_enabled, packed_softcapped_swiglu
 from halo.kernels.inkling2_experts import FrozenExpertDown
-from halo.kernels.inkling2_grouped import IndexedGate, expert_tiles
+from halo.kernels.inkling2_grouped import IndexedProjection, expert_tiles
+from halo.kernels.moe_permute import MoEWeightedUnpermute
 from halo.kernels.moe_route_sort import sort_routing_by_expert
 from halo.models.gradient_checkpointing import active_recompute_scope
 from halo.models.moe.family_specs import INKLING2, INKLING2_LOOP
@@ -74,16 +75,28 @@ class EPInkling2LoopMoELayer(FrozenExpertReplayMixin, EPInkling2MoELayer):
         return super()._glu_combine_packed(gate_up)
 
     def _compute_experts_grouped(self, tokens, experts, weights, output_dtype, *, recv_counts):
-        scope = active_recompute_scope() if _COMPACT else None
+        # Hopper's grouped GEMM and the indexed tile cross over between 128 and 256 rows per expert.
+        short = (
+            _INDEXED
+            and tokens.is_cuda
+            and 0 < tokens.shape[0] <= 2048
+            and self.experts_per_rank == 128
+            and tokens.is_contiguous()
+            and torch.cuda.get_device_capability(tokens.device) == (9, 0)
+        )
+        compact = _COMPACT and 8192 <= tokens.shape[0] <= 24576
+        if not (short or compact):
+            return super()._compute_experts_grouped(tokens, experts, weights, output_dtype, recv_counts=recv_counts)
+        scope = active_recompute_scope() if compact else None
         slot = scope.slot(self, "down") if scope and scope.grad_enabled else None
         caps = getattr(self.act_fn, "_halo_verified_softcaps", None)
         if not (
-            _COMPACT
-            and caps
+            caps
             and all(caps)
             and self.training
             and tokens.is_cuda
-            and 4096 <= tokens.shape[0] <= 24576
+            and self.gate_up_proj.shape == (128, 2304, 2304)
+            and self.down_proj.shape[0] == 128
             and (slot is None or not scope.is_recompute or slot.get("compact"))
             and tokens.dtype == output_dtype == torch.bfloat16
             and self.ep_size == self.expert_tp_size == get_global_world_size() == 1
@@ -99,25 +112,20 @@ class EPInkling2LoopMoELayer(FrozenExpertReplayMixin, EPInkling2MoELayer):
             return super()._compute_experts_grouped(tokens, experts, weights, output_dtype, recv_counts=recv_counts)
         if slot is not None:
             slot["compact"] = True
-        plan = None
-        if (
-            _INDEXED
-            and self.experts_per_rank == 128
-            and tokens.is_contiguous()
-            and self.gate_up_proj.shape == (128, 2304, 2304)
-            and self.down_proj.shape[0] == 128
-        ):
+        if short:
             indices, routing, _, ends, inverse = sort_routing_by_expert(experts, weights, 128, None)
-            plan = expert_tiles(ends, indices.numel())
-            gu = IndexedGate.apply(tokens, self.gate_up_proj, ends, plan, indices, inverse)
-        else:
-            x, ends, indices, routing, _, inverse = self._sort_tokens_for_grouped_mm(
-                tokens, experts, weights, recv_counts=recv_counts
-            )
-            gu = self._grouped_mm(x, self.gate_up_proj, offs=ends)
+            plan = expert_tiles(ends)
+            gu = IndexedProjection.apply(tokens, self.gate_up_proj, ends, plan, indices, inverse)
+            hidden = self._glu_combine_packed(gu)
+            out = IndexedProjection.apply(hidden, self.down_proj, ends, plan, None, None)
+            return MoEWeightedUnpermute.apply(out, routing.to(output_dtype), indices, inverse)
+        x, ends, indices, routing, _, inverse = self._sort_tokens_for_grouped_mm(
+            tokens, experts, weights, recv_counts=recv_counts
+        )
+        gu = self._grouped_mm(x, self.gate_up_proj, offs=ends)
         replay = slot.pop("value", None) if slot is not None and scope.is_recompute else None
         out = FrozenExpertDown.apply(
-            gu, self.down_proj, ends.int(), routing.to(output_dtype).contiguous(), indices, inverse, caps, replay, plan
+            gu, self.down_proj, ends.int(), routing.to(output_dtype).contiguous(), indices, inverse, caps, replay, None
         )
         if slot is not None and not scope.is_recompute and not torch.is_grad_enabled():
             slot["value"] = out.detach()
