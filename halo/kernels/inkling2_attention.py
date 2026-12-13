@@ -618,8 +618,8 @@ class _FusedRelativeSinkFlashAttention(torch.autograd.Function):
                 )
                 far, far_lse = far.contiguous(), far_lse.contiguous()
             large_smem = _has_large_smem(q.device)
-            block_m, block_n = (128, 64) if (large_smem and seq_len >= 512) else (64, 64)
-            fwd_warps = 4
+            block_m, block_n = (128, 128) if (large_smem and seq_len >= 512) else (64, 64)
+            fwd_warps = 8 if block_m == 128 else 4
             _rel_sink_flash_fwd_kernel[(triton.cdiv(seq_len, block_m), batch * num_heads)](
                 q,
                 k,
