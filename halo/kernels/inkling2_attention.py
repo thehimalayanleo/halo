@@ -8,7 +8,15 @@ import triton
 import triton.language as tl
 from torch.autograd.function import once_differentiable
 
+from halo.env import env_flag
 from halo.kernels.inkling2 import inkling2_kernels_enabled
+
+_FA3_ENABLED = env_flag("HALO_INKLING2_DISTANT_KEYS", False)
+if _FA3_ENABLED:
+    try:
+        from flash_attn_interface import _flash_attn_backward, flash_attn_func
+    except (ImportError, OSError):
+        _FA3_ENABLED = False
 
 _RCP_LN2 = tl.constexpr(1.4426950408889634)
 _LN2 = tl.constexpr(0.6931471805599453)
@@ -34,6 +42,8 @@ def _rel_sink_flash_fwd_kernel(
     FirstKeys_ptr,
     Out_ptr,
     Lse_ptr,
+    Far_ptr,
+    FarLse_ptr,
     stride_qb,
     stride_qh,
     stride_qq,
@@ -57,6 +67,7 @@ def _rel_sink_flash_fwd_kernel(
     rel_extent,
     sliding_window,
     scale,
+    SPLIT: tl.constexpr,
     GQA_GROUP: tl.constexpr,
     HAS_WINDOW: tl.constexpr,
     HAS_FIRST_KEYS: tl.constexpr,
@@ -74,7 +85,6 @@ def _rel_sink_flash_fwd_kernel(
     q_offs = q_start + tl.arange(0, BLOCK_M)
     q_mask = q_offs < seq_len
     offs_d = tl.arange(0, HEAD_DIM)
-    scale_log2 = scale * _RCP_LN2
 
     q_base = Q_ptr + b.to(tl.int64) * stride_qb + h.to(tl.int64) * stride_qh
     k_base = K_ptr + b.to(tl.int64) * stride_kb + h_kv.to(tl.int64) * stride_kh
@@ -107,6 +117,16 @@ def _rel_sink_flash_fwd_kernel(
     l_i = tl.zeros([BLOCK_M], dtype=tl.float32)
     acc = tl.zeros([BLOCK_M, HEAD_DIM], dtype=tl.float32)
 
+    if SPLIT:
+        # Keys farther than the bias extent were reduced by FA3 on shifted causal rows.
+        tail = seq_len - rel_extent
+        r = q_offs - rel_extent
+        valid_far = q_mask & (r >= 0)
+        m_i = tl.load(FarLse_ptr + bh.to(tl.int64) * tail + r, valid_far, other=-float("inf")) * _RCP_LN2
+        l_i = valid_far.to(tl.float32)
+        base = ((b.to(tl.int64) * tail + r) * num_heads + h) * HEAD_DIM
+        acc = tl.load(Far_ptr + base[:, None] + offs_d[None, :], valid_far[:, None], other=0).to(tl.float32)
+
     for kv_start in range(kv_min, kv_max, BLOCK_N):
         kv_offs = kv_start + tl.arange(0, BLOCK_N)
         kv_mask = kv_offs < seq_len
@@ -115,7 +135,7 @@ def _rel_sink_flash_fwd_kernel(
             mask=kv_mask[:, None],
             other=0.0,
         )
-        qk_log2 = tl.dot(q, tl.trans(k)) * scale_log2
+        qk_log2 = tl.dot(q, tl.trans(k)) * scale
 
         if (q_start + BLOCK_M - 1) >= kv_start and q_start < (kv_start + BLOCK_N - 1 + rel_extent):
             dist = q_offs[:, None] - kv_offs[None, :]
@@ -125,7 +145,7 @@ def _rel_sink_flash_fwd_kernel(
                 mask=in_rel,
                 other=0.0,
             ).to(tl.float32)
-            qk_log2 = qk_log2 + rb * _RCP_LN2
+            qk_log2 = qk_log2 + rb
 
         valid = (
             q_mask[:, None]
@@ -133,7 +153,7 @@ def _rel_sink_flash_fwd_kernel(
             & (kv_offs[None, :] <= q_offs[:, None])
             & (kv_offs[None, :] >= fk[:, None])
         )
-        qk_log2 = tl.where(valid, qk_log2, -float("inf"))
+        qk_log2 = tl.where(valid, qk_log2 * _RCP_LN2, -float("inf"))
 
         m_ij = tl.max(qk_log2, axis=1)
         m_new = tl.maximum(m_i, m_ij)
@@ -156,8 +176,10 @@ def _rel_sink_flash_fwd_kernel(
 
     sink = tl.load(s_base + q_offs.to(tl.int64), mask=q_mask, other=0.0).to(tl.float32)
     sink_share = tl.sigmoid(lse - sink)
-    inv_l = tl.where(has_keys, sink_share / tl.where(has_keys, l_i, 1.0), 0.0)
-    out = acc * inv_l[:, None]
+    # Match the reference rounding point between attention and the learned sink.
+    inv_l = tl.where(has_keys, 1.0 / tl.where(has_keys, l_i, 1.0), 0.0)
+    unsunk = (acc * inv_l[:, None]).to(Out_ptr.dtype.element_ty).to(tl.float32)
+    out = unsunk * sink_share[:, None]
     tl.store(
         o_base + q_offs[:, None].to(tl.int64) * stride_oq + offs_d[None, :],
         out.to(Out_ptr.dtype.element_ty),
@@ -561,6 +583,19 @@ class _FusedRelativeSinkFlashAttention(torch.autograd.Function):
             else torch.empty((1, 1), device=q.device, dtype=torch.int32)
         )
 
+        ctx.split = (
+            _FA3_ENABLED
+            and seq_len >= 8192
+            and sliding_window is None
+            and not has_fk
+            and head_dim == 128
+            and not torch.cuda.is_current_stream_capturing()
+            and 0 < rel_extent < seq_len
+            and q.dtype == torch.bfloat16
+            and torch.cuda.get_device_capability(q.device)[0] == 9
+        )
+        if ctx.split:
+            sliding_window = rel_extent
         replay = slot.pop("forward", None) if slot is not None else None
         if replay is not None:
             out, lse = replay
@@ -570,9 +605,21 @@ class _FusedRelativeSinkFlashAttention(torch.autograd.Function):
             out = torch.empty((batch, seq_len, num_heads, head_dim), device=q.device, dtype=q.dtype).transpose(1, 2)
             lse = torch.empty((batch, num_heads, seq_len), device=q.device, dtype=torch.float32)
 
+            far = far_lse = None
+            if ctx.split:
+                # The shifted diagonal is exactly the first key outside the learned band.
+                far, far_lse = flash_attn_func(
+                    q[:, :, rel_extent:].transpose(1, 2),
+                    k[:, :, :-rel_extent].transpose(1, 2),
+                    v[:, :, :-rel_extent].transpose(1, 2),
+                    causal=True,
+                    softmax_scale=float(scaling),
+                    return_attn_probs=True,
+                )
+                far, far_lse = far.contiguous(), far_lse.contiguous()
             large_smem = _has_large_smem(q.device)
-            block_m, block_n = (128, 128) if (large_smem and seq_len >= 512) else (64, 64)
-            fwd_warps = 8 if block_m == 128 else 4
+            block_m, block_n = (128, 64) if (large_smem and seq_len >= 512) else (64, 64)
+            fwd_warps = 4
             _rel_sink_flash_fwd_kernel[(triton.cdiv(seq_len, block_m), batch * num_heads)](
                 q,
                 k,
@@ -582,6 +629,8 @@ class _FusedRelativeSinkFlashAttention(torch.autograd.Function):
                 fk,
                 out,
                 lse,
+                far,
+                far_lse,
                 q.stride(0),
                 q.stride(1),
                 q.stride(2),
@@ -605,6 +654,7 @@ class _FusedRelativeSinkFlashAttention(torch.autograd.Function):
                 rel_extent,
                 sliding_window if sliding_window is not None else 0,
                 float(scaling),
+                SPLIT=ctx.split,
                 GQA_GROUP=num_heads // num_kv_heads,
                 HAS_WINDOW=sliding_window is not None,
                 HAS_FIRST_KEYS=has_fk,
@@ -812,6 +862,31 @@ class _FusedRelativeSinkFlashAttention(torch.autograd.Function):
                 dk = dk_part.sum(dim=3).to(k.dtype).transpose(1, 2)
                 dv = dv_part.sum(dim=3).to(v.dtype).transpose(1, 2)
 
+        if ctx.split and (need_dq or need_dk or need_dv):
+            fq = q[:, :, rel_extent:].transpose(1, 2)
+            fk = k[:, :, :-rel_extent].transpose(1, 2)
+            fv = v[:, :, :-rel_extent].transpose(1, 2)
+            gq, gk, gv = [torch.empty_like(x, memory_format=torch.contiguous_format) for x in (fq, fk, fv)]
+            # The global output and partition give each remote key its full-softmax gradient.
+            _flash_attn_backward(
+                do[:, :, rel_extent:].transpose(1, 2),
+                fq,
+                fk,
+                fv,
+                out[:, :, rel_extent:].transpose(1, 2),
+                torch.logaddexp(lse[:, :, rel_extent:], s[:, :, rel_extent:].float()).contiguous(),
+                dq=gq,
+                dk=gk,
+                dv=gv,
+                softmax_scale=ctx.scaling,
+                is_causal=True,
+            )
+            if need_dq:
+                dq[:, :, rel_extent:].add_(gq.transpose(1, 2))
+            if need_dk:
+                dk[:, :, :-rel_extent].add_(gk.transpose(1, 2))
+            if need_dv:
+                dv[:, :, :-rel_extent].add_(gv.transpose(1, 2))
         return (
             dq,
             dk if need_dk else None,

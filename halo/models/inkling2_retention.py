@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import logging
+from bisect import bisect_right
 from contextlib import contextmanager
+from itertools import combinations
 from statistics import median
 
 import torch
@@ -18,31 +20,38 @@ _GRAPH = env_flag("HALO_INKLING2_GRAPH", False)
 
 
 def choose_calls(cost, benefit, budget):
-    """Select by avoided time per byte, exchanging one retained call for a better feasible call."""
+    """Start at time per byte, then exchange up to two invocations on either side."""
     chosen = set()
-    order = sorted(range(len(cost)), key=lambda i: benefit[i] / cost[i], reverse=True)
+    order = sorted((i for i, t in enumerate(benefit) if t > 0), key=lambda i: benefit[i] / cost[i], reverse=True)
     for i in order:
-        if cost[i] <= budget and benefit[i] > 0:
+        if cost[i] <= budget:
             chosen.add(i)
             budget -= cost[i]
+
+    def groups(pool):
+        for size in (0, 1, 2):
+            for ids in combinations(sorted(pool), size):
+                yield sum(cost[i] for i in ids), sum(benefit[i] for i in ids), ids
+
     while True:
-        swaps = (
-            (benefit[j] - benefit[i], i, j)
-            for i in chosen
-            for j in order
-            if j not in chosen and cost[j] <= budget + cost[i] and benefit[j] > benefit[i]
-        )
-        move = max(swaps, default=None)
-        if not move:
+        # A prefix maximum answers every add query for a given number of freed bytes.
+        sizes, best = [], []
+        for size, value, add in sorted(groups(set(order) - chosen)):
+            if not best or value > best[-1][0]:
+                sizes.append(size)
+                best.append((value, add))
+        move = None
+        for size, penalty, drop in groups(chosen):
+            idx = bisect_right(sizes, budget + size) - 1
+            value, add = best[idx]
+            if value > penalty and (move is None or value - penalty > move[0]):
+                move = (value - penalty, drop, add, size - sizes[idx])
+        if move is None:
             return chosen
-        _, i, j = move
-        chosen.remove(i)
-        chosen.add(j)
-        budget += cost[i] - cost[j]
-        for k in order:
-            if k not in chosen and cost[k] <= budget and benefit[k] > 0:
-                chosen.add(k)
-                budget -= cost[k]
+        _, drop, add, refund = move
+        chosen.difference_update(drop)
+        chosen.update(add)
+        budget += refund
 
 
 @contextmanager
@@ -103,7 +112,7 @@ class _Plan:
             out = body(**inputs)
         samples[-1][2].synchronize()
         # The remaining live storage includes checkpoint inputs, block histories and loop messages.
-        reserve = (9 << 30) + tokens * (512 << 10)
+        reserve = (6 << 30) + tokens * (256 << 10)
         room = max(0, int(limit) - torch.cuda.memory_allocated(device) + used - reserve)
         costs = [sizes.get(k, room + 1) for k, _, _ in samples]
         times = [a.elapsed_time(b) for _, a, b in samples]

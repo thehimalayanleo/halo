@@ -10,6 +10,12 @@ def test_exchange_beats_density_greedy():
     assert choose_calls([2, 3, 4], [4, 5, 6], 6) == {0, 2}
 
 
+def test_exchange_can_replace_two_small_calls():
+    assert choose_calls([4, 4, 10], [8, 8, 19], 10) == {2}
+    assert choose_calls([6, 5, 5], [12, 9, 9], 10) == {1, 2}
+    assert choose_calls([1, 1, 1], [0, -1, 1], 3) == {2}
+
+
 @pytest.mark.parametrize("budget", [0, 4, 8, 17, 100])
 def test_budget_and_local_optimum(budget):
     cost = [4, 5, 2, 8, 9, 3]
