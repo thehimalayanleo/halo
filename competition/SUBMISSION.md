@@ -4,6 +4,10 @@
 
 Team lead: @thehimalayanleo
 
+## Private follow-up in progress
+
+The result below belongs to the earlier 2f2609e0 sweep. The new branch tests measured storage budgets with two-call exchanges, CUDA decoder graphs, smaller activation storage and a fused FP32 LoRA path. We credit [AdelZakirov’s team](https://huggingface.co/spaces/pilgrim008/inkling-2-mini-lora-sft-4x-faster) for publicly describing selective checkpointing, graph capture, attention replay, rebuilding relative logits and splitting distant keys. Our independent implementation seeds online softmax with the shifted causal result from [FlashAttention-3](https://github.com/Dao-AILab/flash-attention).
+
 ## What changed and why
 
 The base run exhausted memory at 32k. We bounded the output head to 2,048 rows of logits at a time and accumulated the softcapped loss and correct-token count across chunks. The head reuses the model's resolved output transform. A Triton attention kernel reads Halo's existing compact relative bias and accounts for the learned sink during attention. Other kernels fuse the expert activation, residuals, convolutions, clipping, normalization and message gates to reduce temporary storage.
