@@ -203,9 +203,9 @@ def _rel_sink_flash_bwd_prep_kernel(
     do_base = DOut_ptr + b.to(tl.int64) * stride_dob + h.to(tl.int64) * stride_doh
     s_base = Sinks_ptr + b.to(tl.int64) * stride_sb + h.to(tl.int64) * stride_sh
 
-    o = tl.load(o_base + q_offs[:, None].to(tl.int64) * stride_oq + offs_d[None, :], mask=q_mask[:, None], other=0.0).to(
-        tl.float32
-    )
+    o = tl.load(
+        o_base + q_offs[:, None].to(tl.int64) * stride_oq + offs_d[None, :], mask=q_mask[:, None], other=0.0
+    ).to(tl.float32)
     do = tl.load(
         do_base + q_offs[:, None].to(tl.int64) * stride_doq + offs_d[None, :], mask=q_mask[:, None], other=0.0
     ).to(tl.float32)
@@ -294,7 +294,9 @@ def _rel_sink_flash_bwd_dq_dbias_kernel(
     do_base = DOut_ptr + b.to(tl.int64) * stride_dob + h.to(tl.int64) * stride_doh
 
     q = tl.load(q_base + q_offs[:, None].to(tl.int64) * stride_qq + offs_d[None, :], mask=q_mask[:, None], other=0.0)
-    do = tl.load(do_base + q_offs[:, None].to(tl.int64) * stride_doq + offs_d[None, :], mask=q_mask[:, None], other=0.0)
+    do = tl.load(
+        do_base + q_offs[:, None].to(tl.int64) * stride_doq + offs_d[None, :], mask=q_mask[:, None], other=0.0
+    )
     delta = tl.load(Delta_ptr + bh.to(tl.int64) * seq_len + q_offs, mask=q_mask, other=0.0)
     lse_eff_log2 = tl.load(LseEffLog2_ptr + bh.to(tl.int64) * seq_len + q_offs, mask=q_mask, other=0.0)
 
@@ -553,7 +555,11 @@ class _FusedRelativeSinkFlashAttention(torch.autograd.Function):
         bias = _unit_last_stride(position_bias)
         s = sinks.squeeze(-1).contiguous()
         has_fk = first_keys is not None
-        fk = first_keys.to(torch.int32).contiguous() if has_fk else torch.empty((1, 1), device=q.device, dtype=torch.int32)
+        fk = (
+            first_keys.to(torch.int32).contiguous()
+            if has_fk
+            else torch.empty((1, 1), device=q.device, dtype=torch.int32)
+        )
 
         replay = slot.pop("forward", None) if slot is not None else None
         if replay is not None:
@@ -610,7 +616,8 @@ class _FusedRelativeSinkFlashAttention(torch.autograd.Function):
             )
             if slot is not None:
                 slot["forward"] = (out.detach(), lse)
-        ctx.save_for_backward(q, k, v, bias, s, fk, out, lse)
+        compact, projection = getattr(bias, "_inkling_basis", (bias, None))
+        ctx.save_for_backward(q, k, v, compact, s, fk, out, lse, projection)
         ctx.has_fk = has_fk
         ctx.scaling = float(scaling)
         ctx.sliding_window = sliding_window
@@ -620,7 +627,9 @@ class _FusedRelativeSinkFlashAttention(torch.autograd.Function):
     @staticmethod
     @once_differentiable
     def backward(ctx, grad_out: torch.Tensor):
-        q, k, v, bias, s, fk, out, lse = ctx.saved_tensors
+        q, k, v, bias, s, fk, out, lse, projection = ctx.saved_tensors
+        if projection is not None:
+            bias = bias @ projection
         batch, num_heads, seq_len, head_dim = q.shape
         num_kv_heads = k.shape[1]
         rel_extent = bias.shape[-1]
@@ -629,11 +638,7 @@ class _FusedRelativeSinkFlashAttention(torch.autograd.Function):
         delta = torch.empty((batch, num_heads, seq_len), device=q.device, dtype=torch.float32)
         lse_eff_log2 = torch.empty((batch, num_heads, seq_len), device=q.device, dtype=torch.float32)
         need_dsinks = ctx.needs_input_grad[4]
-        d_sinks = (
-            torch.empty_like(s)
-            if need_dsinks
-            else torch.empty((1, 1, 1), device=q.device, dtype=s.dtype)
-        )
+        d_sinks = torch.empty_like(s) if need_dsinks else torch.empty((1, 1, 1), device=q.device, dtype=s.dtype)
         _rel_sink_flash_bwd_prep_kernel[(triton.cdiv(seq_len, 64), batch * num_heads)](
             out,
             do,

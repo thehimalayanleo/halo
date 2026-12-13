@@ -13,6 +13,7 @@ import torch
 import torch.nn.functional as F
 
 from halo.kernels.inkling2 import (
+    FrozenRMSNorm,
     fused_block_attention_residual,
     fused_dual_rms_norm_cat,
     fused_dynamic_short_conv,
@@ -120,6 +121,20 @@ def _measure_fwd_bwd(fn, inputs, probe, iters: int = 20):
         ms,
         peak_mb,
     )
+
+
+def test_frozen_norm() -> dict:
+    torch.manual_seed(87)
+    w = torch.randn(2304, device=DEV, dtype=torch.bfloat16)
+    for dtype in (torch.float32, torch.bfloat16):
+        x = torch.randn(2, 127, 2304, device=DEV, dtype=dtype, requires_grad=True)
+        y = FrozenRMSNorm.apply(x, w, 1e-6)
+        ref = (w * (x.float() * torch.rsqrt(x.float().square().mean(-1, keepdim=True) + 1e-6))).to(dtype)
+        dy = torch.randn_like(y)
+        tol = 2e-5 if dtype == torch.float32 else 0.01
+        torch.testing.assert_close(y, ref, atol=tol, rtol=tol)
+        torch.testing.assert_close(torch.autograd.grad(y, x, dy), torch.autograd.grad(ref, x, dy), atol=tol, rtol=tol)
+    return {"name": "frozen_norm"}
 
 
 def test_softcapped_swiglu() -> dict:
@@ -642,6 +657,7 @@ def run(ctx) -> dict:
         torch.cuda.empty_cache()
         record_check(checks, name, lambda: results.append(fn()))
 
+    _run_case("frozen_norm", test_frozen_norm)
     _run_case("softcapped_swiglu", test_softcapped_swiglu)
     _run_case("block_attention_residual", test_block_attention_residual)
     _run_case("short_conv", test_short_conv)

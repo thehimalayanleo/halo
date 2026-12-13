@@ -1911,3 +1911,42 @@ def fused_l2_clip(x: torch.Tensor, scale: torch.Tensor | None, threshold: float,
     u = x.float() if scale is None else x.float() * scale.float()
     norm = torch.linalg.vector_norm(u, dim=-1, keepdim=True)
     return (u * (threshold / (norm + eps)).clamp(max=1.0)).to(input_dtype)
+
+
+@triton.jit
+def _frozen_norm(X, W, Y, DY, width: tl.constexpr, eps, BLOCK: tl.constexpr, BACKWARD: tl.constexpr):
+    row = tl.program_id(0).to(tl.int64)
+    col = tl.arange(0, BLOCK)
+    mask = col < width
+    idx = row * width + col
+    x = tl.load(X + idx, mask, other=0).to(tl.float32)
+    w = tl.load(W + col, mask, other=0).to(tl.float32)
+    inv = tl.rsqrt(tl.sum(x * x, axis=0) / width + eps)
+    if BACKWARD:
+        dy = tl.load(DY + idx, mask, other=0).to(tl.float32) * w
+        y = (dy - x * (inv * inv / width * tl.sum(x * dy, axis=0))) * inv
+    else:
+        y = (x * inv) * w
+    tl.store(Y + idx, y, mask)
+
+
+class FrozenRMSNorm(torch.autograd.Function):
+    """Recompute the row norm from the original input without storing normalized float32 states."""
+
+    @staticmethod
+    def forward(ctx, x, weight, eps):
+        ctx.save_for_backward(x, weight)
+        ctx.eps = eps
+        h = x.shape[-1]
+        y = torch.empty_like(x)
+        _frozen_norm[(x.numel() // h,)](x, weight, y, None, h, eps, triton.next_power_of_2(h), False)
+        return y
+
+    @staticmethod
+    @once_differentiable
+    def backward(ctx, dy):
+        x, weight = ctx.saved_tensors
+        h = x.shape[-1]
+        dx = torch.empty_like(x)
+        _frozen_norm[(x.numel() // h,)](x, weight, dx, dy.contiguous(), h, ctx.eps, triton.next_power_of_2(h), True)
+        return dx, None, None

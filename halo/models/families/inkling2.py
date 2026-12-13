@@ -18,6 +18,7 @@ from liger_kernel.transformers.model.output_classes import LigerMoeCausalLMOutpu
 from torch.autograd.function import once_differentiable
 
 from halo.kernels.inkling2 import (
+    FrozenRMSNorm,
     fused_block_attention_residual,
     fused_dual_rms_norm_cat,
     fused_dynamic_short_conv,
@@ -31,7 +32,7 @@ from halo.kernels.inkling2 import (
     supports_fused_block_attention_residual,
 )
 from halo.models.attention.inkling2_relative_flex import INKLING2_RELATIVE_FLEX
-from halo.models.gradient_checkpointing import patch_layer_forward
+from halo.models.gradient_checkpointing import active_recompute_scope, patch_layer_forward
 from halo.models.head_transform import resolve_head_transform
 from halo.models.inkling2_retention import training_body
 from halo.models.introspection.param_roles import FP32_INTERLAYER_RESIDUAL_ATTR
@@ -102,8 +103,9 @@ def _message_gate_forward(self, hidden_states: torch.Tensor, message: torch.Tens
         eps = float(getattr(self.norm, "eps", getattr(self.norm, "variance_epsilon", 1e-6)))
         gate_in = fused_dual_rms_norm_cat(hidden_states, message, eps, self.down_proj.weight.dtype)
         gate_hidden_states = self.down_proj(gate_in)
-        f_pre = _gate_projection(self.forget_gate_proj, gate_hidden_states)
-        m_pre = _gate_projection(self.message_gate_proj, gate_hidden_states)
+        # The blend kernel upcasts on load, so preserve the narrower projection outputs for backward.
+        f_pre = self.forget_gate_proj(gate_hidden_states.to(self.forget_gate_proj.weight.dtype))
+        m_pre = self.message_gate_proj(gate_hidden_states.to(self.message_gate_proj.weight.dtype))
         return fused_tanh_message_blend(f_pre, m_pre, hidden_states, message)
     hidden_states, message = hidden_states.float(), message.float()
     gate_hidden_states = torch.cat([self.norm(hidden_states), self.norm(message)], dim=-1)
@@ -166,7 +168,18 @@ def _relative_position_bias_forward(upstream):
             and q_len == kv_len
             and hidden_states.dtype in (torch.bfloat16, torch.float16)
         ):
-            return relative_states.transpose(1, 2).contiguous() @ self.proj
+            basis = relative_states.transpose(1, 2).contiguous()
+            bias = basis @ self.proj
+            if (
+                self.training
+                and bias.requires_grad
+                and not self.proj.requires_grad
+                and basis.dtype == bias.dtype == self.proj.dtype
+                and active_recompute_scope() is None
+            ):
+                # Reproject only for resident calls. Checkpointed layers already rebuild this tensor.
+                bias._inkling_basis = (basis, self.proj)
+            return bias
         # relative_states: [batch, q_len, num_heads, d_rel] -> [batch, num_heads, q_len, rel_extent]
         return (relative_states @ self.proj).transpose(1, 2)
 
@@ -364,6 +377,27 @@ def _dynamic_short_convolution_forward(upstream):
         windows = windows.reshape(batch_size, seq_len, self.num_heads, -1, kernel_size)
         out = (windows * weights).sum(-1).reshape(batch_size, seq_len, hidden_size)
         return ((out + residual) / math.sqrt(2 * kernel_size + 1)).to(input_dtype)
+
+    return forward
+
+
+def _frozen_rms_norm_forward(upstream):
+    def forward(self, hidden_states):
+        x = hidden_states
+        if (
+            inkling2_kernels_enabled()
+            and self.training
+            and x.is_cuda
+            and x.is_contiguous()
+            and x.dtype in (torch.float32, torch.bfloat16)
+            and not self.weight.requires_grad
+            and self.weight.is_contiguous()
+            and self.weight.shape == (x.shape[-1],)
+            and x.numel()
+            and 0 < x.shape[-1] <= 8192
+        ):
+            return FrozenRMSNorm.apply(x, self.weight, self.variance_epsilon)
+        return upstream(self, hidden_states)
 
     return forward
 
@@ -706,6 +740,10 @@ def _patch_module(modeling, prefix: str, decoder_layers: tuple[str, ...]) -> Non
     if swiglu is not None:
         verify_upstream_parameters(swiglu.forward, ("self", "gate", "up"), "_softcapped_swiglu_forward")
         patch_layer_forward(swiglu, _softcapped_swiglu_forward(swiglu.forward))
+    if prefix == "Inkling2Loop":
+        norm = cls("RMSNorm")
+        verify_upstream_parameters(norm.forward, ("self", "hidden_states"), "_frozen_rms_norm_forward")
+        patch_layer_forward(norm, _frozen_rms_norm_forward(norm.forward))
     unweighted_norm = getattr(modeling, f"{prefix}UnweightedRMSNorm", None)
     if unweighted_norm is not None:
         verify_upstream_parameters(unweighted_norm.forward, ("self", "hidden_states"), "_unweighted_rms_norm_forward")
