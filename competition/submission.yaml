@@ -11,9 +11,9 @@ track: "opt-inkling"
 partner_tracks:
   - modal
 
-title: "Inkling-2-Mini SFT on one H200: 1.9024x throughput and 32k context"
+title: "Inkling-2-Mini attention LoRA on one H200 at 2.940370x stock throughput"
 
-description: "The 2f2609e0 H200 sweep improved every comparable point. The output head processes 2048 rows at a time. Triton attention reads compact relative bias and incorporates learned sinks. Fused SwiGLU, attention residuals, short convolutions, clipping, normalization and message gates reduce temporary storage. At 4096x5 peak allocation dropped by 52.3 GiB. At 32768x1 the base ran out of memory and the optimized run sustained 4825.6 tokens/s/GPU at 105.3 GiB. The latter is a capacity result excluded from the geomean."
+description: "Choose decoder calls to retain by measuring GPU time and live bytes, then exchanging up to two calls per move. Replay fully resident decoder graphs with fresh inputs. Rebuild the relative bias in backward, combine distant causal keys with the learned attention band, and fuse rank-16 LoRA updates."
 
 base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 
@@ -22,11 +22,11 @@ base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 # ------------------------------------------------------------------------------------------------------------
 
 run:
-  command: "python scripts/benchmarks/reference/compare.py measure inkling2-mini-sft-lora-1gpu --point 8192x1"
+  command: "env HALO_INKLING2_RETENTION=1 HALO_INKLING2_GRAPH=1 HALO_INKLING2_ATTENTION_REPLAY=1 HALO_INKLING2_DISTANT_KEYS=1 HALO_INKLING2_LORA=1 python scripts/benchmarks/reference/compare.py measure inkling2-mini-sft-lora-1gpu --point 8192x1"
   config: "scripts/benchmarks/reference/configs/inkling2-mini-sft-lora-1gpu.yaml"
   gpus: 1
   hardware: "H200"
-  minutes: 4
+  minutes: 3
 
 # ------------------------------------------------------------------------------------------------------------
 # 3. What you measured                                                                          (every track)
@@ -37,27 +37,27 @@ result:
   unit: tokens/s/GPU
   repeats: 3
   seed: 42
-  baseline: 2422.8
-  value: 4609.1
+  baseline: 2425.7
+  value: 7132.3
   conditions: 'reference row inkling2-mini-sft-lora-1gpu (scripts/benchmarks/reference/rows.yaml), 25 steps, one discarded
-    warm-up launch per side, 3 interleaved repeats per side, base db5cca3f2f529557a50dc9c76d116469dfbbdb32, gain 1.9024 (+90.24%):
+    warm-up launch per side, 3 interleaved repeats per side, base db5cca3f2f529557a50dc9c76d116469dfbbdb32, gain 2.9404 (+194.04%):
     the geometric mean of the speedups of the 9 points both sides fit, a point within noise counted as 1.0 (none). Not measured:
     seq 32k, batch 1 does not fit on the base; seq 32k, largest batch that fits (1) does not fit on the base. Checks passed
     on every repeat: finite_loss, batch_digests, order, data, step1_loss, loss_band, loss_mean. Peak allocated GiB, base/head:
-    seq 1k, batch 1 53.6/51.7; seq 1k, largest batch that fits (16) 119.2/77.3; seq 2k, batch 1 58.0/54.1; seq 2k, largest
-    batch that fits (8) 119.2/77.3; seq 4k, batch 1 66.7/58.9; seq 4k, largest batch that fits (5) 136.6/84.3; seq 8k, batch
-    1 84.2/64.0; seq 8k, largest batch that fits (2) 119.2/77.3; seq 16k, batch 1 119.2/77.3; seq 16k, largest batch that
-    fits (1) 119.2/77.3; seq 32k, batch 1 -/105.3; seq 32k, largest batch that fits (1) -/105.3. Median seconds from launch
-    to the end of step 1, base/head: seq 1k, batch 1 51.8/46.7; seq 1k, largest batch that fits (16) 55.8/48.0; seq 2k, batch
-    1 51.7/46.1; seq 2k, largest batch that fits (8) 56.9/47.7; seq 4k, batch 1 53.8/46.3; seq 4k, largest batch that fits
-    (5) 61.3/51.1; seq 8k, batch 1 53.1/46.6; seq 8k, largest batch that fits (2) 56.3/47.9; seq 16k, batch 1 56.2/48.1; seq
-    16k, largest batch that fits (1) 56.2/48.1; seq 32k, batch 1 -/52.1; seq 32k, largest batch that fits (1) -/52.1. Median
-    seconds from launch to the start of the measured window, base/head: seq 1k, batch 1 55.6/49.8; seq 1k, largest batch that
-    fits (16) 80.3/57.6; seq 2k, batch 1 55.5/49.0; seq 2k, largest batch that fits (8) 79.9/57.8; seq 4k, batch 1 59.9/49.7;
-    seq 4k, largest batch that fits (5) 91.0/64.3; seq 8k, batch 1 65.0/52.5; seq 8k, largest batch that fits (2) 79.5/59.0;
-    seq 16k, batch 1 81.3/60.1; seq 16k, largest batch that fits (1) 81.3/60.1; seq 32k, batch 1 -/79.2; seq 32k, largest
-    batch that fits (1) -/79.2. Step-1 gradient norm, the base''s median and range and the head''s median, printed and not
-    judged: seq 1k, batch 1 0.5 (0.5 to 0.5)/0.6; seq 1k, largest batch that fits (16) 0.3 (0.3 to 0.3)/0.3; seq 2k, batch
+    seq 1k, batch 1 53.6/60.5; seq 1k, largest batch that fits (16) 119.2/133.2; seq 2k, batch 1 58.0/71.8; seq 2k, largest
+    batch that fits (8) 119.2/133.2; seq 4k, batch 1 66.7/93.6; seq 4k, largest batch that fits (5) 136.6/133.3; seq 8k, batch
+    1 84.2/129.9; seq 8k, largest batch that fits (2) 119.2/129.2; seq 16k, batch 1 119.2/129.5; seq 16k, largest batch that
+    fits (1) 119.2/129.5; seq 32k, batch 1 -/112.4; seq 32k, largest batch that fits (1) -/112.4. Median seconds from launch
+    to the end of step 1, base/head: seq 1k, batch 1 47.0/42.5; seq 1k, largest batch that fits (16) 52.0/43.4; seq 2k, batch
+    1 46.7/42.5; seq 2k, largest batch that fits (8) 51.5/43.8; seq 4k, batch 1 47.1/42.3; seq 4k, largest batch that fits
+    (5) 53.0/44.0; seq 8k, batch 1 48.7/42.8; seq 8k, largest batch that fits (2) 51.8/43.4; seq 16k, batch 1 52.1/43.7; seq
+    16k, largest batch that fits (1) 52.1/43.7; seq 32k, batch 1 -/46.9; seq 32k, largest batch that fits (1) -/46.9. Median
+    seconds from launch to the start of the measured window, base/head: seq 1k, batch 1 50.8/45.0; seq 1k, largest batch that
+    fits (16) 76.3/51.3; seq 2k, batch 1 50.5/45.5; seq 2k, largest batch that fits (8) 74.4/52.2; seq 4k, batch 1 53.2/46.5;
+    seq 4k, largest batch that fits (5) 81.5/55.0; seq 8k, batch 1 60.6/47.1; seq 8k, largest batch that fits (2) 75.0/52.1;
+    seq 16k, batch 1 77.2/52.6; seq 16k, largest batch that fits (1) 77.2/52.6; seq 32k, batch 1 -/67.8; seq 32k, largest
+    batch that fits (1) -/67.8. Step-1 gradient norm, the base''s median and range and the head''s median, printed and not
+    judged: seq 1k, batch 1 0.5 (0.5 to 0.5)/0.5; seq 1k, largest batch that fits (16) 0.3 (0.3 to 0.3)/0.3; seq 2k, batch
     1 0.4 (0.4 to 0.4)/0.4; seq 2k, largest batch that fits (8) 0.2 (0.2 to 0.2)/0.2; seq 4k, batch 1 0.3 (0.3 to 0.3)/0.3;
     seq 4k, largest batch that fits (5) 0.2 (0.2 to 0.2)/0.2; seq 8k, batch 1 0.2 (0.2 to 0.2)/0.2; seq 8k, largest batch
     that fits (2) 0.2 (0.2 to 0.2)/0.2; seq 16k, batch 1 0.2 (0.2 to 0.2)/0.2; seq 16k, largest batch that fits (1) 0.2 (0.2
@@ -71,35 +71,35 @@ result:
     seq 16k, largest batch that fits (1) 240/240, as the first base repeat.'
   points:
   - label: seq 1k, batch 1
-    baseline: 1104.4
-    value: 1356.3
+    baseline: 1099.4
+    value: 4841.3
   - label: seq 1k, largest batch that fits (16)
-    baseline: 2704.1
-    value: 6817.3
+    baseline: 2708.2
+    value: 8344.9
   - label: seq 2k, batch 1
-    baseline: 2115.5
-    value: 2871.7
+    baseline: 2158.7
+    value: 6122.3
   - label: seq 2k, largest batch that fits (8)
-    baseline: 2873.9
-    value: 6461.8
+    baseline: 2872.5
+    value: 7901.3
   - label: seq 4k, batch 1
-    baseline: 2687.9
-    value: 4852.1
+    baseline: 2680.3
+    value: 7308.4
   - label: seq 4k, largest batch that fits (5)
-    baseline: 2903.0
-    value: 6238.5
+    baseline: 2904.1
+    value: 7493.8
   - label: seq 8k, batch 1
-    baseline: 2748.3
-    value: 5602.5
+    baseline: 2743.4
+    value: 8028.3
   - label: seq 8k, largest batch that fits (2)
-    baseline: 2822.2
-    value: 5905.5
+    baseline: 2819.8
+    value: 7531.9
   - label: seq 16k, batch 1
-    baseline: 2617.7
-    value: 5462.9
+    baseline: 2614.8
+    value: 7379.6
   - label: seq 16k, largest batch that fits (1)
-    baseline: 2617.7
-    value: 5462.9
+    baseline: 2614.8
+    value: 7379.6
 
 # ------------------------------------------------------------------------------------------------------------
 # 4. Optimization tracks                                                                         (opt-* only)
@@ -132,7 +132,7 @@ finetune:
 # ------------------------------------------------------------------------------------------------------------
 
 partner:
-  used: "Modal (1x NVIDIA H200 141 GB Hopper via public.ecr.aws/whitecircle/halo:hopper-1.3.0, run ap-52I1qtKLPbjCZaCDZJMj4C; earlier kernel profiling and B200 checks on Modal 1x B200): ran ruff, Halo convention & Inkling-2 CPU/GPU parity tests, the full official 12-label, 10-shape, 3-repeat compare.py run inkling2-mini-sft-lora-1gpu sweep, compare.py report, and compare.py measure --point 8192x1."
+  used: "NVIDIA Brev H200 for the measured run. Modal H200 and B200 for earlier work, including the historical 2f2609e0 run."
   url: ""
   video: ""
 
@@ -151,6 +151,16 @@ builds_on:
   - "Liger-Kernel (LigerCrossEntropyLoss and fused_linear_cross_entropy_forward 0.8.4 in the chunked LM head)"
 writeup: ""
 artifacts:
+  - "competition/artifacts/hb_h200/full/result.json"
+  - "competition/artifacts/hb_h200/report.txt"
+  - "competition/artifacts/hb_h200/repeats.csv"
+  - "competition/artifacts/hb_h200/repeat_audit.json"
+  - "competition/artifacts/hb_h200/audit.py"
+  - "competition/artifacts/hb_h200/validate_runs.py"
+  - "competition/artifacts/hb_h200/suite5.json"
+  - "competition/artifacts/hb_h200/verify-1024.json"
+  - "competition/artifacts/hb_h200/fallback.json"
+  - "competition/artifacts/hb_h200/image.txt"
   - "competition/artifacts/head5090/aligned.json"
   - "competition/artifacts/head5090/compact.json"
   - "competition/artifacts/head5090/counts.json"
@@ -178,10 +188,12 @@ agents:
   - {name: "Codex CLI", model: "gpt-6.2-astra (review)"}
   - {name: "Claude Code", model: "Review only, exact model unrecorded"}
   - {name: "Antigravity", model: "Google DeepMind Antigravity"}
-notes: "Experimental frozen BF16 completion-only head measured separately on RTX 5090, with 11 GPU checks and three reduced LoRA runs. No new H200 result. The slowest optimized repeat beat the fastest base repeat at all nine comparable shapes (1.8864x geometric mean of those ratios). Later FlexAttention fallback changes invalidate the block mask on position or padding mutation. After the sweep, restored eager cached decode and versioned the convolution boundary cache. RTX 5090 diagnostics passed 12/12 boundary checks and all nine GPU kernel checks. All H200 timings predate these changes. Measured at commit 2f2609e023fb against base_commit db5cca3f2f529557a50dc9c76d116469dfbbdb32 on Modal 1x NVIDIA H200 (141 GB). Zero kit files or .github/sensitive-paths modified. Later commits guard masked decode, extend warm-up, register the kernel suite and invalidate cached document boundaries on position changes. The 1024x1 first-step gradient norm differed by +16.56%. The separate diagnostic used different inputs and does not establish its cause. GB10 boundary + 1024x1 grad/router & BF16 noise-floor audit committed in competition/artifacts/gb10_boundary_and_grad_audit.json (13.93% kernel router flips vs 13.09% upstream PyTorch BF16 reduction-order noise floor, 0.9951x grad norm, 0.055% loss diff)."
-limitations: "1) Official sweep measured on 1x NVIDIA H200 (141 GB) for inkling2-mini-sft-lora-1gpu (10 distinct shapes: 9 comparable + 32k capacity unlock); multi-GPU EP4 (inkling2-small-sft-lora-ep4) was not swept due to single-GPU budget, though all fused kernels are per-rank local ops. 2) KV-cache decode runs eager attention. The 5090 short-convolution comparison is component-level only. The revised code has no new H200 sweep. 3) 64k and 128k long-context points were not included because inkling2-mini-sft-lora-1gpu defines the standard 1k..32k sweep."
+notes: "The unchanged Halo driver measured every point at 444d1b625cd6. The single-point command checks the change quickly. See competition/artifacts/hb_h200 for the complete run and audit."
+limitations: "Single GPU and BF16 attention LoRA. The plan trades higher activation memory for throughput. Peak allocation can vary with the plan. The largest absolute step-one gradient norm change was +4.46% at 16384x1. The 32K result covers capacity because the base exhausted memory."
 extra:
   model: "thinkingmachines/Inkling-2-Mini"
   reference_row: "inkling2-mini-sft-lora-1gpu"
-  measured_commit: "2f2609e023fb"
-  brev_check: "Brev H200, db5cca3f vs 8d76a665, separate Hopper 1.3.0 containers with independent scratch roots and a shared download cache. A separate 8k × 1 check on the Brev H200 measured 2,723.4 → 5,618.9 tokens/s/GPU and 84.2 → 64.0 GiB. The reference kit, data and batch hashes matched. These two single launches include startup effects. First loss 1.079123 to 1.079276, last loss 0.926628 to 0.926881. The training launches took 143.2 and 97.5 seconds. This check is separate from the official result block."
+  measured_commit: "444d1b625cd669d49041e44d35c7d090936c63cc"
+  brev_check: "The complete reference run used the stock Halo Hopper 1.3.0 image. Short pilots and paired gradient diagnostics were separate."
+
+  repeat_diagnostics: "The slowest candidate / fastest base comparison across the same nine points gives 2.932895x. Largest absolute difference in mean loss was 0.443%."
