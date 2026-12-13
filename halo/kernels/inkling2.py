@@ -1454,6 +1454,8 @@ def _dual_rmsnorm_cat_fwd_kernel(
     rstd_h_ptr,
     rstd_m_ptr,
     n_rows,
+    stride_h,
+    stride_m,
     hidden,
     eps,
     BLOCK_H: tl.constexpr,
@@ -1463,8 +1465,8 @@ def _dual_rmsnorm_cat_fwd_kernel(
     cols = tl.arange(0, BLOCK_H)
     mask = cols < hidden
 
-    h = tl.load(h_ptr + row * hidden + cols, mask=mask, other=0.0).to(tl.float32)
-    m = tl.load(m_ptr + row * hidden + cols, mask=mask, other=0.0).to(tl.float32)
+    h = tl.load(h_ptr + row * stride_h + cols, mask=mask, other=0.0).to(tl.float32)
+    m = tl.load(m_ptr + row * stride_m + cols, mask=mask, other=0.0).to(tl.float32)
     rstd_h = tl.rsqrt(tl.sum(h * h, axis=0) / hidden + eps)
     rstd_m = tl.rsqrt(tl.sum(m * m, axis=0) / hidden + eps)
     tl.store(rstd_h_ptr + row, rstd_h)
@@ -1485,6 +1487,8 @@ def _dual_rmsnorm_cat_bwd_kernel(
     dh_ptr,
     dm_ptr,
     n_rows,
+    stride_h,
+    stride_m,
     hidden,
     BLOCK_H: tl.constexpr,
 ):
@@ -1493,8 +1497,8 @@ def _dual_rmsnorm_cat_bwd_kernel(
     cols = tl.arange(0, BLOCK_H)
     mask = cols < hidden
 
-    h = tl.load(h_ptr + row * hidden + cols, mask=mask, other=0.0).to(tl.float32)
-    m = tl.load(m_ptr + row * hidden + cols, mask=mask, other=0.0).to(tl.float32)
+    h = tl.load(h_ptr + row * stride_h + cols, mask=mask, other=0.0).to(tl.float32)
+    m = tl.load(m_ptr + row * stride_m + cols, mask=mask, other=0.0).to(tl.float32)
     rstd_h = tl.load(rstd_h_ptr + row)
     rstd_m = tl.load(rstd_m_ptr + row)
 
@@ -1511,14 +1515,19 @@ def _dual_rmsnorm_cat_bwd_kernel(
     tl.store(dm_ptr + row * hidden + cols, dm.to(dm_ptr.dtype.element_ty), mask=mask)
 
 
+def _gate_rows(x):
+    # Loop messages are unbound views of [batch, time, four, width].
+    return (x if x.stride(-1) == 1 else x.contiguous()).reshape(-1, x.shape[-1])
+
+
 class _FusedDualRMSNormCat(torch.autograd.Function):
     @staticmethod
     def forward(ctx, hidden: torch.Tensor, message: torch.Tensor, eps: float, out_dtype: torch.dtype) -> torch.Tensor:
         shape = hidden.shape
         h_dim = shape[-1]
         n_rows = hidden.numel() // h_dim
-        h2 = hidden.contiguous().view(n_rows, h_dim)
-        m2 = message.contiguous().view(n_rows, h_dim)
+        h2 = _gate_rows(hidden)
+        m2 = _gate_rows(message)
         out = torch.empty((n_rows, 2 * h_dim), device=h2.device, dtype=out_dtype)
         rstd_h = torch.empty((n_rows,), device=h2.device, dtype=torch.float32)
         rstd_m = torch.empty((n_rows,), device=h2.device, dtype=torch.float32)
@@ -1531,6 +1540,8 @@ class _FusedDualRMSNormCat(torch.autograd.Function):
             rstd_h,
             rstd_m,
             n_rows,
+            h2.stride(0),
+            m2.stride(0),
             h_dim,
             float(eps),
             BLOCK_H=block_h,
@@ -1546,8 +1557,8 @@ class _FusedDualRMSNormCat(torch.autograd.Function):
         h2, m2, rstd_h, rstd_m = ctx.saved_tensors
         n_rows, h_dim = h2.shape
         dout = grad_out.contiguous().view(n_rows, 2 * h_dim)
-        dh = torch.empty_like(h2)
-        dm = torch.empty_like(m2)
+        dh = torch.empty_like(h2, memory_format=torch.contiguous_format)
+        dm = torch.empty_like(m2, memory_format=torch.contiguous_format)
         block_h = max(64, triton.next_power_of_2(h_dim))
         _dual_rmsnorm_cat_bwd_kernel[(n_rows,)](
             h2,
@@ -1558,6 +1569,8 @@ class _FusedDualRMSNormCat(torch.autograd.Function):
             dh,
             dm,
             n_rows,
+            h2.stride(0),
+            m2.stride(0),
             h_dim,
             BLOCK_H=block_h,
             num_warps=8 if block_h >= 1024 else 4,
@@ -1578,26 +1591,45 @@ def fused_dual_rms_norm_cat(
 
 
 @triton.jit(do_not_specialize=["n_elements"])
-def _tanh_blend_fwd_kernel(f_ptr, m_ptr, h_ptr, msg_ptr, out_ptr, n_elements, BLOCK: tl.constexpr):
-    idx = tl.program_id(0).to(tl.int64) * BLOCK + tl.arange(0, BLOCK)
-    mask = idx < n_elements
-    f = tanh(tl.load(f_ptr + idx, mask=mask, other=0.0).to(tl.float32))
-    m = tanh(tl.load(m_ptr + idx, mask=mask, other=0.0).to(tl.float32))
-    h = tl.load(h_ptr + idx, mask=mask, other=0.0).to(tl.float32)
-    msg = tl.load(msg_ptr + idx, mask=mask, other=0.0).to(tl.float32)
-    tl.store(out_ptr + idx, (1.0 - f) * h + m * msg, mask=mask)
-
-
-@triton.jit(do_not_specialize=["n_elements"])
-def _tanh_blend_bwd_kernel(
-    f_ptr, m_ptr, h_ptr, msg_ptr, dout_ptr, df_ptr, dm_ptr, dh_ptr, dmsg_ptr, n_elements, BLOCK: tl.constexpr
+def _tanh_blend_fwd_kernel(
+    f_ptr, m_ptr, h_ptr, msg_ptr, out_ptr, n_elements, stride_h, stride_m, H: tl.constexpr, BLOCK: tl.constexpr
 ):
     idx = tl.program_id(0).to(tl.int64) * BLOCK + tl.arange(0, BLOCK)
     mask = idx < n_elements
     f = tanh(tl.load(f_ptr + idx, mask=mask, other=0.0).to(tl.float32))
     m = tanh(tl.load(m_ptr + idx, mask=mask, other=0.0).to(tl.float32))
-    h = tl.load(h_ptr + idx, mask=mask, other=0.0).to(tl.float32)
-    msg = tl.load(msg_ptr + idx, mask=mask, other=0.0).to(tl.float32)
+    row = idx // H
+    col = idx - row * H
+    h = tl.load(h_ptr + row * stride_h + col, mask=mask, other=0.0).to(tl.float32)
+    msg = tl.load(msg_ptr + row * stride_m + col, mask=mask, other=0.0).to(tl.float32)
+    tl.store(out_ptr + idx, (1.0 - f) * h + m * msg, mask=mask)
+
+
+@triton.jit(do_not_specialize=["n_elements"])
+def _tanh_blend_bwd_kernel(
+    f_ptr,
+    m_ptr,
+    h_ptr,
+    msg_ptr,
+    dout_ptr,
+    df_ptr,
+    dm_ptr,
+    dh_ptr,
+    dmsg_ptr,
+    n_elements,
+    stride_h,
+    stride_m,
+    H: tl.constexpr,
+    BLOCK: tl.constexpr,
+):
+    idx = tl.program_id(0).to(tl.int64) * BLOCK + tl.arange(0, BLOCK)
+    mask = idx < n_elements
+    f = tanh(tl.load(f_ptr + idx, mask=mask, other=0.0).to(tl.float32))
+    m = tanh(tl.load(m_ptr + idx, mask=mask, other=0.0).to(tl.float32))
+    row = idx // H
+    col = idx - row * H
+    h = tl.load(h_ptr + row * stride_h + col, mask=mask, other=0.0).to(tl.float32)
+    msg = tl.load(msg_ptr + row * stride_m + col, mask=mask, other=0.0).to(tl.float32)
     dout = tl.load(dout_ptr + idx, mask=mask, other=0.0).to(tl.float32)
     tl.store(df_ptr + idx, (-dout * h * (1.0 - f * f)).to(df_ptr.dtype.element_ty), mask=mask)
     tl.store(dm_ptr + idx, (dout * msg * (1.0 - m * m)).to(dm_ptr.dtype.element_ty), mask=mask)
@@ -1610,9 +1642,12 @@ class _FusedTanhMessageBlend(torch.autograd.Function):
     def forward(ctx, f_pre: torch.Tensor, m_pre: torch.Tensor, hidden: torch.Tensor, message: torch.Tensor):
         shape = hidden.shape
         n = hidden.numel()
-        fp, mp, h, msg = f_pre.contiguous(), m_pre.contiguous(), hidden.contiguous(), message.contiguous()
+        fp, mp, h, msg = f_pre.contiguous(), m_pre.contiguous(), _gate_rows(hidden), _gate_rows(message)
         out = torch.empty(shape, device=h.device, dtype=torch.float32)
-        _tanh_blend_fwd_kernel[(triton.cdiv(n, 1024),)](fp, mp, h, msg, out, n, BLOCK=1024)
+        _tanh_blend_fwd_kernel[(triton.cdiv(n, 1024),)](
+            fp, mp, h, msg, out, n, h.stride(0), msg.stride(0), h.shape[-1], BLOCK=1024
+        )
+        ctx.shape = shape
         ctx.save_for_backward(fp, mp, h, msg)
         return out
 
@@ -1622,8 +1657,10 @@ class _FusedTanhMessageBlend(torch.autograd.Function):
         fp, mp, h, msg = ctx.saved_tensors
         n = h.numel()
         dout = grad_out.contiguous()
-        df, dm, dh, dmsg = torch.empty_like(fp), torch.empty_like(mp), torch.empty_like(h), torch.empty_like(msg)
-        _tanh_blend_bwd_kernel[(triton.cdiv(n, 1024),)](fp, mp, h, msg, dout, df, dm, dh, dmsg, n, BLOCK=1024)
+        df, dm, dh, dmsg = torch.empty_like(fp), torch.empty_like(mp), h.new_empty(ctx.shape), msg.new_empty(ctx.shape)
+        _tanh_blend_bwd_kernel[(triton.cdiv(n, 1024),)](
+            fp, mp, h, msg, dout, df, dm, dh, dmsg, n, h.stride(0), msg.stride(0), h.shape[-1], BLOCK=1024
+        )
         return df, dm, dh, dmsg
 
 

@@ -298,7 +298,7 @@ def test_message_gate() -> dict:
     t, h = 8192, 2304
     torch.manual_seed(20)
     hidden = torch.randn(1, t, h, device=DEV, dtype=torch.float32, requires_grad=True)
-    msg = torch.randn(1, t, h, device=DEV, dtype=torch.float32, requires_grad=True)
+    msg = torch.randn(1, t, 4, h, device=DEV, dtype=torch.float32)[:, :, 2].requires_grad_()
     probe_cat = torch.randn(1, t, 2 * h, device=DEV, dtype=torch.bfloat16)
 
     ref_c, ref_cg, ref_cms, _ = _measure_fwd_bwd(
