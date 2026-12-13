@@ -6,6 +6,8 @@ import triton
 import triton.language as tl
 from torch.autograd.function import once_differentiable
 
+from halo.kernels.inkling2_scaled import project
+
 
 @triton.jit
 def _add_low_rank(
@@ -47,7 +49,7 @@ class InklingLoRA(torch.autograd.Function):
     def forward(ctx, x, w, a, b, scale):
         ctx.shape = x.shape
         x = x.view(-1, w.shape[1])
-        base = F.linear(x, w)
+        base = project(x, w, backward=False)
         z = F.linear(x.to(a.dtype), a)
         ctx.save_for_backward(x, z, w, a, b)
         ctx.scale = scale
@@ -62,7 +64,7 @@ class InklingLoRA(torch.autograd.Function):
         db = v.T @ z
         dz = v @ b
         da = dz.T @ x.to(a.dtype)
-        dx = d @ w
+        dx = project(d, w, backward=True)
         # The original autograd path casts each input gradient to BF16 before the sum.
         dx = _add(dx, dz, a, 1, True)
         return dx.view(ctx.shape), None, da, db, None

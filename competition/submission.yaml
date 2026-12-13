@@ -143,6 +143,7 @@ partner:
 final_review: false
 trajectories: []
 builds_on:
+  - "Newjordan, Inkling H200 (https://github.com/newjordan/halo/blob/dbf7de10eb0229553a602025ebcbf5b490d199c8/competition/SUBMISSION.md). Idea credit for FP8 frozen projections. Our separate implementation tests the forward and input derivative independently. The recorded BF16 result predates these switches."
   - "AdelZakirov team, Inkling-2-Mini LoRA SFT 4x faster (https://huggingface.co/spaces/pilgrim008/inkling-2-mini-lora-sft-4x-faster). Public ideas include adaptive checkpointing, decoder graphs, attention replay, relative bias rematerialization, splitting distant keys, rebuilding messages and differentiating routing weights inside SwiGLU. Implemented independently."
   - "FlashAttention-3 on Hopper (https://github.com/Dao-AILab/flash-attention) for shifted causal attention outside the learned band."
   - "whitecircle/halo (Halo 1.3.0 training framework, reference benchmark kit, and Inkling 2 model integration)"

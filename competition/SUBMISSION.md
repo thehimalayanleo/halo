@@ -26,6 +26,8 @@ env HALO_INKLING2_RETENTION=1 HALO_INKLING2_GRAPH=1 HALO_INKLING2_ATTENTION_REPL
 
 Built on White Circle Halo, Thinking Machines Inkling-2-Mini, UltraChat, FlashAttention-3 and Liger. [AdelZakirov’s team](https://huggingface.co/spaces/pilgrim008/inkling-2-mini-lora-sft-4x-faster) published the checkpoint scheduling, graph capture, attention replay, distant-key split, bias rematerialization, message replay and SwiGLU routing derivative ideas. We implemented these independently and used two-call exchanges inspired by our Humming Bird selection work.
 
+The optional FP8 projection experiments credit [Newjordan](https://github.com/newjordan/halo/blob/dbf7de10eb0229553a602025ebcbf5b490d199c8/competition/SUBMISSION.md) for the concept. Our own implementation can enable the frozen input gradient separately. Neither switch contributed to the result above.
+
 ## Acknowledgment
 
 - Rules read and accepted by: @thehimalayanleo, 2026-12-01
