@@ -26,6 +26,7 @@ from halo.kernels.inkling2 import (
     softcapped_swiglu_eager,
 )
 from halo.kernels.inkling2_attention import fused_relative_sink_flash_attention
+from halo.kernels.inkling2_lora import InklingLoRA
 from halo.models.attention import inkling2_relative_flex as flex_mod
 from halo.models.families.inkling2 import _ChunkedSoftcapLinearCE, apply_inkling2_patches
 from tests.common.harness import gpu_test_main, record_check
@@ -121,6 +122,23 @@ def _measure_fwd_bwd(fn, inputs, probe, iters: int = 20):
         ms,
         peak_mb,
     )
+
+
+def test_lora_update() -> dict:
+    torch.manual_seed(960)
+    for width in (384, 1024, 3072):
+        x = torch.randn(2, 512, 2304, device=DEV, dtype=torch.bfloat16, requires_grad=True)
+        w = torch.randn(width, 2304, device=DEV, dtype=torch.bfloat16) * 0.02
+        a = (torch.randn(16, 2304, device=DEV) * 0.01).requires_grad_()
+        b = (torch.randn(width, 16, device=DEV) * 0.01).requires_grad_()
+        ref = (F.linear(x, w) + 2 * F.linear(F.linear(x.float(), a), b)).bfloat16()
+        y = InklingLoRA.apply(x, w, a, b, 2.0)
+        dy = torch.randn_like(y)
+        torch.testing.assert_close(y, ref, atol=0, rtol=0)
+        torch.testing.assert_close(
+            torch.autograd.grad(y, (x, a, b), dy), torch.autograd.grad(ref, (x, a, b), dy), atol=0, rtol=0
+        )
+    return {"name": "lora_update"}
 
 
 def test_frozen_norm() -> dict:
@@ -657,6 +675,7 @@ def run(ctx) -> dict:
         torch.cuda.empty_cache()
         record_check(checks, name, lambda: results.append(fn()))
 
+    _run_case("lora_update", test_lora_update)
     _run_case("frozen_norm", test_frozen_norm)
     _run_case("softcapped_swiglu", test_softcapped_swiglu)
     _run_case("block_attention_residual", test_block_attention_residual)

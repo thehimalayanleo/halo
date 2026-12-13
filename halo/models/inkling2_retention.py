@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from bisect import bisect_right
 from contextlib import contextmanager
+from functools import partial
 from itertools import combinations
 from statistics import median
 
@@ -12,10 +13,12 @@ import torch
 from transformers.modeling_outputs import MoeModelOutputWithPast
 
 from halo.env import env_flag
+from halo.kernels.inkling2_lora import InklingLoRA
 from halo.runtime.ranks import get_global_world_size
 
 logger = logging.getLogger(__name__)
 _ENABLED = env_flag("HALO_INKLING2_RETENTION", False)
+_LORA = env_flag("HALO_INKLING2_LORA", False)
 _GRAPH = env_flag("HALO_INKLING2_GRAPH", False)
 
 
@@ -54,11 +57,79 @@ def choose_calls(cost, benefit, budget):
         budget += refund
 
 
+def _projection(module, original, x, *args, **kwargs):
+    """Only plain PEFT linear layers without dropout, variants, biases, or child hooks."""
+    if (
+        args
+        or kwargs
+        or not x.is_cuda
+        or not x.is_contiguous()
+        or x.dtype != torch.bfloat16
+        or torch.is_autocast_enabled("cuda")
+        or not module.training
+        or module.disable_adapters
+        or module.merged
+        or len(module.active_adapters) != 1
+        or not module.cast_input_dtype_enabled
+    ):
+        return original(x, *args, **kwargs)
+    name = module.active_adapters[0]
+    if (
+        name not in module.lora_A
+        or name in module.lora_variant
+        or type(module.lora_dropout[name]) is not torch.nn.Identity
+    ):
+        return original(x)
+    base, left, right = module.base_layer, module.lora_A[name], module.lora_B[name]
+    if any(
+        type(m) is not torch.nn.Linear
+        or m.bias is not None
+        or m._forward_hooks
+        or m._forward_pre_hooks
+        or m._backward_hooks
+        for m in (base, left, right)
+    ):
+        return original(x)
+    w, a, b = base.weight, left.weight, right.weight
+    n, h = w.shape
+    if (
+        w.requires_grad
+        or w.dtype != x.dtype
+        or a.dtype != torch.float32
+        or b.dtype != torch.float32
+        or a.shape != (16, h)
+        or b.shape != (n, 16)
+        or not a.is_contiguous()
+        or not b.is_contiguous()
+        or h % 128
+        or n % 128
+        or x.shape[-1] != h
+        or not x.numel()
+        or x.numel() // h % 64
+        or module.scaling[name] != 2.0
+    ):
+        return original(x)
+    return InklingLoRA.apply(x, w, a, b, 2.0)
+
+
 @contextmanager
 def _schedule(layers, run):
     originals = []
+    wrapped = []
     try:
         for layer in layers:
+            if _LORA and hasattr(layer, "self_attn"):
+                attn = layer.self_attn
+                for attr in ("q_proj", "k_proj", "v_proj", "o_proj", "relative_position_bias"):
+                    m = getattr(getattr(attn, attr, None), "linear", None)
+                    if (
+                        type(m).__module__ == "peft.tuners.lora.layer"
+                        and type(m).__name__ == "Linear"
+                        and "forward" not in vars(m)
+                        and hasattr(m, "cast_input_dtype_enabled")
+                    ):
+                        wrapped.append(m)
+                        m.forward = partial(_projection, m, m.forward)
             inner = layer._gradient_checkpointing_func
             originals.append((layer, inner))
 
@@ -68,6 +139,8 @@ def _schedule(layers, run):
             layer._gradient_checkpointing_func = invoke
         yield
     finally:
+        for m in wrapped:
+            del m.forward
         for layer, inner in originals:
             layer._gradient_checkpointing_func = inner
 
