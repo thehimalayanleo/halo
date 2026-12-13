@@ -612,6 +612,68 @@ def _attnres_bwd_dq_kernel(
     )
 
 
+# The projection of the RMSNorm gradient onto its input is already known.
+# logits = r * scale * (query @ x), dw = r * (dout @ x).
+# Thus the radial coefficient is r**2 * sum(w * dw + dz * logits) / hidden.
+_REUSE_DOTS = env_flag("HALO_INKLING2_REUSE_DOTS", False)
+
+
+@triton.jit
+def _coeff(W, DW, L, R, DZ, C, T: tl.constexpr, Q: tl.constexpr, B: tl.constexpr, M: tl.constexpr, H: tl.constexpr):
+    row = tl.program_id(0)
+    i, m = tl.arange(0, B), tl.arange(0, M)
+    ind = (row * T + i[:, None]) * Q + m[None, :]
+    valid = (i[:, None] < T) & (m[None, :] < Q)
+    w = tl.load(W + ind, valid, 0.0)
+    dw = tl.load(DW + ind, valid, 0.0)
+    logits = tl.load(L + ind, valid, 0.0)
+    dz = w * (dw - tl.sum(w * dw, 0)[None, :])
+    tl.store(DZ + ind, dz, valid)
+    r = tl.load(R + row * T + i, i < T, 0.0)
+    c = r * r * tl.sum(w * dw + dz * logits, 1) / H
+    tl.store(C + row * T + i, c, i < T)
+
+
+@triton.jit
+def _res_dx(
+    X,
+    P,
+    U,
+    W,
+    DZ,
+    R,
+    C,
+    DY,
+    DX,
+    DP,
+    scale,
+    T: tl.constexpr,
+    Q: tl.constexpr,
+    M: tl.constexpr,
+    H: tl.constexpr,
+    B: tl.constexpr,
+):
+    z = tl.program_id(0).to(tl.int64)
+    row = z // T
+    block = z % T
+    j = tl.program_id(1) * B + tl.arange(0, B)
+    m = tl.arange(0, M)
+    a = tl.load(W + z * Q + m, m < Q, 0.0)
+    b = tl.load(DZ + z * Q + m, m < Q, 0.0) * scale
+    r, c = tl.load(R + z), tl.load(C + z)
+    valid = (m[:, None] < Q) & (j[None, :] < H)
+    do = tl.load(DY + (row * Q + m[:, None]) * H + j[None, :], valid, 0.0)
+    u = tl.load(U + m[:, None] * H + j[None, :], valid, 0.0)
+    dy = tl.sum(a[:, None] * do + b[:, None] * u, 0)
+    if block == T - 1:
+        v = tl.load(P + row * H + j, j < H, 0.0).to(tl.float32)
+        tl.store(DP + row * H + j, r * dy - c * v, j < H)
+    else:
+        i = (row * (T - 1) + block) * H + j
+        v = tl.load(X + i, j < H, 0.0).to(tl.float32)
+        tl.store(DX + i, r * dy - c * v, j < H)
+
+
 class _FusedBlockAttentionResidual(torch.autograd.Function):
     @staticmethod
     def forward(
@@ -690,7 +752,8 @@ class _FusedBlockAttentionResidual(torch.autograd.Function):
             num_warps=warps,
         )
 
-        ctx.save_for_backward(blocks_3d, partial_2d, queries_2d, rstd, weights)
+        reuse = _REUSE_DOTS and hidden == 2304 and not queries.requires_grad and num_queries in (1, 4)
+        ctx.save_for_backward(blocks_3d, partial_2d, queries_2d, rstd, weights, logits if reuse else None)
         ctx.block_shape = block_states.shape
         ctx.partial_shape = partial_block_states.shape
         ctx.query_shape = queries.shape
@@ -701,7 +764,7 @@ class _FusedBlockAttentionResidual(torch.autograd.Function):
     @staticmethod
     @once_differentiable
     def backward(ctx, grad_out: torch.Tensor):
-        blocks_3d, partial_2d, queries_2d, rstd, weights = ctx.saved_tensors
+        blocks_3d, partial_2d, queries_2d, rstd, weights, logits = ctx.saved_tensors
         n_rows, n_blocks, hidden = blocks_3d.shape
         num_queries = queries_2d.shape[0]
         q_pad = triton.next_power_of_2(num_queries)
@@ -735,79 +798,121 @@ class _FusedBlockAttentionResidual(torch.autograd.Function):
             BLOCK_H=block_h,
             num_warps=warps,
         )
-        dz = weights * (dw - (weights * dw).sum(dim=-2, keepdim=True))
+        if logits is not None:
+            tile = 1024 if num_queries == 1 else 512
 
-        dblocks = torch.empty_like(blocks_3d)
-        dpartial = torch.empty_like(partial_2d)
-        if num_queries == 1 and hidden <= 4096:
-            single_block = max(64, triton.next_power_of_2(hidden))
-            _attnres_bwd_dx_1q_single_kernel[(n_rows, total_blocks)](
+            dz = torch.empty_like(weights)
+            coeff = torch.empty_like(rstd)
+            _coeff[(n_rows,)](
+                weights,
+                dw,
+                logits,
+                rstd,
+                dz,
+                coeff,
+                total_blocks,
+                num_queries,
+                triton.next_power_of_2(total_blocks),
+                q_pad,
+                hidden,
+                num_warps=1,
+            )
+            dblocks = torch.empty_like(blocks_3d)
+            dpartial = torch.empty_like(partial_2d)
+            _res_dx[(n_rows * total_blocks, triton.cdiv(hidden, tile))](
                 blocks_3d,
                 partial_2d,
                 queries_2d,
-                rstd,
                 weights,
                 dz,
+                rstd,
+                coeff,
                 dout,
                 dblocks,
                 dpartial,
-                n_rows,
-                n_blocks,
-                hidden,
-                blocks_3d.stride(0),
-                blocks_3d.stride(1),
-                partial_2d.stride(0),
-                rstd.stride(0),
-                rstd.stride(1),
-                weights.stride(0),
-                weights.stride(1),
-                dz.stride(0),
-                dz.stride(1),
-                dout.stride(0),
-                dblocks.stride(0),
-                dblocks.stride(1),
-                dpartial.stride(0),
                 ctx.scale,
-                BLOCK_H=single_block,
-                num_warps=8 if single_block >= 1024 else 4,
+                total_blocks,
+                num_queries,
+                q_pad,
+                hidden,
+                tile,
+                num_warps=4,
             )
+
         else:
-            _attnres_bwd_dx_kernel[(n_rows, total_blocks)](
-                blocks_3d,
-                partial_2d,
-                queries_2d,
-                rstd,
-                weights,
-                dz,
-                dout,
-                dblocks,
-                dpartial,
-                n_rows,
-                n_blocks,
-                hidden,
-                blocks_3d.stride(0),
-                blocks_3d.stride(1),
-                partial_2d.stride(0),
-                queries_2d.stride(0),
-                rstd.stride(0),
-                rstd.stride(1),
-                weights.stride(0),
-                weights.stride(1),
-                weights.stride(2),
-                dz.stride(0),
-                dz.stride(1),
-                dz.stride(2),
-                dout.stride(0),
-                dout.stride(1),
-                dblocks.stride(0),
-                dblocks.stride(1),
-                dpartial.stride(0),
-                ctx.scale,
-                NUM_QUERIES=num_queries,
-                Q_PAD=q_pad,
-                BLOCK_H=block_h,
-                num_warps=warps,
-            )
+            dz = weights * (dw - (weights * dw).sum(dim=-2, keepdim=True))
+
+            dblocks = torch.empty_like(blocks_3d)
+            dpartial = torch.empty_like(partial_2d)
+            if num_queries == 1 and hidden <= 4096:
+                single_block = max(64, triton.next_power_of_2(hidden))
+                _attnres_bwd_dx_1q_single_kernel[(n_rows, total_blocks)](
+                    blocks_3d,
+                    partial_2d,
+                    queries_2d,
+                    rstd,
+                    weights,
+                    dz,
+                    dout,
+                    dblocks,
+                    dpartial,
+                    n_rows,
+                    n_blocks,
+                    hidden,
+                    blocks_3d.stride(0),
+                    blocks_3d.stride(1),
+                    partial_2d.stride(0),
+                    rstd.stride(0),
+                    rstd.stride(1),
+                    weights.stride(0),
+                    weights.stride(1),
+                    dz.stride(0),
+                    dz.stride(1),
+                    dout.stride(0),
+                    dblocks.stride(0),
+                    dblocks.stride(1),
+                    dpartial.stride(0),
+                    ctx.scale,
+                    BLOCK_H=single_block,
+                    num_warps=8 if single_block >= 1024 else 4,
+                )
+            else:
+                _attnres_bwd_dx_kernel[(n_rows, total_blocks)](
+                    blocks_3d,
+                    partial_2d,
+                    queries_2d,
+                    rstd,
+                    weights,
+                    dz,
+                    dout,
+                    dblocks,
+                    dpartial,
+                    n_rows,
+                    n_blocks,
+                    hidden,
+                    blocks_3d.stride(0),
+                    blocks_3d.stride(1),
+                    partial_2d.stride(0),
+                    queries_2d.stride(0),
+                    rstd.stride(0),
+                    rstd.stride(1),
+                    weights.stride(0),
+                    weights.stride(1),
+                    weights.stride(2),
+                    dz.stride(0),
+                    dz.stride(1),
+                    dz.stride(2),
+                    dout.stride(0),
+                    dout.stride(1),
+                    dblocks.stride(0),
+                    dblocks.stride(1),
+                    dpartial.stride(0),
+                    ctx.scale,
+                    NUM_QUERIES=num_queries,
+                    Q_PAD=q_pad,
+                    BLOCK_H=block_h,
+                    num_warps=warps,
+                )
 
         dqueries = None
         if ctx.needs_input_grad[2]:
