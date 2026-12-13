@@ -159,6 +159,10 @@ that lists it; its `compute`, `routing`, `grad_sync` and `balancing_bias` module
 from inside `expert_parallel/`, and everything else reaches them through layer instances
 (`named_ep_layers`).
 
+Inkling and Qwen3 MoE use `FrozenExpertReplayMixin` (`frozen_replay`) for deterministic, frozen BF16
+experts on one GPU. A reentrant checkpoint can retain the local derivative graph for one invocation
+if the device has enough free memory. Other calls follow the layer's normal recomputation path.
+
 `halo/model_loading/parallel/` sits above all four: `load_distributed_model` picks the per-mode loader
 off a `ParallelismConfig`, so it is the one place that reaches into every implementation, and the rest
 of `halo/model_loading/` stays sharding-agnostic. The collective checkpoint half, `halo/checkpoint/parallel/`

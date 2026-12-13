@@ -51,3 +51,7 @@ cd "$d" && python verify.py
 ```
 
 The final command audits the archived JSON on CPU. The fresh block measurements are in the scratch directory.
+
+## Full model on H200
+
+The [two-shape comparison](h200/README.md) measured 20.25 GiB less peak memory at 8K and 6.98 GiB less at 16K. All recorded losses and gradient norms matched at both shapes.

@@ -1,0 +1,17 @@
+Original lean test summary
+SKIPPED [3] tests/common/tokenizers.py:47: tokenizer unsloth/gpt-oss-20b-BF16 is not in the local HF cache
+SKIPPED [1] tests/common/tokenizers.py:47: tokenizer Qwen/Qwen3-0.6B is not in the local HF cache
+FAILED tests/cpu/conventions/test_import_layering.py::test_every_module_has_a_place_in_the_table
+FAILED tests/cpu/conventions/test_import_layering.py::test_imports_follow_the_layer_table
+2 failed, 896 passed, 4 skipped, 41 warnings, 4158 subtests passed in 547.62s (0:09:07)
+
+Import and documentation checks on the full-sweep branch
+39 passed, 897 subtests passed in 5.29s
+
+Lean rerun after registering the module
+All checks passed!
+Running 902 items in this shard
+=========================== short test summary info ============================
+SKIPPED [3] tests/common/tokenizers.py:47: tokenizer unsloth/gpt-oss-20b-BF16 is not in the local HF cache
+SKIPPED [1] tests/common/tokenizers.py:47: tokenizer Qwen/Qwen3-0.6B is not in the local HF cache
+898 passed, 4 skipped, 41 warnings, 4158 subtests passed in 551.48s (0:09:11)
