@@ -1,0 +1,175 @@
+{
+  "gpu": "NVIDIA H200",
+  "checks": {
+    "lora_update": true,
+    "frozen_norm": true,
+    "softcapped_swiglu": true,
+    "block_attention_residual": true,
+    "short_conv": true,
+    "dynamic_short_conv": true,
+    "message_gate": true,
+    "l2_clip": true,
+    "relative_sink_flash_attention": true,
+    "fused_causal_lm_head": true,
+    "chunked_lm_head_boundary": true,
+    "frozen_causal_lm_head": true,
+    "frozen_boundary": true
+  },
+  "kernels": [
+    {
+      "name": "lora_update"
+    },
+    {
+      "name": "frozen_norm"
+    },
+    {
+      "name": "softcapped_swiglu_32768x1024_bf16",
+      "eager_ms": 2.274,
+      "triton_ms": 0.335,
+      "speedup": 6.79,
+      "eager_peak_mb": 1140.9,
+      "triton_peak_mb": 67.1,
+      "mem_reduction_x": 17.0
+    },
+    {
+      "name": "block_attn_residual_T4096_B4_H2304_Q4",
+      "eager_ms": 2.985,
+      "triton_ms": 1.869,
+      "speedup": 1.6,
+      "eager_peak_mb": 1019.2,
+      "triton_peak_mb": 154.4
+    },
+    {
+      "name": "short_conv_packed_H2304_K4",
+      "eager_ms": 1.78,
+      "triton_ms": 0.324,
+      "speedup": 5.49,
+      "eager_peak_mb": 613.5,
+      "triton_peak_mb": 21.3
+    },
+    {
+      "name": "dynamic_short_conv_packed_T4096_H1024_K4",
+      "eager_ms": 0.947,
+      "triton_ms": 0.324,
+      "speedup": 2.92,
+      "eager_peak_mb": 276.3,
+      "triton_peak_mb": 9.4
+    },
+    {
+      "name": "tanh_blend_and_sigmoid_mul_T8192",
+      "tanh_blend_eager_ms": 0.814,
+      "tanh_blend_triton_ms": 0.436,
+      "tanh_blend_speedup": 1.87,
+      "tanh_blend_eager_mb": 226.5,
+      "tanh_blend_triton_mb": 75.5,
+      "sigmoid_mul_eager_ms": 0.797,
+      "sigmoid_mul_triton_ms": 0.347,
+      "sigmoid_mul_speedup": 2.29
+    },
+    {
+      "name": "l2_clip",
+      "q_scaled_l2_clip_8192_D128": {
+        "eager_ms": 1.286,
+        "triton_ms": 0.349,
+        "speedup": 3.68,
+        "eager_mb": 456.9,
+        "triton_mb": 50.3
+      },
+      "k_l2_clip_8192_D128": {
+        "eager_ms": 0.378,
+        "triton_ms": 0.258,
+        "speedup": 1.46,
+        "eager_mb": 118.8,
+        "triton_mb": 16.8
+      },
+      "rel_scaled_l2_clip_8192_D16": {
+        "eager_ms": 0.425,
+        "triton_ms": 0.304,
+        "speedup": 1.4,
+        "eager_mb": 69.2,
+        "triton_mb": 6.3
+      }
+    },
+    {
+      "name": "relative_sink_flash_attention",
+      "mini_sliding_1024": {
+        "flex_ms": 2.035,
+        "triton_ms": 0.665,
+        "speedup": 3.06,
+        "flex_mb": 107.1,
+        "triton_mb": 33.9
+      },
+      "mini_sliding_8192": {
+        "flex_ms": 9.588,
+        "triton_ms": 5.173,
+        "speedup": 1.85,
+        "flex_mb": 856.4,
+        "triton_mb": 270.8
+      },
+      "mini_full_8192": {
+        "flex_ms": 29.585,
+        "triton_ms": 9.887,
+        "speedup": 2.99,
+        "flex_mb": 856.4,
+        "triton_mb": 270.8
+      }
+    },
+    {
+      "name": "fused_causal_lm_head",
+      "inkling2_loop_text": {
+        "loss_diff": 0.0,
+        "acc_diff": 0.0,
+        "worst_grad_rel": 0.019065
+      },
+      "inkling2_loop_vlm": {
+        "loss_diff": 0.0,
+        "acc_diff": 0.0,
+        "worst_grad_rel": 0.014254
+      }
+    },
+    {
+      "name": "chunked_lm_head_boundary",
+      "2047": {
+        "loss_rel": 0.0,
+        "dh_rel": 0.0,
+        "dw_rel": 3e-06,
+        "correct_count_exact": true
+      },
+      "2048": {
+        "loss_rel": 0.0,
+        "dh_rel": 3e-05,
+        "dw_rel": 1.8e-05,
+        "correct_count_exact": true
+      },
+      "2049": {
+        "loss_rel": 0.0,
+        "dh_rel": 5e-06,
+        "dw_rel": 0.000466,
+        "correct_count_exact": true
+      }
+    },
+    {
+      "name": "frozen_causal_lm_head",
+      "inkling2_loop_text": {
+        "loss_diff": 1e-06,
+        "acc_diff": 0.0,
+        "worst_grad_rel": 0.019065
+      },
+      "inkling2_loop_vlm": {
+        "loss_diff": 0.0,
+        "acc_diff": 0.0,
+        "worst_grad_rel": 0.014254
+      }
+    },
+    {
+      "name": "frozen_boundary",
+      "dh_rel": {
+        "0": 0.0,
+        "1": 0.0,
+        "2047": 2.4094193577184342e-05,
+        "2048": 2.922172461694572e-05,
+        "2049": 2.6736037398222834e-05
+      }
+    }
+  ]
+}
