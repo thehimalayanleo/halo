@@ -1,4 +1,4 @@
-"""A frozen BF16 linear map with a vanilla, rank-16 FP32 LoRA update."""
+"""A frozen BF16 linear map with a vanilla, rank-16 LoRA update."""
 
 import torch
 import torch.nn.functional as F
@@ -28,7 +28,7 @@ def _add_low_rank(
     w = tl.load(W + k[:, None] * N + j[None, :]) if BACK else tl.load(W + j[None, :] * R + k[:, None])
     base = tl.load(Base + offsets)
     v = tl.dot(z, w, input_precision="ieee") * scale
-    if BACK:
+    if BACK or Low.dtype.element_ty == tl.bfloat16:
         v = v.to(Base.dtype.element_ty)
     tl.store(Out + offsets, base + v)
 
@@ -48,7 +48,7 @@ class InklingLoRA(torch.autograd.Function):
         ctx.shape = x.shape
         x = x.view(-1, w.shape[1])
         base = F.linear(x, w)
-        z = F.linear(x.float(), a)
+        z = F.linear(x.to(a.dtype), a)
         ctx.save_for_backward(x, z, w, a, b)
         ctx.scale = scale
         return _add(base, z, b, scale).view(*ctx.shape[:-1], w.shape[0])
@@ -58,10 +58,10 @@ class InklingLoRA(torch.autograd.Function):
     def backward(ctx, d):
         x, z, w, a, b = ctx.saved_tensors
         d = d.reshape(-1, w.shape[0])
-        v = d.float() * ctx.scale
+        v = d.to(b.dtype) * ctx.scale
         db = v.T @ z
         dz = v @ b
-        da = dz.T @ x.float()
+        da = dz.T @ x.to(a.dtype)
         dx = d @ w
         # The original autograd path casts each input gradient to BF16 before the sum.
         dx = _add(dx, dz, a, 1, True)

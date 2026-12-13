@@ -126,18 +126,19 @@ def _measure_fwd_bwd(fn, inputs, probe, iters: int = 20):
 
 def test_lora_update() -> dict:
     torch.manual_seed(960)
-    for width in (384, 1024, 3072):
-        x = torch.randn(2, 512, 2304, device=DEV, dtype=torch.bfloat16, requires_grad=True)
-        w = torch.randn(width, 2304, device=DEV, dtype=torch.bfloat16) * 0.02
-        a = (torch.randn(16, 2304, device=DEV) * 0.01).requires_grad_()
-        b = (torch.randn(width, 16, device=DEV) * 0.01).requires_grad_()
-        ref = (F.linear(x, w) + 2 * F.linear(F.linear(x.float(), a), b)).bfloat16()
-        y = InklingLoRA.apply(x, w, a, b, 2.0)
-        dy = torch.randn_like(y)
-        torch.testing.assert_close(y, ref, atol=0, rtol=0)
-        torch.testing.assert_close(
-            torch.autograd.grad(y, (x, a, b), dy), torch.autograd.grad(ref, (x, a, b), dy), atol=0, rtol=0
-        )
+    for dtype in (torch.float32, torch.bfloat16):
+        for width in (384, 1024, 3072):
+            x = torch.randn(2, 512, 2304, device=DEV, dtype=torch.bfloat16, requires_grad=True)
+            w = torch.randn(width, 2304, device=DEV, dtype=torch.bfloat16) * 0.02
+            a = (torch.randn(16, 2304, device=DEV, dtype=dtype) * 0.01).requires_grad_()
+            b = (torch.randn(width, 16, device=DEV, dtype=dtype) * 0.01).requires_grad_()
+            ref = (F.linear(x, w) + 2 * F.linear(F.linear(x.to(dtype), a), b)).bfloat16()
+            y = InklingLoRA.apply(x, w, a, b, 2.0)
+            dy = torch.randn_like(y)
+            torch.testing.assert_close(y, ref, atol=0, rtol=0)
+            torch.testing.assert_close(
+                torch.autograd.grad(y, (x, a, b), dy), torch.autograd.grad(ref, (x, a, b), dy), atol=0, rtol=0
+            )
     return {"name": "lora_update"}
 
 

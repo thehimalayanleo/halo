@@ -65,7 +65,6 @@ def _projection(module, original, x, *args, **kwargs):
         or not x.is_cuda
         or not x.is_contiguous()
         or x.dtype != torch.bfloat16
-        or torch.is_autocast_enabled("cuda")
         or not module.training
         or module.disable_adapters
         or module.merged
@@ -95,8 +94,9 @@ def _projection(module, original, x, *args, **kwargs):
     if (
         w.requires_grad
         or w.dtype != x.dtype
-        or a.dtype != torch.float32
-        or b.dtype != torch.float32
+        or a.dtype not in (torch.float32, torch.bfloat16)
+        or b.dtype != a.dtype
+        or (torch.is_autocast_enabled("cuda") and not (a.dtype == torch.get_autocast_dtype("cuda") == x.dtype))
         or a.shape != (16, h)
         or b.shape != (n, 16)
         or not a.is_contiguous()
@@ -262,6 +262,15 @@ def training_body(body, inputs):
         result = _graphed(plan, body, inputs)
         if result is not None:
             return result
+    if plan.graph is not None:
+        # A masked or otherwise ineligible batch must not build a second resident tape
+        # alongside the full graph pool. Release it before returning to ordinary execution.
+        if plan.busy:
+            with _schedule(layers, _recompute):
+                return body(**inputs)
+        del body._inkling_plan
+        plan.graph = None
+        return body(**inputs)
     return plan.run(body, layers, inputs)
 
 

@@ -142,7 +142,7 @@ Read from the environment (not the YAML); set in the launch command / `.env`. To
 | `HALO_INKLING2_DISTANT_KEYS` | off | On Hopper with FA3, split unsegmented long full attention at the relative bias boundary. |
 | `HALO_INKLING2_ATTENTION_REPLAY` | off | Retain attention output and log normalizer within a reentrant checkpoint frame for the matching backward pass. |
 | `HALO_INKLING2_RETENTION` | off | Profile Inkling-2-Mini checkpoint costs for single-GPU attention LoRA and retain the highest-value layer calls that fit. |
-| `HALO_INKLING2_LORA` | off | Fuse the vanilla FP32 rank-16 LoRA update and BF16 residual during single-device Inkling checkpoint planning and training. |
+| `HALO_INKLING2_LORA` | off | Fuse the vanilla BF16 or FP32 rank-16 LoRA update and BF16 residual during single-device Inkling checkpoint planning and training. |
 | `HALO_INKLING2_GRAPH` | off | With retention enabled, capture the fixed-shape decoder when every layer fits without checkpointing. |
 | `HALO_INKLING2_KERNELS` | on | `0` disables the fused Triton kernels for Inkling 2 and Inkling-2-Mini (softcapped SwiGLU, streaming attention residuals, short convolutions, message gates, and fused softcapped head loss) and falls back to the eager paths. Read at import. |
 | `HALO_FLA_L2NORM_FIXED_NB` | off | `1` launches FLA's q/k l2norm kernels (gated-delta-rule modules holding `head_k_dim`) with a constant `NB` and drops `NB` from their autotune key, so one compiled kernel and one tuned config serve every row count ([Qwen3.5](../models/qwen3_5.md)). Raises at load where the locked FLA's kernels no longer look like that. Read at load, by `apply_fla_launch_options`. |
