@@ -15,10 +15,13 @@ from torch.nn.attention.flex_attention import AuxRequest, BlockMask, create_bloc
 from transformers.masking_utils import ALL_MASK_ATTENTION_FUNCTIONS, eager_mask, flash_attention_mask
 from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
 
+from halo.env import env_flag
 from halo.kernels.inkling2 import fused_softcapped_swiglu, inkling2_kernels_enabled
 from halo.kernels.inkling2_attention import fused_relative_sink_flash_attention, supports_fused_relative_sink_flash
+from halo.models.gradient_checkpointing import active_recompute_scope
 
 logger = logging.getLogger(__name__)
+_RETAIN_ATTENTION = env_flag("HALO_INKLING2_ATTENTION_REPLAY", False)
 
 INKLING2_RELATIVE_FLEX = "inkling2_relative_flex"
 
@@ -229,6 +232,14 @@ def inkling2_relative_flex_attention(
         raise ValueError(f"{INKLING2_RELATIVE_FLEX} takes a 2D padding mask, got shape {tuple(attention_mask.shape)}.")
     if supports_fused_relative_sink_flash(query, key, attention_mask):
         first_keys = _cached_flash_first_keys(position_ids, sliding_window, batch, length)
+        slot = None
+        scope = active_recompute_scope()
+        if (_RETAIN_ATTENTION and scope is not None and scope.grad_enabled
+                and batch * length <= 24576):
+            # Scope slots separate repeated layers and are consumed by the matching backward pass.
+            store = scope.slot(module, "relative_attention")
+            if not torch.is_grad_enabled() or "forward" in store:
+                slot = store
         out = fused_relative_sink_flash_attention(
             query,
             key,
@@ -238,6 +249,7 @@ def inkling2_relative_flex_attention(
             first_keys,
             scaling,
             sliding_window,
+            slot,
         )
         return out.transpose(1, 2).contiguous(), None
     block_masks = _row_block_masks(position_ids, attention_mask, sliding_window, batch, length)

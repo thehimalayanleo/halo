@@ -540,6 +540,7 @@ class _FusedRelativeSinkFlashAttention(torch.autograd.Function):
         first_keys: torch.Tensor | None,
         scaling: float,
         sliding_window: int | None,
+        slot: dict | None,
     ) -> torch.Tensor:
         batch, num_heads, seq_len, head_dim = query.shape
         num_kv_heads = key.shape[1]
@@ -554,55 +555,61 @@ class _FusedRelativeSinkFlashAttention(torch.autograd.Function):
         has_fk = first_keys is not None
         fk = first_keys.to(torch.int32).contiguous() if has_fk else torch.empty((1, 1), device=q.device, dtype=torch.int32)
 
-        # Store output in `[B, N, H, D]` contiguous layout (viewed as `[B, H, N, D]`), so the caller's
-        # `out.transpose(1, 2).reshape(B, N, -1).contiguous()` is a zero-copy view.
-        out = torch.empty((batch, seq_len, num_heads, head_dim), device=q.device, dtype=q.dtype).transpose(1, 2)
-        lse = torch.empty((batch, num_heads, seq_len), device=q.device, dtype=torch.float32)
+        replay = slot.pop("forward", None) if slot is not None else None
+        if replay is not None:
+            out, lse = replay
+        else:
+            # Store output in `[B, N, H, D]` contiguous layout (viewed as `[B, H, N, D]`), so the caller's
+            # `out.transpose(1, 2).reshape(B, N, -1).contiguous()` is a zero-copy view.
+            out = torch.empty((batch, seq_len, num_heads, head_dim), device=q.device, dtype=q.dtype).transpose(1, 2)
+            lse = torch.empty((batch, num_heads, seq_len), device=q.device, dtype=torch.float32)
 
-        large_smem = _has_large_smem(q.device)
-        block_m, block_n = (128, 128) if (large_smem and seq_len >= 512) else (64, 64)
-        fwd_warps = 8 if block_m == 128 else 4
-        _rel_sink_flash_fwd_kernel[(triton.cdiv(seq_len, block_m), batch * num_heads)](
-            q,
-            k,
-            v,
-            bias,
-            s,
-            fk,
-            out,
-            lse,
-            q.stride(0),
-            q.stride(1),
-            q.stride(2),
-            k.stride(0),
-            k.stride(1),
-            k.stride(2),
-            v.stride(0),
-            v.stride(1),
-            v.stride(2),
-            bias.stride(0),
-            bias.stride(1),
-            bias.stride(2),
-            s.stride(0),
-            s.stride(1),
-            fk.stride(0),
-            out.stride(0),
-            out.stride(1),
-            out.stride(2),
-            num_heads,
-            seq_len,
-            rel_extent,
-            sliding_window if sliding_window is not None else 0,
-            float(scaling),
-            GQA_GROUP=num_heads // num_kv_heads,
-            HAS_WINDOW=sliding_window is not None,
-            HAS_FIRST_KEYS=has_fk,
-            HEAD_DIM=head_dim,
-            BLOCK_M=block_m,
-            BLOCK_N=block_n,
-            num_warps=fwd_warps,
-            num_stages=2,
-        )
+            large_smem = _has_large_smem(q.device)
+            block_m, block_n = (128, 128) if (large_smem and seq_len >= 512) else (64, 64)
+            fwd_warps = 8 if block_m == 128 else 4
+            _rel_sink_flash_fwd_kernel[(triton.cdiv(seq_len, block_m), batch * num_heads)](
+                q,
+                k,
+                v,
+                bias,
+                s,
+                fk,
+                out,
+                lse,
+                q.stride(0),
+                q.stride(1),
+                q.stride(2),
+                k.stride(0),
+                k.stride(1),
+                k.stride(2),
+                v.stride(0),
+                v.stride(1),
+                v.stride(2),
+                bias.stride(0),
+                bias.stride(1),
+                bias.stride(2),
+                s.stride(0),
+                s.stride(1),
+                fk.stride(0),
+                out.stride(0),
+                out.stride(1),
+                out.stride(2),
+                num_heads,
+                seq_len,
+                rel_extent,
+                sliding_window if sliding_window is not None else 0,
+                float(scaling),
+                GQA_GROUP=num_heads // num_kv_heads,
+                HAS_WINDOW=sliding_window is not None,
+                HAS_FIRST_KEYS=has_fk,
+                HEAD_DIM=head_dim,
+                BLOCK_M=block_m,
+                BLOCK_N=block_n,
+                num_warps=fwd_warps,
+                num_stages=2,
+            )
+            if slot is not None:
+                slot["forward"] = (out.detach(), lse)
         ctx.save_for_backward(q, k, v, bias, s, fk, out, lse)
         ctx.has_fk = has_fk
         ctx.scaling = float(scaling)
@@ -807,6 +814,7 @@ class _FusedRelativeSinkFlashAttention(torch.autograd.Function):
             None,
             None,
             None,
+            None,
         )
 
 
@@ -835,8 +843,9 @@ def fused_relative_sink_flash_attention(
     first_keys: torch.Tensor | None,
     scaling: float,
     sliding_window: int | None,
+    slot: dict | None = None,
 ) -> torch.Tensor:
     """Fused causal/sliding/packed FlashAttention with compact relative bias and sinks (`[B, H, N, D]`)."""
     return _FusedRelativeSinkFlashAttention.apply(
-        query, key, value, position_bias, sinks, first_keys, scaling, sliding_window
+        query, key, value, position_bias, sinks, first_keys, scaling, sliding_window, slot
     )
