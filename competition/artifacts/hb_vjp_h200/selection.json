@@ -1,0 +1,101 @@
+{
+  "dots": {
+    "score": 1.0369063213909444,
+    "points": [
+      {
+        "shape": "1024x1",
+        "gain": 1.0310326223492572,
+        "max_relative_loss_delta": 0.0,
+        "min_cosine": 0.9999276995658875,
+        "passed": true
+      },
+      {
+        "shape": "4096x1",
+        "gain": 1.0381813299869653,
+        "max_relative_loss_delta": 0.0,
+        "min_cosine": 0.9999683499336243,
+        "passed": true
+      },
+      {
+        "shape": "8192x1",
+        "gain": 1.0391827542312682,
+        "max_relative_loss_delta": 0.0,
+        "min_cosine": 0.999947726726532,
+        "passed": true
+      },
+      {
+        "shape": "4096x5",
+        "gain": 1.0392512041229724,
+        "max_relative_loss_delta": 0.0,
+        "min_cosine": 0.9999129176139832,
+        "passed": true
+      }
+    ]
+  },
+  "back": {
+    "score": 1.0403962135077425,
+    "points": [
+      {
+        "shape": "1024x1",
+        "gain": 1.0289190621211133,
+        "max_relative_loss_delta": 0.0,
+        "min_cosine": 0.9962793588638306,
+        "passed": true
+      },
+      {
+        "shape": "4096x1",
+        "gain": 1.0449629815973118,
+        "max_relative_loss_delta": 0.0,
+        "min_cosine": 0.9993486404418945,
+        "passed": true
+      },
+      {
+        "shape": "8192x1",
+        "gain": 1.0455967898304763,
+        "max_relative_loss_delta": 0.0,
+        "min_cosine": 0.9984714388847351,
+        "passed": true
+      },
+      {
+        "shape": "4096x5",
+        "gain": 1.0421942954880146,
+        "max_relative_loss_delta": 0.0,
+        "min_cosine": 0.9996340274810791,
+        "passed": true
+      }
+    ]
+  },
+  "both": {
+    "score": 0,
+    "points": [
+      {
+        "shape": "1024x1",
+        "gain": 1.0266070188169107,
+        "max_relative_loss_delta": 0.008955967424520622,
+        "min_cosine": 0.8150542974472046,
+        "passed": false
+      },
+      {
+        "shape": "4096x1",
+        "gain": 1.048165992813189,
+        "max_relative_loss_delta": 0.004725661472913365,
+        "min_cosine": 0.8334493041038513,
+        "passed": false
+      },
+      {
+        "shape": "8192x1",
+        "gain": 1.0486296520917284,
+        "max_relative_loss_delta": 0.0025244449697066603,
+        "min_cosine": 0.7686861157417297,
+        "passed": false
+      },
+      {
+        "shape": "4096x5",
+        "gain": 1.0472878018808582,
+        "max_relative_loss_delta": 0.0018638836348258958,
+        "min_cosine": 0.674377977848053,
+        "passed": false
+      }
+    ]
+  }
+}
