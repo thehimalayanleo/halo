@@ -4,6 +4,8 @@
 
 Team lead: @thehimalayanleo
 
+[Public writeup](https://huggingface.co/spaces/ajinkyamulay/halo-ft-inkling) · [Attention adapter](https://huggingface.co/ajinkyamulay/inkling2-mini-loop-gate-grpo/tree/main/attn_only_v6b) · [Training data](https://huggingface.co/datasets/ajinkyamulay/inkling2-mini-mbpp-anti-hack)
+
 ## Method
 
 The base model often spends its direct-answer budget reasoning. We trained rank-32 attention LoRA on 120 projections with Halo SFT. The 358 weighted examples contain 163 distinct prompts, of which 49 have answers in both modes. Use `attn_only_v6b` in `ajinkyamulay/inkling2-mini-loop-gate-grpo` at `429ecda2`. The root contains the loop-gate comparison.
@@ -32,6 +34,8 @@ The direct and reasoning requests ran separately. We replayed four fixed assignm
 | Adapter | Adapter | 137 | 158 | 295 | 254,102 |
 
 Holding direct answers fixed at the prefix control, substituting the adapter's reasoning responses recovered 14 of the 16 extra successes. The reverse substitution recovered four. The effects overlap. The full adapter generated 4.93% fewer tokens than the prefix control. This counts generated text and thinking tokens, excluding supplied prefixes and prompts.
+
+Across all trials, including failures, the adapter achieved 11.61 successful pairs per 10,000 generated tokens versus 10.44 for the prefix. Summing the logged direct and reasoning generation times gives 1,103.16 seconds for the adapter versus 999.04 for the prefix, counting the reused base reasoning time once. The adapter used fewer tokens and took longer.
 
 As a sensitivity check, we matched each direct output with reasoning outputs from each of the two *other* seeds on the same prompt. The adapter scored 585/768 against 556/768. These combinations reuse the same outputs and supply no additional independent observations. The [replay](../projects/inkling-anti-hack/results/paired_h200/effort_ablation.json) runs automatically with the command below.
 

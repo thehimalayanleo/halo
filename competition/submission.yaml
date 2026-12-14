@@ -118,7 +118,7 @@ partner:
 # 7. Which submission is judged, and the rest                                                   (every track)
 # ------------------------------------------------------------------------------------------------------------
 
-final_review: false
+final_review: true
 trajectories: []
 builds_on:
   - "thinkingmachines/Inkling-2-Mini (base looped MoE model)"
@@ -130,7 +130,7 @@ builds_on:
   - "livecodebench/code_generation_lite (test6.jsonl, Jan-Apr 2025 · unseen competitive programming evaluation)"
   - "HuggingFaceH4/MATH-500 (held-out competition math evaluation)"
   - "Tuned Lens / SP-Lens closed-form linear probing methodology"
-writeup: ""
+writeup: "https://huggingface.co/spaces/ajinkyamulay/halo-ft-inkling"
 artifacts:
   - "projects/inkling-anti-hack/results/paired_h200/effort_ablation.json"
   - "projects/inkling-anti-hack/results/paired_two_mode_gb10.json"
