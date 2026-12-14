@@ -1,8 +1,10 @@
 # Inkling-2-Mini attention LoRA on one H200
 
-**Track** `opt-inkling` · **Category** `sft-step-time` · **Planned public branch** `opt-inkling`
+**Track** `opt-inkling` · **Category** `sft-step-time` · **Public branch** `opt-inkling`
 
 Team lead: @thehimalayanleo · Model `thinkingmachines/Inkling-2-Mini`
+
+[Public writeup](https://huggingface.co/spaces/ajinkyamulay/halo-opt-inkling)
 
 ## Result
 

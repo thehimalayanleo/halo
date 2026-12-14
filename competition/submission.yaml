@@ -140,7 +140,7 @@ partner:
 # 7. Which submission is judged, and the rest                                                   (every track)
 # ------------------------------------------------------------------------------------------------------------
 
-final_review: false
+final_review: true
 trajectories: []
 builds_on:
   - "Pranav Karra, https://huggingface.co/spaces/pranavkarra/halo-opt-inkling-writeup, inspired the separate per-conversation gradient and loss diagnostic."
@@ -151,7 +151,7 @@ builds_on:
   - "thinkingmachines/Inkling-2-Mini (base looped MoE model)"
   - "HuggingFaceH4/ultrachat_200k (train_sft, revision fixed by the reference row)"
   - "Liger-Kernel (LigerCrossEntropyLoss and fused_linear_cross_entropy_forward 0.8.4 in the chunked LM head)"
-writeup: ""
+writeup: "https://huggingface.co/spaces/ajinkyamulay/halo-opt-inkling"
 artifacts:
   - "competition/artifacts/hb_vjp_h200/full/result.json"
   - "competition/artifacts/hb_vjp_h200/repeat_audit.json"

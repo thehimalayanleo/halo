@@ -1,4 +1,4 @@
-# Private benchmark evidence
+# H200 benchmark evidence
 
 Measured commit `7fa0cb82075944baae4c391cd16f86aac2fc66f4` on one Brev H200, using `public.ecr.aws/whitecircle/halo:hopper-1.3.0`, the image digest in `image.txt`, `OMP_NUM_THREADS=4` and `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`. Use a fresh writable cache at /cache/final and a writable /results mount.
 
